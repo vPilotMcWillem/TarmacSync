@@ -17,7 +17,7 @@ Works with any userscript manager: Tampermonkey, Violentmonkey, Tamperish, Greas
 
 The script stays installed and runs every time you visit SimBrief Dispatch.
 
-## openSAM users
+## <img src="Screenshots/icons/pilot_to_your_stand_64.png" width="32" height="32" alt=""> openSAM users
 
 TarmacSync puts the arrival stand in your Dispatcher Remarks (as `ARRIVAL_STAND=<gate>;`). openSAM reads it from your SimBrief OFP and readies the jetway at that stand after arrival. When AirLabs has no gate, TarmacSync fills in a real gate of that airport. The name must match a stand name in the airport's scenery.
 
@@ -35,11 +35,13 @@ Button feedback: `✓ <number>` = success, `x <reason>` = failed, `...` = lookup
 
 If no real flight matches, TarmacSync falls back to a reverse-direction parity guess and then to an SBRF-format number, so the Flight Number field is never left empty.
 
-## What TarmacSync fills in
+## <img src="Screenshots/icons/sync_real_flight_data_64.png" width="32" height="32" alt=""> What TarmacSync fills in
 
 Flight number · airline · departure gate and terminal · arrival gate and terminal · arrival stand (openSAM) · baggage claim · status and delay in the Dispatcher Remarks.
 
-## Taxi bar in X-Plane 12
+## <img src="Screenshots/icons/sync_taxi_bar_64.png" width="32" height="32" alt=""> Taxi bar in X-Plane 12
+
+![TarmacSync taxi bar](Screenshots/TarmacSync_Taxi_Bar.png)
 
 While TarmacPilot shows a taxi route, the TarmacSync plugin shows it as one straight bar at the bottom of the X-Plane screen, live: the blue route still to go, the yellow dashed line already taxied, and the taxiway you are on.
 
