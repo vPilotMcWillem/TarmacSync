@@ -3,6 +3,10 @@
 **Versioning:** the first number (`2.0`) is the script's own version, as set in `RFD.user.js`'s `@version` header — it only changes when the script's code changes. The number after the dot (`.1`, `.2`, ...) is the package/release revision — it increments when supporting files (manual, changelog, screenshots, zip packaging) are updated while the script itself stays byte-for-byte identical.
 
 
+## 2.2.0 — TarmacSync
+
+- No gate in AirLabs? TarmacSync now fills in a gate that really exists at that airport, taken from OpenStreetMap (`aeroway=gate`, else `parking_position`). It goes into the remarks as `DepGate:` / `ArrGate:` and into `ARRIVAL_STAND` for openSAM.
+
 ## TarmacSync (renamed)
 
 - RFD — RealFlight Dispatcher for SimBrief is now **TarmacSync**, part of TarmacXP. The script is now `TarmacSync.user.js`; it works the same. Earlier entries below still use the old name.
