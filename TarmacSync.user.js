@@ -1,0 +1,1154 @@
+// ==UserScript==
+// @name         TarmacSync (for SimBrief)
+// @namespace    https://dispatch.simbrief.com/
+// @version      2.1
+// @description  Vult Flight Number op dispatch.simbrief.com. Cascade: 1) echt AirLabs-nummer voor dep->arr, 2) anders omgekeerde richting met pariteit-omklap, 3) anders SBRF-formaat (601A). Vult ook Gate/Terminal/Baggage/Status/Delay. API key instellen via de knop op de pagina - werkt met elke userscript-extensie (Tampermonkey, Userscripts, etc.).
+// @match        https://dispatch.simbrief.com/*
+// @updateURL    https://raw.githubusercontent.com/vPilotMcWillem/TarmacSync/main/TarmacSync.user.js
+// @downloadURL  https://raw.githubusercontent.com/vPilotMcWillem/TarmacSync/main/TarmacSync.user.js
+// @run-at       document-idle
+// @grant        GM_getValue
+// @grant        GM_setValue
+// @grant        GM_deleteValue
+// @grant        GM_registerMenuCommand
+// @connect      airlabs.co
+// ==/UserScript==
+
+(function () {
+  'use strict';
+
+  // ----------------------------------------------------------------------
+  // DEBUG LOG — verzamelt alle [SBRF]-logregels zodat je ze als debug.txt
+  // kunt downloaden via de knop, in plaats van handmatig console-tekst te
+  // moeten kopiëren/plakken.
+  // ----------------------------------------------------------------------
+  const debugLog = [];
+  const _origConsoleLog = console.log.bind(console);
+  const _origConsoleWarn = console.warn.bind(console);
+  const _origConsoleError = console.error.bind(console);
+
+  function captureIfSbrf(level, args) {
+    if (args.length && typeof args[0] === 'string' && args[0].indexOf('[SBRF]') === 0) {
+      const line = '[' + new Date().toISOString() + '] [' + level + '] ' + args.map((a) => {
+        if (typeof a === 'string') return a;
+        try { return JSON.stringify(a); } catch (e) { return String(a); }
+      }).join(' ');
+      debugLog.push(line);
+      if (debugLog.length > 2000) debugLog.shift(); // begrenzen
+    }
+  }
+
+  console.log = function (...args) { captureIfSbrf('LOG', args); _origConsoleLog(...args); };
+  console.warn = function (...args) { captureIfSbrf('WARN', args); _origConsoleWarn(...args); };
+  console.error = function (...args) { captureIfSbrf('ERROR', args); _origConsoleError(...args); };
+
+  function downloadDebugLog() {
+    const header = [
+      'TarmacSync - debug log',
+      'Gegenereerd: ' + new Date().toISOString(),
+      'URL: ' + location.href,
+      '----------------------------------------',
+    ];
+    const body = debugLog.length ? debugLog : ['(no log lines yet - click "Real Flights" first)'];
+    const content = header.concat(body).join('\n');
+    const blob = new Blob([content], { type: 'text/plain' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'debug.txt';
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+
+  // ----------------------------------------------------------------------
+  // API KEY OPSLAG — NEUTRAAL, werkt met elke userscript-extensie.
+  // Gebruikt gewone browser localStorage (geen speciale GM-API vereist,
+  // dus onafhankelijk van welke extensie iemand gebruikt). Instellen kan
+  // altijd via de zichtbare knop "API key" op de pagina zelf.
+  // Bestaande Tampermonkey-gebruikers met een oude key (via GM_getValue)
+  // worden automatisch gemigreerd zodat niemand zijn key kwijtraakt.
+  // ----------------------------------------------------------------------
+  const LS_KEY_NAME = 'sbrf_airlabs_api_key';
+  const LS_MIGRATED_FLAG = 'sbrf_gm_migrated';
+  const LS_KEY_STATUS = 'sbrf_key_status'; // 'ok' | 'error' | (nog onbekend)
+  const LEGACY_GM_KEY_NAME = 'airlabs_api_key';
+
+  // Migratie vanuit oude GM-opslag (Tampermonkey) gebeurt maar ÉÉN KEER ooit,
+  // bewaakt door LS_MIGRATED_FLAG. Zonder deze vlag zou een oude/foutieve GM-
+  // waarde telkens terugkomen zodra localStorage handmatig gewist wordt om te
+  // troubleshooten — precies de bug die hier speelde.
+  function getApiKey() {
+    let key = localStorage.getItem(LS_KEY_NAME) || '';
+    if (!key && !localStorage.getItem(LS_MIGRATED_FLAG)) {
+      try {
+        if (typeof GM_getValue === 'function') {
+          const legacy = GM_getValue(LEGACY_GM_KEY_NAME, '') || '';
+          if (legacy) {
+            key = legacy;
+            localStorage.setItem(LS_KEY_NAME, key);
+          }
+        }
+      } catch (e) { /* negeren, extensie ondersteunt dit niet */ }
+      localStorage.setItem(LS_MIGRATED_FLAG, '1'); // nooit meer automatisch migreren
+    }
+    return key;
+  }
+
+  function setApiKey(value) {
+    localStorage.setItem(LS_KEY_NAME, value);
+    localStorage.setItem(LS_MIGRATED_FLAG, '1'); // nieuwe key -> nooit meer terugvallen op oude GM-waarde
+    localStorage.removeItem(LS_KEY_STATUS); // status onbekend tot een nieuwe AirLabs-call het bewijst
+    // Ook naar GM-opslag schrijven als die beschikbaar is (Tampermonkey),
+    // puur voor compatibiliteit met oudere installaties van dit script.
+    try { if (typeof GM_setValue === 'function') GM_setValue(LEGACY_GM_KEY_NAME, value); } catch (e) { /* negeren */ }
+  }
+
+  // Wist ALLE opslagvormen van de key (localStorage én GM-opslag als die
+  // bestaat), zodat een nieuwe key nooit meer overschreven kan worden door een
+  // oude/foutieve waarde die ergens is blijven hangen.
+  function resetStoredKey() {
+    localStorage.removeItem(LS_KEY_NAME);
+    localStorage.setItem(LS_MIGRATED_FLAG, '1');
+    try { if (typeof GM_deleteValue === 'function') GM_deleteValue(LEGACY_GM_KEY_NAME); } catch (e) { /* negeren */ }
+  }
+
+  // ----------------------------------------------------------------------
+  // AIRLABS-ENDPOINT VOORKEUR — door de gebruiker zelf te wisselen via een
+  // knopje op de pagina (geen CONFIG-aanpassing in de code meer nodig).
+  //  'schedules' = echte actuele/komende vluchten (max ~10u vooruit, 0u terug).
+  //  'routes'    = weekschema (elke datum/richting, geen concrete kalenderdatum).
+  // ----------------------------------------------------------------------
+  const LS_ENDPOINT_MODE = 'sbrf_endpoint_mode';
+
+  function getEndpointMode() {
+    return localStorage.getItem(LS_ENDPOINT_MODE) || CONFIG.endpoint;
+  }
+
+  function setEndpointMode(mode) {
+    localStorage.setItem(LS_ENDPOINT_MODE, mode);
+  }
+
+  // ----------------------------------------------------------------------
+  // VOORKEURS-AIRLINE — los instelbaar via een tekstveldje in de knoppenbalk,
+  // ONAFHANKELIJK van wat er toevallig in SimBrief's eigen Airline-veld staat
+  // (dat veld schrijft het script zelf ook naar toe, dus die zou anders zijn
+  // eigen vorige uitkomst weer als filter gebruiken — een "plakkerig" effect).
+  // Leeg = geen voorkeur, dan doen alle airlines gewoon mee.
+  // ----------------------------------------------------------------------
+  const LS_PREFERRED_AIRLINE = 'sbrf_preferred_airline';
+
+  function getPreferredAirline() {
+    return (localStorage.getItem(LS_PREFERRED_AIRLINE) || '').toUpperCase();
+  }
+
+  function setPreferredAirline(value) {
+    localStorage.setItem(LS_PREFERRED_AIRLINE, (value || '').toUpperCase().trim());
+  }
+
+  function promptForApiKey(forceEmpty) {
+    const current = forceEmpty ? '' : getApiKey();
+    const value = window.prompt('Enter your AirLabs API key:', current);
+    if (value === null) return; // cancelled
+    setApiKey(value.trim());
+    window.alert(value.trim() ? 'AirLabs API key saved.' : 'AirLabs API key cleared.');
+  }
+
+  // Menu command: only works on extensions that support it (e.g.
+  // Tampermonkey). No problem if this doesn't work — the on-page
+  // button (addKeyButton) always works, regardless of the extension.
+  try {
+    if (typeof GM_registerMenuCommand === 'function') {
+      GM_registerMenuCommand('Set AirLabs API key', () => promptForApiKey(false));
+      GM_registerMenuCommand('Clear AirLabs API key', () => { setApiKey(''); window.alert('AirLabs API key cleared.'); });
+    }
+  } catch (e) { /* ignore */ }
+
+  // ----------------------------------------------------------------------
+  // CONFIG
+  // ----------------------------------------------------------------------
+  const CONFIG = {
+    // Welke AirLabs-endpoint:
+    //  'schedules' = echte actuele/komende vluchten (tot ~10u vooruit vanaf nu). 1.3-gedrag.
+    //  'routes'    = weekschema (elke datum/richting, maar geen concrete kalenderdatums).
+    endpoint: 'schedules',
+
+    // Welk vluchtnummer kiezen als de route er meerdere geeft:
+    //  'timeMatch'    = vlucht met vertrektijd het dichtst bij de SimBrief-departure (aanbevolen).
+    //  'airlineMatch' = eerst nummer dat hoort bij de Airline uit het veld, anders eerste.
+    //  'first'        = altijd de eerste uit de lijst.
+    pickStrategy: 'timeMatch',
+
+    // SimBrief-departuretijd is UTC (Zulu)? true => vergelijk met dep_time_utc van AirLabs.
+    // false => vergelijk met lokale dep_time.
+    simbriefTimeIsUtc: true,
+
+    // Airline (IATA, bv KL) ook in het Airline-veld zetten? Flight Number krijgt altijd alleen het nummer.
+    setAirlineField: true,
+
+    // Strikt op airline matchen? false = primair zoeken op Depart/Arrive-route;
+    // airline is dan een VOORKEUR (pak 'm als 'ie bestaat op die route), geen
+    // harde eis. true = alleen exact dezelfde airline-code als in het veld
+    // (DY != D8) — vindt niets als die airline die route niet vliegt.
+    strictAirline: false,
+
+    // CASCADE-instellingen:
+    // Scenario 2: als deze richting niets geeft maar de omgekeerde wel, nummer afleiden met pariteit-omklap.
+    enableReverseFallback: true,
+    parityFlip: +1, // 1009 -> 1010 (+1) of 1008 (-1). +1 = standaard.
+    // Scenario 3: als beide richtingen niets geven, jouw SBRF-formaat gebruiken.
+    enableSbrfFallback: true,
+    sbrfYearDigits: 1, // 2026 -> "6"
+    sbrfPadDayTo2: true, // 1 -> "01"
+
+    // Veldlabels zoals ze op de pagina staan (terugval).
+    airlineLabel: 'Airline',
+    flightNumberLabel: 'Flight Number',
+    departLabel: 'Depart',
+    arriveLabel: 'Arrive',
+    departureTimeLabel: 'Departure Time',
+    depGateLabel: 'Departure Gate',
+    arrGateLabel: 'Arrival Gate',
+    depTerminalLabel: 'Departure Terminal',
+    arrTerminalLabel: 'Arrival Terminal',
+    arrBaggageLabel: 'Baggage Claim',
+
+    // Vaste SimBrief-veldnamen (sbapiform, officieel — Navigraph Developer Portal:
+    // https://developers.navigraph.com/docs/simbrief/using-the-api).
+    // Hierop wordt EERST gezocht — betrouwbaarder dan labels.
+    // Let op: SimBrief heeft GEEN los "Departure Time"-veld — dat zit in 3
+    // aparte velden: date (datum), deph (uur), depm (minuut).
+    selectors: {
+      airline: ['[name="airline"]', '#airline', '[name="cs_airline"]'],
+      flightNumber: ['[name="fltnum"]', '#fltnum', '[name="flightnum"]'],
+      depart: ['[name="orig"]', '#orig', '[name="origin"]'],
+      arrive: ['[name="dest"]', '#dest', '[name="destination"]'],
+      date: ['[name="date"]', '#date'],
+      deph: ['[name="deph"]', '#deph'],
+      depm: ['[name="depm"]', '#depm'],
+      // Terugval voor als de bovenstaande drie niet gevonden worden (bv. oudere
+      // SimBrief-layout met één samengesteld tekstveld voor datum + tijd).
+      departureTime: ['[name="deptime"]', '[name="std"]'],
+      depGate: ['[name="origgate"]', '[name="dep_gate"]'],
+      arrGate: ['[name="destgate"]', '[name="arr_gate"]'],
+      depTerminal: ['[name="origterminal"]', '[name="dep_terminal"]'],
+      arrTerminal: ['[name="destterminal"]', '[name="arr_terminal"]'],
+      arrBaggage: ['[name="destbaggage"]', '[name="arr_baggage"]'],
+    },
+  };
+
+  // ----------------------------------------------------------------------
+  // Veld-helpers (zelfde aanpak als het datum-script: zoek op labeltekst)
+  // ----------------------------------------------------------------------
+  function findFieldByLabel(labelText) {
+    const all = document.querySelectorAll('*');
+    let labelEl = null;
+    for (const el of all) {
+      if (el.childElementCount === 0 && el.textContent.trim() === labelText) {
+        labelEl = el;
+        break;
+      }
+    }
+    if (!labelEl) {
+      console.warn('[SBRF] Label niet gevonden:', labelText);
+      return null;
+    }
+    // Loop omhoog en pak het veld pas uit de KLEINSTE cel die precies één invoerveld bevat.
+    // Zo wordt niet per ongeluk een naburig veld (bv Registration) gepakt.
+    let container = labelEl;
+    for (let i = 0; i < 6 && container; i++) {
+      const inputs = container.querySelectorAll(
+        'input:not([type=hidden]), select, [contenteditable=true]'
+      );
+      if (inputs.length === 1 && inputs[0] !== labelEl) return inputs[0];
+      if (inputs.length > 1) break; // te grote container -> stop, niet gokken
+      container = container.parentElement;
+    }
+    console.warn('[SBRF] Geen uniek veld voor label:', labelText);
+    return null;
+  }
+
+  // Zoek een veld: eerst op vaste SimBrief-selectors, dan op labeltekst.
+  function getField(key, label) {
+    const sels = (CONFIG.selectors && CONFIG.selectors[key]) || [];
+    for (const sel of sels) {
+      const el = document.querySelector(sel);
+      if (el) return el;
+    }
+    if (!label) return null; // geen label om op terug te vallen -> stop, niet gokken
+    return findFieldByLabel(label);
+  }
+
+  function readField(label) {
+    const f = findFieldByLabel(label);
+    if (!f) return '';
+    return (f.value || f.textContent || '').trim();
+  }
+
+  // Lees via key (selector-voorrang).
+  function readKey(key, label) {
+    const f = getField(key, label);
+    if (!f) return '';
+    return (f.value || f.textContent || '').trim();
+  }
+
+  function setFieldValue(field, value) {
+    if (field.isContentEditable) {
+      field.textContent = value;
+    } else {
+      const proto = field.tagName === 'SELECT'
+        ? window.HTMLSelectElement.prototype
+        : (field.tagName === 'TEXTAREA' ? window.HTMLTextAreaElement.prototype : window.HTMLInputElement.prototype);
+      const setter = Object.getOwnPropertyDescriptor(proto, 'value').set;
+      setter.call(field, value);
+    }
+    field.dispatchEvent(new Event('input', { bubbles: true }));
+    field.dispatchEvent(new Event('change', { bubbles: true }));
+    field.dispatchEvent(new Event('blur', { bubbles: true }));
+  }
+
+  // ----------------------------------------------------------------------
+  // Dispatcher Remarks -> manualrmk (ROBUST FIX)
+  // Nu uitgebreid: zet gate/terminal/baggage EERST in de echte SimBrief-velden
+  // (als die bestaan); status/delay en alles wat geen eigen veld heeft gaat in remarks.
+  // ----------------------------------------------------------------------
+  function setDispatcherRemarks(flight, fromLookup) {
+    flight = flight || {};
+
+    // 1) Probeer terminal/gate/baggage rechtstreeks in SimBrief-velden te zetten.
+    const directFields = [
+      { key: 'depTerminal', label: CONFIG.depTerminalLabel, value: flight.dep_terminal, tag: 'DepTerm' },
+      { key: 'depGate', label: CONFIG.depGateLabel, value: flight.dep_gate, tag: 'DepGate' },
+      { key: 'arrTerminal', label: CONFIG.arrTerminalLabel, value: flight.arr_terminal, tag: 'ArrTerm' },
+      { key: 'arrGate', label: CONFIG.arrGateLabel, value: flight.arr_gate, tag: 'ArrGate' },
+      { key: 'arrBaggage', label: CONFIG.arrBaggageLabel, value: flight.arr_baggage, tag: 'Baggage' },
+    ];
+
+    const setDirectly = {};
+    for (const f of directFields) {
+      if (!f.value) continue;
+      const field = getField(f.key, f.label);
+      if (field) {
+        setFieldValue(field, String(f.value));
+        setDirectly[f.key] = true;
+        console.log('[SBRF] ' + f.tag + ' gezet:', f.value);
+      }
+    }
+
+    // 2) Bouw de remarks-regel met alles wat geen eigen veld kreeg, plus status/delay.
+    const remarksField = document.getElementById('manualrmk');
+    if (!remarksField) {
+      console.warn('[SBRF] #manualrmk niet gevonden (DOM nog niet geladen?)');
+      return;
+    }
+
+    const parts = [];
+
+    // Gate-regel (zoals voorheen), alleen de delen die niet al rechtstreeks gezet zijn.
+    const depGateField = setDirectly.depGate ? null : findFieldByLabel('Departure Gate');
+    const arrGateField = setDirectly.arrGate ? null : findFieldByLabel('Arrival Gate');
+    const depGate = flight.dep_gate || (depGateField?.value || depGateField?.textContent || '').trim();
+    const arrGate = flight.arr_gate || (arrGateField?.value || arrGateField?.textContent || '').trim();
+    if (!setDirectly.depGate && depGate) parts.push('DepGate: ' + depGate);
+    if (!setDirectly.arrGate && arrGate) parts.push('ArrGate: ' + arrGate);
+
+    if (!setDirectly.depTerminal && flight.dep_terminal) parts.push('DepTerm: ' + flight.dep_terminal);
+    if (!setDirectly.arrTerminal && flight.arr_terminal) parts.push('ArrTerm: ' + flight.arr_terminal);
+    if (!setDirectly.arrBaggage && flight.arr_baggage) parts.push('Baggage: ' + flight.arr_baggage);
+
+    // Status/vertraging hebben geen eigen SimBrief-veld -> altijd in remarks.
+    if (flight.status) parts.push('Status: ' + flight.status);
+    if (flight.dep_delayed) parts.push('Delay dep: ' + flight.dep_delayed + 'm');
+    if (flight.arr_delayed) parts.push('Delay arr: ' + flight.arr_delayed + 'm');
+
+    if (!parts.length) {
+      console.warn('[SBRF] Geen gate/terminal/baggage/status data beschikbaar');
+      // Alleen zichtbaar melden na een echte, bewuste lookup (klik op "Real
+      // Flights") — niet bij de passieve check die al bij het laden van de
+      // pagina draait, want dan zou remarks al overschreven worden vóórdat
+      // de gebruiker ooit iets gedaan heeft.
+      if (fromLookup && remarksField) {
+        const setter = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value').set;
+        setter.call(remarksField, 'No data available');
+        remarksField.dispatchEvent(new Event('input', { bubbles: true }));
+        remarksField.dispatchEvent(new Event('change', { bubbles: true }));
+      }
+      return;
+    }
+
+    // Altijd overschrijven met de actuele data (geen ophoping van oude/dubbele regels).
+    const value = parts.join(' | ');
+
+    // CRUCIAL: native setter (SimBrief React-proof)
+    const setter = Object.getOwnPropertyDescriptor(
+      HTMLTextAreaElement.prototype,
+      'value'
+    ).set;
+
+    setter.call(remarksField, value);
+
+    remarksField.dispatchEvent(new Event('input', { bubbles: true }));
+    remarksField.dispatchEvent(new Event('change', { bubbles: true }));
+
+    console.log('[SBRF] manualrmk gezet:', value);
+  }
+
+  // ----------------------------------------------------------------------
+  // AirLabs lookup
+  // ----------------------------------------------------------------------
+  // SimBrief geeft ICAO (EHAM/EGLL). AirLabs routes accepteert dep_icao/arr_icao.
+  function buildUrl(depIcao, arrIcao, airlineIata, apiKey) {
+    const p = new URLSearchParams();
+    p.set('dep_icao', depIcao);
+    p.set('arr_icao', arrIcao);
+    // Airline NIET server-side meesturen: dat zou AirLabs zelf al laten
+    // filteren vóórdat onze eigen voorkeurslogica (pickFlight) de kans krijgt
+    // om terug te vallen op een andere airline. Primair zoeken = op route
+    // (dep/arr); airline-matching gebeurt volledig client-side als voorkeur.
+    p.set('api_key', apiKey);
+    return 'https://airlabs.co/api/v9/' + getEndpointMode() + '?' + p.toString();
+  }
+
+  // Haal "HH:MM" uit een tekst en geef minuten-sinds-middernacht terug.
+  function toMinutes(text) {
+    if (!text) return null;
+    const m = text.match(/(\d{1,2}):(\d{2})/);
+    if (!m) return null;
+    return parseInt(m[1], 10) * 60 + parseInt(m[2], 10);
+  }
+
+  // Parse een datum in meerdere mogelijke SimBrief-formaten -> Date (voor weekdag).
+  // Ondersteunt: ISO (2026-06-29), DD/MM/YYYY, DD-MM-YYYY en het oude vrije-tekst
+  // formaat "29 Jun 2026 - 12:05" (terugval voor label-gebaseerd zoeken).
+  function parseDate(text) {
+    if (!text) return null;
+    text = String(text).trim();
+
+    let m = text.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/); // ISO: 2026-06-29
+    if (m) return new Date(parseInt(m[1], 10), parseInt(m[2], 10) - 1, parseInt(m[3], 10));
+
+    m = text.match(/^(\d{1,2})[/-](\d{1,2})[/-](\d{4})/); // 29/06/2026 of 29-06-2026
+    if (m) return new Date(parseInt(m[3], 10), parseInt(m[2], 10) - 1, parseInt(m[1], 10));
+
+    m = text.match(/(\d{1,2})\s+([A-Za-z]{3,})\s+(\d{4})/); // "29 Jun 2026 - 12:05"
+    if (m) {
+      const months = { jan:0,feb:1,mar:2,apr:3,may:4,jun:5,jul:6,aug:7,sep:8,oct:9,nov:10,dec:11 };
+      const mon = months[m[2].slice(0, 3).toLowerCase()];
+      if (mon !== undefined) return new Date(parseInt(m[3], 10), mon, parseInt(m[1], 10));
+    }
+    return null;
+  }
+
+  // Officiële SimBrief-velden 'deph' (uur) en 'depm' (minuut) uitlezen en
+  // combineren tot minuten-sinds-middernacht. Werkt met zowel <select> als
+  // tekst/number-invoer, want readKey() pakt altijd .value/.textContent.
+  function getDeparturMinutesFromSplitFields() {
+    const h = readKey('deph', '');
+    const min = readKey('depm', '');
+    if (h === '' || min === '') return null;
+    const hh = parseInt(h, 10);
+    const mm = parseInt(min, 10);
+    if (isNaN(hh) || isNaN(mm)) return null;
+    return ((hh * 60 + mm) % 1440 + 1440) % 1440;
+  }
+
+  // Weekdag als AirLabs-code (mon/tue/.../sun).
+  function weekdayCode(d) {
+    return ['sun','mon','tue','wed','thu','fri','sat'][d.getDay()];
+  }
+
+  // Circulair tijdverschil in minuten (23:50 vs 00:10 = 20 min).
+  function circDiff(a, b) {
+    let d = Math.abs(a - b) % 1440;
+    return Math.min(d, 1440 - d);
+  }
+
+  // Toont een keuzelijst (knoppen, geen typen nodig) als er meerdere vluchten
+  // in aanmerking komen. Geeft de gekozen rij terug, of null bij annuleren
+  // (dan valt de aanroeper terug op automatisch kiezen).
+  function showFlightPicker(rows) {
+    return new Promise((resolve) => {
+      const overlay = document.createElement('div');
+      Object.assign(overlay.style, {
+        position: 'fixed', inset: '0', background: 'rgba(0,0,0,.55)',
+        zIndex: 100000, display: 'flex', alignItems: 'center', justifyContent: 'center',
+      });
+
+      const panel = document.createElement('div');
+      Object.assign(panel.style, {
+        background: '#fff', color: '#111', borderRadius: '10px', padding: '16px',
+        maxWidth: '92vw', maxHeight: '80vh', overflowY: 'auto', minWidth: '320px',
+        fontFamily: 'sans-serif', boxShadow: '0 4px 20px rgba(0,0,0,.4)',
+      });
+
+      const titleRow = document.createElement('div');
+      Object.assign(titleRow.style, {
+        display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '10px',
+      });
+      const title = document.createElement('div');
+      title.textContent = 'Choose a flight (' + rows.length + ' found):';
+      Object.assign(title.style, { fontWeight: '700', fontSize: '15px' });
+      titleRow.appendChild(title);
+
+      // Explicit close button (X) — cancels completely, fills in nothing.
+      const closeX = document.createElement('button');
+      closeX.textContent = '✕';
+      closeX.title = 'Close (fill in nothing)';
+      Object.assign(closeX.style, {
+        border: 'none', background: 'transparent', fontSize: '18px', lineHeight: '1',
+        cursor: 'pointer', color: '#666', padding: '0 0 0 12px',
+      });
+      titleRow.appendChild(closeX);
+      panel.appendChild(titleRow);
+
+      function cleanup() {
+        overlay.remove();
+        document.removeEventListener('keydown', onKeyDown);
+      }
+      function onKeyDown(e) {
+        if (e.key === 'Escape') { cleanup(); resolve('CANCEL'); }
+      }
+      document.addEventListener('keydown', onKeyDown);
+
+      // Klik op de donkere achtergrond (buiten het paneel) = ook annuleren.
+      overlay.addEventListener('click', (e) => {
+        if (e.target === overlay) { cleanup(); resolve('CANCEL'); }
+      });
+      closeX.addEventListener('click', () => { cleanup(); resolve('CANCEL'); });
+
+      rows.forEach((r) => {
+        const code = r.flight_iata || r.flight_icao || '?';
+        const dep = r.dep_time_utc || r.dep_time || '?';
+        const arr = r.arr_time_utc || r.arr_time || '?';
+        const btn = document.createElement('button');
+        btn.textContent = code + '  |  dep ' + dep + ' -> arr ' + arr + (r.status ? '  |  ' + r.status : '');
+        Object.assign(btn.style, {
+          display: 'block', width: '100%', textAlign: 'left', marginBottom: '6px',
+          padding: '9px 12px', border: '1px solid #ccc', borderRadius: '6px',
+          background: '#f2f2f2', cursor: 'pointer', fontSize: '13px',
+        });
+        btn.addEventListener('click', () => { cleanup(); resolve(r); });
+        panel.appendChild(btn);
+      });
+
+      const autoBtn = document.createElement('button');
+      autoBtn.textContent = 'Choose automatically';
+      Object.assign(autoBtn.style, {
+        display: 'block', width: '100%', marginTop: '8px', padding: '9px 12px',
+        border: 'none', borderRadius: '6px', background: '#455a64', color: '#fff', cursor: 'pointer',
+      });
+      autoBtn.addEventListener('click', () => { cleanup(); resolve('AUTO'); });
+      panel.appendChild(autoBtn);
+
+      const cancelBtn = document.createElement('button');
+      cancelBtn.textContent = 'Cancel (fill in nothing)';
+      Object.assign(cancelBtn.style, {
+        display: 'block', width: '100%', marginTop: '8px', padding: '9px 12px',
+        border: 'none', borderRadius: '6px', background: '#999', color: '#fff', cursor: 'pointer',
+      });
+      cancelBtn.addEventListener('click', () => { cleanup(); resolve('CANCEL'); });
+      panel.appendChild(cancelBtn);
+
+      overlay.appendChild(panel);
+      document.body.appendChild(overlay);
+    });
+  }
+
+  async function pickFlight(rows, airlineIata, depMinutes, weekday) {
+    if (!rows || !rows.length) return null;
+
+    // Log alle kandidaten zodat we kunnen controleren.
+    console.log('[SBRF] Kandidaten:', rows.map(r => ({
+      f: r.flight_iata,
+      al: r.airline_iata,
+      dep: r.dep_time, dep_utc: r.dep_time_utc, days: r.days,
+    })));
+
+    // Primair zoeken op route (dep/arr). `airlineIata` komt hier ALLEEN van de
+    // losse, expliciete voorkeurs-airline (knoppenbalk) — nooit van SimBrief's
+    // eigen Airline-veld, dus geen "plakkerig" terugkoppel-effect meer.
+    // CONFIG.strictAirline: true = harde eis (niets anders wordt getoond).
+    // strictAirline: false (standaard) = voorkeur met terugval: toon eerst
+    // alleen matches voor de voorkeursairline; zijn die er niet, toon dan
+    // gewoon alle airlines op de route.
+    // Vergelijk zowel met de IATA-code (r.airline_iata, bv "KL") als de
+    // ICAO-code (r.airline_icao, bv "KLM") — de gebruiker kan beide invullen.
+    function matchesAirline(r, code) {
+      const u = code.toUpperCase();
+      return (r.airline_iata || '').toUpperCase() === u
+        || (r.airline_icao || '').toUpperCase() === u;
+    }
+
+    let pool = rows;
+    if (airlineIata && CONFIG.strictAirline) {
+      pool = rows.filter(r => matchesAirline(r, airlineIata));
+      if (!pool.length) {
+        console.log('[SBRF] Geen exacte airline-match voor', airlineIata, '-> overslaan.');
+        return null;
+      }
+    } else if (airlineIata) {
+      const f = rows.filter(r => matchesAirline(r, airlineIata));
+      if (f.length) pool = f;
+    }
+
+    // Dan op weekdag (alleen als de data days bevat, bv routes-endpoint).
+    if (weekday) {
+      const f = pool.filter(r => Array.isArray(r.days) && r.days.includes(weekday));
+      if (f.length) pool = f;
+    }
+
+    if (pool.length === 1) return pool[0];
+
+    // Meerdere kandidaten -> laat de gebruiker kiezen via een knoppenlijst
+    // (geen prompt/typen nodig). "CANCEL" (X, Escape, klik buiten paneel, of
+    // de Annuleren-knop) breekt de HELE actie af — vult niets in. "AUTO" valt
+    // terug op de automatische keuzestrategie hieronder.
+    if (pool.length > 1) {
+      const chosen = await showFlightPicker(pool);
+      if (chosen === 'CANCEL') return 'CANCEL';
+      if (chosen && chosen !== 'AUTO') return chosen;
+      console.log('[SBRF] Gebruiker koos "automatisch" -> valt terug op', CONFIG.pickStrategy);
+    }
+
+    if (CONFIG.pickStrategy === 'first') return pool[0];
+
+    if (CONFIG.pickStrategy === 'timeMatch' && depMinutes != null) {
+      let best = null, bestDiff = Infinity;
+      for (const r of pool) {
+        const t = toMinutes(CONFIG.simbriefTimeIsUtc ? r.dep_time_utc : r.dep_time);
+        if (t == null) continue;
+        const diff = circDiff(t, depMinutes);
+        if (diff < bestDiff) { bestDiff = diff; best = r; }
+      }
+      if (best) {
+        console.log('[SBRF] Beste tijd-match diff', bestDiff, 'min ->', best.flight_iata);
+        return best;
+      }
+    }
+
+    // fallback
+    return pool[0];
+  }
+
+  // Split een vluchtcode (bv. "KL643", "9W1234", "KLM643") in airline-code en
+  // vluchtnummer. Airline-code is 2 tekens (IATA, mag een cijfer bevatten,
+  // bv. 9W/5J/U2) of 3 tekens (ICAO, altijd drie letters). De rest is altijd
+  // het vluchtnummer.
+  function splitAirlineAndNumber(rawCode) {
+    const code = String(rawCode || '').toUpperCase().replace(/\s+/g, '');
+    if (!code) return { airline: '', number: '' };
+
+    const three = code.slice(0, 3);
+    const restAfterThree = code.slice(3);
+    if (/^[A-Z]{3}$/.test(three) && /^\d{1,4}$/.test(restAfterThree)) {
+      return { airline: three, number: restAfterThree };
+    }
+
+    const two = code.slice(0, 2);
+    const restAfterTwo = code.slice(2);
+    if (/^\d{1,4}$/.test(restAfterTwo)) {
+      return { airline: two, number: restAfterTwo };
+    }
+
+    // Terugval: pak alle niet-cijfers vooraan (max 3) als airline, de cijfers erna als nummer.
+    const m = code.match(/^([A-Z0-9]{2,3}?)(\d{1,4})$/);
+    if (m) return { airline: m[1], number: m[2] };
+    return { airline: two, number: restAfterTwo };
+  }
+
+  // Eén richting opvragen bij AirLabs. Geeft {ok, number, airline, count, raw} of {ok:false}.
+  async function queryDirection(dep, arr, airline, depMinutes, weekday, apiKey) {
+    const url = buildUrl(dep, arr, airline, apiKey);
+    console.log('[SBRF] AirLabs call:', dep, '->', arr, url.replace(apiKey, '***'));
+
+    let data;
+    try {
+      const res = await fetch(url, { method: 'GET' });
+      data = await res.json();
+    } catch (e) {
+      console.error('[SBRF] Fetch faalde (waarschijnlijk CORS/iOS):', e);
+      return { ok: false, reason: 'CORS/netwerk', fatal: true };
+    }
+    if (data && data.error) {
+      console.error('[SBRF] AirLabs error:', data.error);
+      // Alleen bij een key-gerelateerde fout de "wijzig key"-knop weer tonen;
+      // andere fouten (bv. geen resultaten) zeggen niets over de key zelf.
+      const code = (data.error.code || '').toLowerCase();
+      if (code.indexOf('api_key') !== -1 || code.indexOf('key') !== -1) {
+        localStorage.setItem(LS_KEY_STATUS, 'error');
+      }
+      return { ok: false, reason: data.error.message || 'API error' };
+    }
+
+    // Elke geslaagde (foutloze) AirLabs-respons bewijst dat de key werkt.
+    localStorage.setItem(LS_KEY_STATUS, 'ok');
+
+    const rows = (data && data.response) || [];
+    const pick = await pickFlight(rows, airline, depMinutes, weekday);
+    if (pick === 'CANCEL') return { ok: false, reason: 'geannuleerd door gebruiker', cancelled: true };
+    if (!pick) return { ok: false, reason: 'geen vlucht' };
+
+    // Neem flight_iata, anders flight_icao. Split airline (2-3 tekens) / nummer (de rest).
+    const code = (pick.flight_iata || pick.flight_icao || '').toUpperCase().replace(/\s+/g, '');
+    if (!code) return { ok: false, reason: 'geen flight code in data' };
+    const { airline: al, number } = splitAirlineAndNumber(code);
+    if (!number) return { ok: false, reason: 'kon vluchtnummer niet splitsen uit "' + code + '"' };
+
+    return {
+      ok: true,
+      number,
+      airline: (al || pick.airline_iata || pick.airline_icao || airline || '').toUpperCase(),
+      count: rows.length,
+      raw: pick, // <-- volledige AirLabs-rij (terminal/gate/baggage/status/delay)
+    };
+  }
+
+  // Pariteit omklappen (even<->oneven): n + parityFlip.
+  function flipParity(numStr) {
+    const n = parseInt(numStr, 10);
+    if (isNaN(n)) return numStr;
+    return String(n + CONFIG.parityFlip);
+  }
+
+  // SBRF-formaat: [jaarcijfer][dag-van-maand][maandletter A-L].
+  function sbrfNumber(depDate) {
+    if (!depDate) return null;
+    const y = String(depDate.getFullYear()).slice(-CONFIG.sbrfYearDigits);
+    let d = String(depDate.getDate());
+    if (CONFIG.sbrfPadDayTo2) d = d.padStart(2, '0');
+    const letter = String.fromCharCode(65 + depDate.getMonth());
+    return y + d + letter;
+  }
+
+  // De volledige cascade.
+  async function resolve(apiKey) {
+    // Diagnose: wat leest hij per veld?
+    console.log('[SBRF] Veld-check:',
+      'Airline=', JSON.stringify(readKey('airline', CONFIG.airlineLabel)),
+      '| FlightNumber=', JSON.stringify(readKey('flightNumber', CONFIG.flightNumberLabel)),
+      '| Depart=', JSON.stringify(readKey('depart', CONFIG.departLabel)),
+      '| Arrive=', JSON.stringify(readKey('arrive', CONFIG.arriveLabel)));
+
+    // Voor het zoeken/filteren gebruiken we UITSLUITEND de losse voorkeurs-
+    // airline (knoppenbalk) — NIET het SimBrief Airline-veld zelf, want het
+    // script schrijft daar ook naar toe. Zou het dat veld weer als filter
+    // gebruiken, dan pakt het telkens zijn eigen vorige uitkomst ("plakkerig"
+    // effect). Leeg = geen voorkeur = alle airlines doen mee.
+    const airline = getPreferredAirline();
+    const dep = readKey('depart', CONFIG.departLabel).toUpperCase();
+    const arr = readKey('arrive', CONFIG.arriveLabel).toUpperCase();
+
+    // Vertrektijd: op de echte dispatch-pagina zit dit gewoon in het 'date'-veld
+    // als samengestelde tekst (bv. "01 Jul 2026 - 14:20") — datum én tijd samen.
+    // 'deph'/'depm' bestaan daar niet (dat was een verkeerde aanname op basis
+    // van de Navigraph-developerdocs voor externe formulier-integraties, niet
+    // de live site zelf). Volgorde: eerst deph/depm (als ze ooit wél bestaan),
+    // dan de tijd uit het 'date'-veld zelf, en als laatste terugval op het oude
+    // losse "Departure Time"-label.
+    const dateText = readKey('date', '');
+    let depMinutes = getDeparturMinutesFromSplitFields();
+    let depDate = parseDate(dateText);
+
+    if (depMinutes == null) depMinutes = toMinutes(dateText);
+
+    if (depMinutes == null || depDate == null) {
+      const depTimeText = readKey('departureTime', CONFIG.departureTimeLabel);
+      if (depMinutes == null) depMinutes = toMinutes(depTimeText);
+      if (depDate == null) depDate = parseDate(depTimeText);
+    }
+
+    const weekday = depDate ? weekdayCode(depDate) : null;
+    console.log('[SBRF] Departure: date=', JSON.stringify(dateText), '-> minuten=', depMinutes, ', weekday=', weekday);
+
+    if (!dep || !arr) {
+      if (CONFIG.enableSbrfFallback) {
+        const n = sbrfNumber(depDate);
+        if (n) return { ok: true, value: n, airline, source: 'sbrf' };
+      }
+      return { ok: false, reason: 'Depart/Arrive leeg' };
+    }
+
+    // --- Scenario 1: echte vlucht voor déze dep->arr ---
+    const fwd = await queryDirection(dep, arr, airline, depMinutes, weekday, apiKey);
+    if (fwd.cancelled) return { ok: false, reason: 'geannuleerd door gebruiker' };
+    if (fwd.ok) {
+      return { ok: true, value: fwd.number, airline: fwd.airline, source: 'airlabs', count: fwd.count, raw: fwd.raw };
+    }
+
+    // --- Scenario 2: niets voor deze richting, wel voor de omgekeerde -> pariteit omklappen ---
+    if (CONFIG.enableReverseFallback && !fwd.fatal) {
+      const rev = await queryDirection(arr, dep, airline, depMinutes, weekday, apiKey);
+      if (rev.cancelled) return { ok: false, reason: 'geannuleerd door gebruiker' };
+      if (rev.ok) {
+        const flipped = flipParity(rev.number);
+        console.log('[SBRF] Omgekeerde richting', rev.number, '-> pariteit', flipped);
+        return { ok: true, value: flipped, airline: rev.airline, source: 'reverse' };
+      }
+    }
+
+    // --- Scenario 3: niets gevonden -> SBRF-formaat ---
+    if (CONFIG.enableSbrfFallback) {
+      const n = sbrfNumber(depDate);
+      if (n) {
+        console.log('[SBRF] Niets gevonden -> SBRF', n);
+        return { ok: true, value: n, airline, source: 'sbrf' };
+      }
+    }
+
+    return { ok: false, reason: fwd.reason || 'niets gevonden' };
+  }
+
+  async function apply() {
+    const apiKey = getApiKey();
+    if (!apiKey) {
+      window.alert('No AirLabs API key set.\nClick the "Load key" button and choose a text file containing your API key.');
+      return { ok: false, reason: 'no API key' };
+    }
+    // Diagnose zonder de key zelf te loggen: lengte + eerste/laatste 2 tekens
+    // (als tekencodes, zodat onzichtbare spaties/newlines/BOM zichtbaar worden).
+    console.log('[SBRF] API key check: lengte=', apiKey.length,
+      '| eerste2 codes=', JSON.stringify(Array.from(apiKey.slice(0, 2)).map(c => c.charCodeAt(0))),
+      '| laatste2 codes=', JSON.stringify(Array.from(apiKey.slice(-2)).map(c => c.charCodeAt(0))));
+
+    const fnField = getField('flightNumber', CONFIG.flightNumberLabel);
+    if (!fnField) {
+      console.warn('[SBRF] Flight Number veld niet gevonden.');
+      return { ok: false, reason: 'veld niet gevonden' };
+    }
+    const r = await resolve(apiKey);
+    if (!r.ok) return r;
+
+    // Airline apart in het Airline-veld (alleen bij echte airline-bronnen).
+    if (CONFIG.setAirlineField && r.airline && r.source !== 'sbrf') {
+      const alField = getField('airline', CONFIG.airlineLabel);
+      if (alField) setFieldValue(alField, r.airline);
+    }
+
+    setFieldValue(fnField, r.value);
+    console.log('[SBRF] Flight Number:', r.value, '| bron:', r.source);
+
+    // Alleen bij scenario 1 (echte AirLabs-match voor déze dep->arr) hebben we
+    // betrouwbare terminal/gate/baggage/status/delay-data voor deze vlucht.
+    if (r.source === 'airlabs' && r.raw) {
+      setDispatcherRemarks(r.raw, true);
+
+      // Departure én Arrival (terminal + gate) ook in de remarks zetten, ook als
+      // ze al in een eigen SimBrief-veld zijn ingevuld. Alleen wat beschikbaar is.
+      const rmk = document.getElementById('manualrmk');
+      if (rmk) {
+        const val = (rawVal, key, label) => String(rawVal || readKey(key, label) || '').trim();
+        const add = (tag, v, list) => { if (v && !rmk.value.includes(tag + ':')) list.push(tag + ': ' + v); };
+        const dep = [];
+        add('DepTerm', val(r.raw.dep_terminal, 'depTerminal', CONFIG.depTerminalLabel), dep);
+        add('DepGate', val(r.raw.dep_gate, 'depGate', CONFIG.depGateLabel), dep);
+        const arrLine = [];
+        add('ArrTerm', val(r.raw.arr_terminal, 'arrTerminal', CONFIG.arrTerminalLabel), arrLine);
+        add('ArrGate', val(r.raw.arr_gate, 'arrGate', CONFIG.arrGateLabel), arrLine);
+
+        const lines = [rmk.value, dep.join(' | '), arrLine.join(' | ')];
+        setFieldValue(rmk, lines.filter(Boolean).join('\n'));
+      }
+
+      // UITGESCHAKELD: het wijzigen van #date triggert SimBrief's eigen
+      // onchange-handlers (checkdate_asp4/update_map_altnwx/updatedaynight),
+      // die kennelijk andere velden (o.a. Flight Number) herberekenen/resetten.
+      // Blijft uit tot duidelijk is hoe dat neveneffect te voorkomen is.
+      // updateDepartureDateTime(r.raw);
+    }
+
+    // ARRIVAL_STAND-regel: automatisch gevuld met arr_gate als die beschikbaar is
+    // (AirLabs of het Arrival Gate-veld). Is er nog geen gate, dan blijft hij leeg
+    // zodat je de stand later zelf kunt invullen; een lege regel uit een eerdere
+    // run wordt bijgewerkt zodra er wel een gate is.
+    const stand = String((r.raw && r.raw.arr_gate) || readKey('arrGate', CONFIG.arrGateLabel) || '').trim();
+    const standRmk = document.getElementById('manualrmk');
+    if (standRmk) {
+      const standLine = 'ARRIVAL_STAND=' + stand + ';';
+      const standRe = /ARRIVAL_STAND=[^;\n]*;?/;
+      if (standRe.test(standRmk.value)) {
+        if (stand) setFieldValue(standRmk, standRmk.value.replace(standRe, standLine));
+      } else {
+        setFieldValue(standRmk, (standRmk.value ? standRmk.value + '\n' : '') + standLine);
+      }
+    }
+
+    return r;
+  }
+
+  // Zet "2026-07-01 17:15" (AirLabs-formaat) om naar "01Jul26 17:15" — het
+  // formaat dat SimBrief's echte #date-veld verwacht (zie placeholder
+  // "01Jan70 00:00": dag+maand(3 letters)+jaar(2 cijfers), spatie, tijd).
+  function formatSimbriefDateTime(isoLikeText) {
+    const m = String(isoLikeText || '').match(/^(\d{4})-(\d{2})-(\d{2})[ T](\d{2}):(\d{2})/);
+    if (!m) return null;
+    const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+    const day = String(parseInt(m[3], 10)).padStart(2, '0');
+    const monthName = months[parseInt(m[2], 10) - 1];
+    if (!monthName) return null;
+    const yy = m[1].slice(-2);
+    return `${day}${monthName}${yy} ${m[4]}:${m[5]}`;
+  }
+
+  // Werk het Departure Time/EOBT-veld bij naar de werkelijke vertrektijd van
+  // de gekozen AirLabs-vlucht, zodat het vluchtplan intern consistent is
+  // (niet alleen het vluchtnummer klopt, ook de geplande tijd).
+  function updateDepartureDateTime(flight) {
+    const raw = CONFIG.simbriefTimeIsUtc ? flight.dep_time_utc : flight.dep_time;
+    const formatted = formatSimbriefDateTime(raw);
+    if (!formatted) {
+      console.warn('[SBRF] Kon vertrektijd niet omzetten voor Departure Time:', raw);
+      return;
+    }
+    const dateField = getField('date', '');
+    if (!dateField) {
+      console.warn('[SBRF] Departure Time/EOBT-veld niet gevonden — datum/tijd niet bijgewerkt.');
+      return;
+    }
+    setFieldValue(dateField, formatted);
+    console.log('[SBRF] Departure Time/EOBT bijgewerkt naar:', formatted);
+  }
+
+  // ----------------------------------------------------------------------
+  // Knoppenbalk
+  // ----------------------------------------------------------------------
+  // Eén flex-container in plaats van losse position:fixed-knoppen met
+  // handmatige pixel-offsets — zo staat de tussenruimte altijd gelijk,
+  // ongeacht de breedte van elke knop, en bepaalt de DOM-volgorde de
+  // links-naar-rechts leesvolgorde (belangrijkste knop eerst/links).
+  function getToolbar() {
+    let bar = document.getElementById('sbrf-toolbar');
+    if (!bar) {
+      bar = document.createElement('div');
+      bar.id = 'sbrf-toolbar';
+      Object.assign(bar.style, {
+        position: 'fixed', bottom: '100px', right: '16px', zIndex: 99999,
+        display: 'flex', flexDirection: 'row', gap: '10px', alignItems: 'center',
+      });
+      document.body.appendChild(bar);
+    }
+    return bar;
+  }
+
+  function addButton() {
+    if (document.getElementById('sbrf-btn')) return;
+    const btn = document.createElement('button');
+    btn.id = 'sbrf-btn';
+    btn.textContent = 'Real Flights';
+    Object.assign(btn.style, {
+      padding: '5px 9px', fontSize: '11px', fontWeight: '600',
+      background: '#1565c0', color: '#fff', border: 'none',
+      borderRadius: '6px', boxShadow: '0 2px 6px rgba(0,0,0,.3)',
+      cursor: 'pointer', opacity: '0.85',
+    });
+    btn.addEventListener('click', async () => {
+      btn.textContent = '...';
+      const r = await apply();
+      btn.textContent = r.ok ? ('✓ ' + r.value) : ('x ' + (r.reason || 'fout'));
+      setTimeout(() => (btn.textContent = 'Real Flights'), 2500);
+    });
+    getToolbar().appendChild(btn);
+  }
+
+  // Knop om alle verzamelde [SBRF]-logregels als debug.txt te downloaden
+  // (via de normale browser-downloadfunctie), zodat je niet meer handmatig
+  // console-tekst hoeft te kopiëren/plakken.
+  function addDebugButton() {
+    if (document.getElementById('sbrf-debug-btn')) return;
+    const btn = document.createElement('button');
+    btn.id = 'sbrf-debug-btn';
+    btn.textContent = 'Debug';
+    Object.assign(btn.style, {
+      padding: '5px 9px', fontSize: '11px', fontWeight: '600',
+      background: '#455a64', color: '#fff', border: 'none',
+      borderRadius: '6px', boxShadow: '0 2px 6px rgba(0,0,0,.3)',
+      cursor: 'pointer', opacity: '0.85',
+    });
+    btn.addEventListener('click', () => downloadDebugLog());
+    getToolbar().appendChild(btn);
+  }
+
+  // Knopje om zelf te wisselen tussen 'schedules' (precies, max ~10u vooruit)
+  // en 'routes' (weekdag-patroon, geen tijdslimiet) — kost per klik 1-2
+  // queries (net als nu), in plaats van altijd beide endpoints te bevragen.
+  function addEndpointModeButton() {
+    let btn = document.getElementById('sbrf-mode-btn');
+    if (!btn) {
+      btn = document.createElement('button');
+      btn.id = 'sbrf-mode-btn';
+      Object.assign(btn.style, {
+        padding: '5px 9px', fontSize: '11px', fontWeight: '600',
+        background: '#455a64', color: '#fff', border: 'none',
+        borderRadius: '6px', boxShadow: '0 2px 6px rgba(0,0,0,.3)',
+        cursor: 'pointer', opacity: '0.85',
+      });
+      btn.addEventListener('click', () => {
+        setEndpointMode(getEndpointMode() === 'schedules' ? 'routes' : 'schedules');
+        updateEndpointModeButtonLabel(btn);
+      });
+      getToolbar().appendChild(btn);
+    }
+    updateEndpointModeButtonLabel(btn);
+  }
+
+  function updateEndpointModeButtonLabel(btn) {
+    const mode = getEndpointMode();
+    btn.textContent = mode === 'routes' ? 'Mode: Routes' : 'Mode: Schedules';
+    btn.title = mode === 'routes'
+      ? 'Weekday pattern, no time limit, less precise. Click to switch to Schedules.'
+      : 'Real current flight, max ~10h ahead. Click to switch to Routes.';
+  }
+
+  // Separate text field for the preferred airline (IATA, e.g. "KL", or ICAO,
+  // e.g. "KLM"). Just a page input, no prompt() — that didn't work reliably
+  // in earlier tests. Leave empty = no preference, all airlines are
+  // considered. Saves on every change (input event), no separate "confirm"
+  // button needed.
+  function addPreferredAirlineInput() {
+    if (document.getElementById('sbrf-airline-pref')) return;
+    const input = document.createElement('input');
+    input.id = 'sbrf-airline-pref';
+    input.type = 'text';
+    input.placeholder = 'Airline (optional)';
+    input.value = getPreferredAirline();
+    input.maxLength = 4;
+    input.title = 'Preferred airline for the search (IATA e.g. KL, or ICAO e.g. KLM). Empty = all airlines.';
+    Object.assign(input.style, {
+      width: '110px', padding: '5px 9px', fontSize: '11px', fontWeight: '600',
+      textTransform: 'uppercase', border: '1px solid #455a64', borderRadius: '6px',
+      background: '#fff', color: '#111',
+    });
+    input.addEventListener('input', () => setPreferredAirline(input.value));
+    getToolbar().appendChild(input);
+  }
+
+  // Haal een API key uit tekstbestand-inhoud. Ondersteunt zowel een
+  // "key=waarde" / "api_key=waarde" regel (bv. apikey.ini) als een
+  // bestand dat alleen de kale key bevat.
+  function extractApiKeyFromText(text) {
+    if (!text) return '';
+    const trimmed = String(text).trim();
+    const m = trimmed.match(/api[_-]?key\s*[:=]\s*(\S+)/i);
+    if (m) return m[1].trim();
+    return trimmed.split(/\r?\n/)[0].trim();
+  }
+
+  // Knop om de API key te laden uit een lokaal tekstbestand (bv. apikey.ini)
+  // via de standaard bestandskiezer van het besturingssysteem.
+  // Nodig omdat een window.prompt()-invoerveld niet overal werkt/getoond wordt.
+  // Bouwt de verborgen bestandskiezer + inleeslogica. onLoaded() wordt
+  // aangeroepen na een succesvolle key-import (zodat de aanroeper de knop
+  // eventueel kan vervangen/verkleinen).
+  function createKeyFileInput(onLoaded) {
+    const fileInput = document.createElement('input');
+    fileInput.type = 'file';
+    fileInput.accept = '.txt,.ini,.cfg,.json,.md';
+    fileInput.style.display = 'none';
+    fileInput.addEventListener('change', () => {
+      const file = fileInput.files && fileInput.files[0];
+      fileInput.value = '';
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        const key = extractApiKeyFromText(reader.result);
+        if (key) {
+          setApiKey(key);
+          window.alert('AirLabs API key saved from file: ' + file.name);
+          if (onLoaded) onLoaded();
+        } else {
+          window.alert('Could not find an API key in "' + file.name + '".');
+        }
+      };
+      reader.onerror = () => window.alert('Could not read the file.');
+      reader.readAsText(file);
+    });
+    document.body.appendChild(fileInput);
+    return fileInput;
+  }
+
+  // Twee varianten, allebei naast "Debug" en onder "Real Flights" (niet meer
+  // in de hoek rechtsonder, want daar zit een knop van een andere applicatie):
+  // - Grote "Key laden"-knop als er nog GEEN key is.
+  // - Kleine "wijzig key"-knop zolang de key nog niet BEWEZEN goed werkt (nog
+  //   geen geslaagde AirLabs-call gehad, of de laatste call gaf een key-fout).
+  //   Zodra een AirLabs-call succesvol is, verdwijnt de knop vanzelf weer.
+  function addKeyImportButton() {
+    if (getApiKey()) {
+      const existing = document.getElementById('sbrf-key-btn');
+      if (existing) existing.remove();
+      if (localStorage.getItem(LS_KEY_STATUS) === 'ok') {
+        const old = document.getElementById('sbrf-change-key-btn');
+        if (old) old.remove();
+      } else {
+        addChangeKeyButton();
+      }
+      return;
+    }
+    const oldChange = document.getElementById('sbrf-change-key-btn');
+    if (oldChange) oldChange.remove();
+    if (document.getElementById('sbrf-key-btn')) return;
+
+    const btn = document.createElement('button');
+    btn.id = 'sbrf-key-btn';
+    btn.textContent = 'Load key';
+    Object.assign(btn.style, {
+      padding: '5px 9px', fontSize: '11px', fontWeight: '600',
+      background: '#455a64', color: '#fff', border: 'none',
+      borderRadius: '6px', boxShadow: '0 2px 6px rgba(0,0,0,.3)',
+      cursor: 'pointer', opacity: '0.85',
+    });
+    const fileInput = createKeyFileInput(() => { btn.remove(); fileInput.remove(); });
+    btn.addEventListener('click', () => { resetStoredKey(); fileInput.click(); });
+    getToolbar().appendChild(btn);
+  }
+
+  function addChangeKeyButton() {
+    if (document.getElementById('sbrf-change-key-btn')) return;
+    const btn = document.createElement('button');
+    btn.id = 'sbrf-change-key-btn';
+    btn.textContent = 'change key';
+    Object.assign(btn.style, {
+      padding: '5px 9px', fontSize: '11px', fontWeight: '600',
+      background: '#455a64', color: '#fff', border: 'none',
+      borderRadius: '6px', boxShadow: '0 2px 6px rgba(0,0,0,.3)',
+      cursor: 'pointer', opacity: '0.85',
+    });
+    const fileInput = createKeyFileInput(() => { /* zichtbaarheid wordt door addKeyImportButton() bepaald */ });
+    btn.addEventListener('click', () => { resetStoredKey(); fileInput.click(); });
+    getToolbar().appendChild(btn);
+  }
+
+  function init() {
+    addButton();
+    addDebugButton();
+    addKeyImportButton();
+    addEndpointModeButton();
+    addPreferredAirlineInput();
+    if (!getApiKey()) {
+      console.warn('[SBRF] No AirLabs API key set. Click "Load key" in the toolbar.');
+    }
+    // Fallback: als de knop niet wordt geklikt, alvast proberen de bestaande
+    // gate-velden van de pagina zelf in remarks te zetten (geen AirLabs-data).
+    setTimeout(() => setDispatcherRemarks(), 1500);
+  }
+
+  if (document.readyState === 'complete' || document.readyState === 'interactive') {
+    init();
+  } else {
+    window.addEventListener('DOMContentLoaded', init);
+  }
+
+  // SimBrief is een React SPA: navigeren naar bv. /options/new gebeurt via
+  // client-side routing, ZONDER volledige page-reload. Dit script draait dan
+  // niet opnieuw vanzelf, en de React-app kan onze knoppen bij het opnieuw
+  // renderen verwijderen. Daarom elke seconde controleren en zo nodig opnieuw
+  // toevoegen — addButton()/addKeyImportButton()/addDebugButton() doen niets
+  // als de knop er al staat, dus dit is veilig om te blijven herhalen.
+  setInterval(() => {
+    addButton();
+    addDebugButton();
+    addKeyImportButton();
+    addEndpointModeButton();
+    addPreferredAirlineInput();
+  }, 1000);
+})();

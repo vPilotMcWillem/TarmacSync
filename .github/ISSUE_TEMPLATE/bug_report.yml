@@ -1,0 +1,44 @@
+name: Bug report
+description: Something does not work as expected
+title: "[Bug] "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting! **Never paste your AirLabs API key** anywhere in this issue.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: What did you do, what did you expect, and what happened instead?
+    validations:
+      required: true
+  - type: input
+    id: route
+    attributes:
+      label: Route and date (optional)
+      description: For example EHAM to EGLL, 03 Dec 2026 14:20
+  - type: dropdown
+    id: browser
+    attributes:
+      label: Browser
+      options:
+        - Chrome
+        - Edge
+        - Firefox
+        - Opera
+        - Safari
+        - Other
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: TarmacSync script version
+      description: Shown in the Tampermonkey dashboard, for example 2.1
+  - type: textarea
+    id: debug
+    attributes:
+      label: Debug log
+      description: Click the "Debug" button in the TarmacSync toolbar and attach or paste the downloaded debug.txt. The API key is masked in it, but check it before posting.
