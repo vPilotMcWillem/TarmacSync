@@ -191,7 +191,9 @@ While **TarmacPilot** shows a taxi route, the TarmacSync plugin shows it at the 
 
 **Install**
 1. You need X-Plane 12 with **XPPython3** and **TarmacPilot**.
-2. Copy `plugin/PI_TarmacSync.py` from this repository to `X-Plane 12/Resources/plugins/PythonPlugins/`.
+2. Copy `plugin/PI_TarmacSync.py` and the `plugin/TarmacSync` folder from this repository to `X-Plane 12/Resources/plugins/PythonPlugins/`.
 3. Start X-Plane.
+
+**Updates:** the SkunkCrafts Updater keeps the `TarmacSync` folder up to date.
 
 **On and off:** menu **Plugins → TarmacSync → Taxi bar in X-Plane**, or the line `sim_bar 0` in `X-Plane 12/Output/preferences/TarmacSync.prf`.

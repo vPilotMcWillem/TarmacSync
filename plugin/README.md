@@ -12,8 +12,11 @@ While **TarmacPilot** shows a taxi route, the taxi bar sits at the bottom of the
 
 ## Install
 1. You need X-Plane 12 with **XPPython3** and **TarmacPilot**.
-2. Copy `PI_TarmacSync.py` to `X-Plane 12/Resources/plugins/PythonPlugins/`.
+2. Copy `PI_TarmacSync.py` and the `TarmacSync` folder to `X-Plane 12/Resources/plugins/PythonPlugins/`.
 3. Start X-Plane.
+
+## Updates
+The **SkunkCrafts Updater** keeps the `TarmacSync` folder up to date. `PI_TarmacSync.py` never changes.
 
 ## On and off
 - Menu **Plugins → TarmacSync → Taxi bar in X-Plane**.
