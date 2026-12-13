@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TarmacSync (for SimBrief)
 // @namespace    https://dispatch.simbrief.com/
-// @version      2.1
+// @version      2.2
 // @description  Vult Flight Number op dispatch.simbrief.com. Cascade: 1) echt AirLabs-nummer voor dep->arr, 2) anders omgekeerde richting met pariteit-omklap, 3) anders SBRF-formaat (601A). Vult ook Gate/Terminal/Baggage/Status/Delay. API key instellen via de knop op de pagina - werkt met elke userscript-extensie (Tampermonkey, Userscripts, etc.).
 // @match        https://dispatch.simbrief.com/*
 // @updateURL    https://raw.githubusercontent.com/vPilotMcWillem/TarmacSync/main/TarmacSync.user.js
@@ -12,6 +12,7 @@
 // @grant        GM_deleteValue
 // @grant        GM_registerMenuCommand
 // @connect      airlabs.co
+// @connect      overpass-api.de
 // ==/UserScript==
 
 (function () {
@@ -799,6 +800,30 @@
     return { ok: false, reason: fwd.reason || 'niets gevonden' };
   }
 
+  // Een echte gate van een vliegveld uit OpenStreetMap. Gates gaan voor
+  // parking positions. Geeft {ref, terminal} of null (geen data, geen verbinding).
+  async function osmGate(icao) {
+    if (!/^[A-Z0-9]{4}$/.test(icao || '')) return null;
+    const q = '[out:json][timeout:20];area["icao"="' + icao + '"]["aeroway"="aerodrome"]->.a;'
+      + '(nwr(area.a)["aeroway"~"^(gate|parking_position)$"]["ref"];);out tags;';
+    try {
+      const res = await fetch('https://overpass-api.de/api/interpreter', {
+        method: 'POST', body: 'data=' + encodeURIComponent(q),
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded' }
+      });
+      if (!res.ok) { console.warn('[SBRF] OpenStreetMap gaf', res.status, 'voor', icao); return null; }
+      const els = ((await res.json()).elements || []).filter(e => e.tags && String(e.tags.ref || '').trim());
+      const gates = els.filter(e => e.tags.aeroway === 'gate');
+      const pool = gates.length ? gates : els;
+      if (!pool.length) { console.warn('[SBRF] Geen gates in OpenStreetMap voor', icao); return null; }
+      const t = pool[Math.floor(Math.random() * pool.length)].tags;
+      return { ref: String(t.ref).trim(), terminal: String(t.terminal || '').trim() };
+    } catch (e) {
+      console.warn('[SBRF] OpenStreetMap niet bereikbaar:', e);
+      return null;
+    }
+  }
+
   async function apply() {
     const apiKey = getApiKey();
     if (!apiKey) {
@@ -857,11 +882,35 @@
       // updateDepartureDateTime(r.raw);
     }
 
+    // Geen gate van AirLabs? Dan kiest TarmacSync een gate die echt bestaat op dat
+    // vliegveld: uit OpenStreetMap (aeroway=gate of parking_position met een ref).
+    let osmArrGate = '';
+    const osmRmk = document.getElementById('manualrmk');
+    if (osmRmk) {
+      for (const side of ['Dep', 'Arr']) {
+        const known = side === 'Dep'
+          ? (r.raw && r.raw.dep_gate) || readKey('depGate', CONFIG.depGateLabel)
+          : (r.raw && r.raw.arr_gate) || readKey('arrGate', CONFIG.arrGateLabel);
+        if (String(known || '').trim() || new RegExp('\\b' + side + 'Gate\\s*:', 'i').test(osmRmk.value)) continue;
+        const icao = side === 'Dep'
+          ? readKey('depart', CONFIG.departLabel).toUpperCase()
+          : readKey('arrive', CONFIG.arriveLabel).toUpperCase();
+        const g = await osmGate(icao);
+        if (!g) continue;
+        const parts = [];
+        if (g.terminal && !new RegExp('\\b' + side + 'Term\\s*:', 'i').test(osmRmk.value)) parts.push(side + 'Term: ' + g.terminal);
+        parts.push(side + 'Gate: ' + g.ref);
+        setFieldValue(osmRmk, (osmRmk.value ? osmRmk.value + '\n' : '') + parts.join(' | '));
+        if (side === 'Arr') osmArrGate = g.ref;
+        console.log('[SBRF] ' + side + 'Gate uit OpenStreetMap voor', icao + ':', g.ref);
+      }
+    }
+
     // ARRIVAL_STAND-regel: automatisch gevuld met arr_gate als die beschikbaar is
     // (AirLabs of het Arrival Gate-veld). Is er nog geen gate, dan blijft hij leeg
     // zodat je de stand later zelf kunt invullen; een lege regel uit een eerdere
     // run wordt bijgewerkt zodra er wel een gate is.
-    const stand = String((r.raw && r.raw.arr_gate) || readKey('arrGate', CONFIG.arrGateLabel) || '').trim();
+    const stand = String((r.raw && r.raw.arr_gate) || readKey('arrGate', CONFIG.arrGateLabel) || osmArrGate || '').trim();
     const standRmk = document.getElementById('manualrmk');
     if (standRmk) {
       const standLine = 'ARRIVAL_STAND=' + stand + ';';
