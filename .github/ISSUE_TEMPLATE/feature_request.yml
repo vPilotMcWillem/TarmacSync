@@ -1,0 +1,17 @@
+name: Feature request
+description: Suggest an idea or improvement
+title: "[Request] "
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: idea
+    attributes:
+      label: What would you like TarmacSync to do?
+      description: Describe the idea and why it would help you.
+    validations:
+      required: true
+  - type: textarea
+    id: example
+    attributes:
+      label: Example (optional)
+      description: A route, a screenshot, or how another tool does it.
