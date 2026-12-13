@@ -1,5 +1,7 @@
 # TarmacSync plugin — the taxi bar in X-Plane 12
 
+![TarmacSync taxi bar](../Screenshots/TarmacSync_Taxi_Bar.png)
+
 While **TarmacPilot** shows a taxi route, the taxi bar sits at the bottom of the X-Plane screen: your route as one straight line, live.
 
 - **Blue route:** what is still to come.
