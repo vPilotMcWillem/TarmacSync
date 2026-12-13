@@ -20,6 +20,6 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ github.ref_name }}
         run: |
-          gh release create "$TAG" TarmacSync.user.js install.html \
+          gh release create "$TAG" TarmacSync.user.js install.html plugin/PI_TarmacSync.py \
             --title "TarmacSync $TAG" \
             --notes-file ".github/release-notes/$TAG.md"
