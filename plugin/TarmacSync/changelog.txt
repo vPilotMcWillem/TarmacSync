@@ -1,0 +1,3 @@
+TarmacSync 1.1.0
+- Taxi bar live inside X-Plane 12 (TarmacPilot route): blue route to go, yellow dashed line taxied.
+- Updates through the SkunkCrafts Updater.

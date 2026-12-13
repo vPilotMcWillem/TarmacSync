@@ -45,7 +45,7 @@ Flight number · airline · departure gate and terminal · arrival gate and term
 
 While TarmacPilot shows a taxi route, the TarmacSync plugin shows it as one straight bar at the bottom of the X-Plane screen, live: the blue route still to go, the yellow dashed line already taxied, and the taxiway you are on.
 
-**Install:** you need X-Plane 12 with XPPython3 and TarmacPilot. Copy [`plugin/PI_TarmacSync.py`](plugin/PI_TarmacSync.py) to `X-Plane 12/Resources/plugins/PythonPlugins/` and start X-Plane. On and off: **Plugins → TarmacSync → Taxi bar in X-Plane**. More in [plugin/README.md](plugin/README.md).
+**Install:** you need X-Plane 12 with XPPython3 and TarmacPilot. Copy [`plugin/PI_TarmacSync.py`](plugin/PI_TarmacSync.py) and the [`plugin/TarmacSync`](plugin/TarmacSync) folder to `X-Plane 12/Resources/plugins/PythonPlugins/` and start X-Plane. Updates come through the **SkunkCrafts Updater**. On and off: **Plugins → TarmacSync → Taxi bar in X-Plane**. More in [plugin/README.md](plugin/README.md).
 
 ## Good to know
 
