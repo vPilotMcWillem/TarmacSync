@@ -100,34 +100,6 @@ def _text_field(imgui, label, key, saved, act, width=-1, digits=False, hint=""):
     imgui.separator()
 
 
-_suit = {}                          # (icao, airline, aircraft, number of stands) -> (stand names, best first, suited ones)
-
-
-def _suited(icao, plan, stands):
-    """The arrival stands ordered by the GSI stand profile of the airport (TarmacPilot/stand_profiles, then
-    TarmacSync_lib/stand_profiles), for the plan's airline and aircraft: -> (all names, suited names) - or (stands, []) when
-    there is no profile.  Worked out once per airport and plan; nothing is read while drawing."""
-    plan = plan or {}
-    key = (icao, plan.get("airline"), plan.get("aircraft"), len(stands))
-    if key not in _suit:
-        out = (stands, [])
-        try:
-            from .tp import standprofile
-            here = os.path.dirname(os.path.abspath(__file__))
-            prof = standprofile.load_profile([os.path.join(os.path.dirname(os.path.dirname(here)), "TarmacPilot", "stand_profiles"),
-                                              os.path.join(here, "stand_profiles")], icao)
-            if prof:
-                size, air = standprofile.size_from_type(plan.get("aircraft")), plan.get("airline")
-                ranked = standprofile.rank(prof, stands, air, size, plan.get("aircraft"))
-                ok = {n for n, _s in ranked}
-                top = [n for n, s in ranked if s >= (100.0 if air and any(s2 >= 100.0 for _n, s2 in ranked) else 10.0)]
-                out = ([n for n, _s in ranked] + [n for n in stands if n not in ok], top)
-        except Exception:                           # noqa
-            pass
-        _suit[key] = out
-    return _suit[key]
-
-
 def _pick(imgui, label, key, names, current, act, filterable=False):
     """A list to choose from (first entry: none).  With filterable: a filter field at the top of the open list."""
     _row(imgui, label)
@@ -280,11 +252,7 @@ def _side(imgui, ui, act, side, plan_icao, tp):
         _pick(imgui, "RWY", "arr.rwy", runways, sel.get("rwy"), act)
         if sel.get("rwy"):
             _pick(imgui, "Exit", "arr.exit", [h["name"] for h in (apt["holds"].get(sel["rwy"]) or ())], sel.get("exit"), act)
-        ordered, suited = _suited(icao, ui.plan, stands)
-        if suited:
-            who = (ui.plan or {}).get("airline") or "this aircraft"
-            _note(imgui, "Suited for %s (stand profile): %s%s" % (who, ", ".join(suited[:8]), " ..." if len(suited) > 8 else ""))
-        _pick(imgui, "Stand", "arr.stand", ordered, sel.get("stand"), act, filterable=True)
+        _pick(imgui, "Stand", "arr.stand", stands, sel.get("stand"), act, filterable=True)
         _text_field(imgui, "VIA", "arr.via", sel.get("via"), act)
     unknown = [w for w in (sel.get("via") or "").replace(",", " ").upper().split() if w not in set(apt["taxiways"])]
     if unknown:
