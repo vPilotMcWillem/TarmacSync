@@ -1,3 +1,4 @@
+LICENSE|16727
 __init__.py|0
 changelog.txt|928
 main.py|62095
@@ -14,4 +15,3 @@ TarmacSync_web/common.js|977
 TarmacSync_web/flight.html|4129
 TarmacSync_web/index.html|1602
 TarmacSync_web/route.html|6756
-LICENSE|16727
