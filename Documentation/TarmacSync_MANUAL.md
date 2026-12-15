@@ -1,64 +1,38 @@
-# TarmacSync for SimBrief — User Manual
+# TarmacSync for SimBrief: user manual
 
-A userscript for `dispatch.simbrief.com` that fills in a real (or as realistic as possible) flight number via the AirLabs API, the departure and arrival gate and terminal, baggage claim, status and delay, and the arrival stand for openSAM. In X-Plane 12 the TarmacSync plugin shows your taxi route live as a taxi bar (§10). Flights can optionally be filtered/preferred by airline (IATA or ICAO code) — see §4a.
+A userscript for `dispatch.simbrief.com` that fills in a real (or as realistic as possible) flight number via the AirLabs API, the departure and arrival gate and terminal, baggage claim, status and delay, and the arrival stand for openSAM. In X-Plane 12 the TarmacSync plugin shows your taxi route live as a taxi bar (chapter 10). Flights can optionally be filtered/preferred by airline (IATA or ICAO code) — see chapter 4.
 
 **Works with any JS userscript extension** (Tamperish, Tampermonkey, Violentmonkey, Greasemonkey, Safari's built-in "Userscripts" extension, etc.) — the script uses only standard browser APIs (`localStorage`, `fetch`, `FileReader`, `Blob`) for its core functionality. It optionally talks to Tampermonkey-style `GM_*` storage functions for one-time legacy migration, but every such call is guarded (`typeof ... === 'function'`), so it degrades gracefully and never breaks on extensions that don't support them.
 
-> ⚠️ **Critical limitation — read this first.** In "Schedules" mode (the default), AirLabs only returns flights up to **~10 hours ahead of the actual current real-world time** — and **zero hours in the past** (no historical/already-departed flights at all). This has nothing to do with your SimBrief flight's planned date/time. If you plan a flight further into the future than that (which is normal — most dispatches are prepared well in advance), the lookup will find few or no candidates and the script falls back to the reverse-direction or SBRF-format guess. See §5a below for the alternative ("Routes" mode) and its trade-off — and the "Mode" button that lets you switch between them at any time.
+> ⚠️ **Critical limitation — read this first.** In "Schedules" mode (the default), AirLabs only returns flights up to **~10 hours ahead of the actual current real-world time** — and **zero hours in the past** (no historical/already-departed flights at all). This has nothing to do with your SimBrief flight's planned date/time. If you plan a flight further into the future than that (which is normal — most dispatches are prepared well in advance), the lookup will find few or no candidates and the script falls back to the reverse-direction or SBRF-format guess. See chapter 6 below for the alternative ("Routes" mode) and its trade-off — and the "Mode" button that lets you switch between them at any time.
 
----
+## 1. What you need
 
-## Quick Install
+- A browser with any userscript manager installed (Tamperish, Tampermonkey, Violentmonkey, Safari's native "Userscripts" extension, etc.).
+- A free or paid **AirLabs** account with an API key. Sign up at `https://airlabs.co` → dashboard → copy your API key.
+  Note: the free plan gives roughly **1,000 queries/month**. Each click on the button uses 1 or 2 calls (forward direction + optional reverse-direction fallback) — see chapter 6 for the exact math.
+- The file `TarmacSync.user.js` (the install page installs it for you).
+- A plain text file containing your API key (e.g. `apikey.ini`) — see chapter 2.
+- Optional, for the taxi bar in X-Plane 12: X-Plane 12 with the free **XPPython3** plugin (chapter 10).
 
-> **This is a one-time setup.** Steps 1–4 only need to happen once. After that, the script stays installed and runs automatically every time you visit `dispatch.simbrief.com` — no reinstalling, no re-pasting, even after restarting your browser or computer — as long as you don't uninstall the extension or delete the script yourself.
+## 2. Install
+
+> **This is a one-time setup.** Steps 1–4 only need to happen once. After that the script stays installed and runs automatically every time you visit `dispatch.simbrief.com`, even after restarting your browser or computer, as long as you do not uninstall the extension or delete the script yourself.
 
 Open the [install page](https://vpilotmcwillem.github.io/TarmacSync/install.html) and follow its four steps:
 
 1. **Get Tampermonkey**, or any other userscript manager (Tamperish, Violentmonkey, Safari's "Userscripts", etc.).
 2. **Install TarmacSync:** click the button → click **Install** in your userscript manager.
 3. **Load your key:** sign up at `https://airlabs.co` → copy your API key → save it into a plain text file (e.g. `apikey.ini`). Open `https://dispatch.simbrief.com/` → click **"Load key"** in the toolbar → pick that file.
-4. **Install the taxi bar (optional):** choose your X-Plane 12 folder, or unpack the zip there (§10).
+4. **Install the taxi bar (optional):** choose your X-Plane 12 folder, or unpack the zip there (chapter 10).
 
-Ready: fill in Depart / Arrive / Departure time as usual → click **"Real Flights"**.
-
-Done. Full detail in §1–§4 below if anything doesn't go as expected.
-
-## Quick Reference
-
-| Toolbar item | What it does |
-|---|---|
-| **Real Flights** (blue) | Runs the lookup and fills in Flight Number / Airline / Gate / Terminal / Baggage / Remarks |
-| **Debug** | Downloads `debug.txt` — full log of the last run(s) |
-| **Load key** / **change key** | Load or replace your AirLabs API key (only shown when relevant) |
-| **Mode: Schedules / Routes** | Toggle AirLabs data source — precise-but-narrow vs. broad-but-generic (§5a) |
-| **Airline** field | Optional IATA/ICAO code to prefer one airline on the route (§4a) — leave empty for "any airline" |
-
-| Popup / prompt | Meaning |
-|---|---|
-| Flight selection popup | Multiple candidates found — click one, or "Choose automatically" / "Cancel" / ✕ / Escape |
-| `✓ <number>` on the button | Success |
-| `x <reason>` on the button | Failed — see §8 Troubleshooting |
-
-
-Jump to: [§3 API key](#3-setting-the-api-key) · [§4 Using it](#4-using-it) · [§4a Airline preference](#4a-airline-preference-optional) · [§5a Schedules vs Routes](#5a-how-far-ahead--behind-can-airlabs-look-and-what-does-it-cost) · [§8 Troubleshooting](#8-troubleshooting)
-
----
-
-## 1. What you need
-
-- A browser with any userscript manager installed (Tamperish, Tampermonkey, Violentmonkey, Safari's native "Userscripts" extension, etc.).
-- A free or paid **AirLabs** account with an API key. Sign up at `https://airlabs.co` → dashboard → copy your API key.
-  Note: the free plan gives roughly **1,000 queries/month**. Each click on the button uses 1 or 2 calls (forward direction + optional reverse-direction fallback) — see §5a for the exact math.
-- The file `TarmacSync.user.js`.
-- A plain text file containing your API key (e.g. `apikey.ini`) — see §3.
-
-## 2. Installing the script
+### Install the script
 
 1. Open the [install page](https://vpilotmcwillem.github.io/TarmacSync/install.html) and click **Install TarmacSync**, then **Install** in your userscript manager.
    *Manual alternative:* create a new script in your manager and paste in the full contents of `TarmacSync.user.js`.
 2. Save. The script is active on `https://dispatch.simbrief.com/*` — this includes `/options/new`, `/options/latest`, `/briefing/latest`, and any other route on that domain, including SPA (in-app) navigation without a full page reload (the script re-checks its buttons every second and re-adds them if the page's own React re-render removed them).
 
-## 3. Setting the API key
+### Set the API key
 
 The API key is stored in the browser's own `localStorage` — a standard, neutral storage mechanism that works identically regardless of which extension you use. No file on disk is read directly by the script (browsers cannot do that for security reasons); instead, you point the script at a text file **once**, via the operating system's normal file picker, and the script reads its contents through you.
 
@@ -71,7 +45,7 @@ A plain text file containing just the key (nothing else) also works, if you pref
 **To load it:**
 
 1. Go to `https://dispatch.simbrief.com/`.
-2. If no key is stored yet, a **"Load key"** button appears in the toolbar (see §4).
+2. If no key is stored yet, a **"Load key"** button appears in the toolbar (see chapter 4).
 3. Click it, choose your key file in the picker. You'll see a confirmation: *"AirLabs API key saved from file: ..."*.
 4. Once the key has been used successfully at least once (a real, error-free AirLabs API call), the button disappears — you don't need it while things work.
 
@@ -79,7 +53,25 @@ A plain text file containing just the key (nothing else) also works, if you pref
 
 Without a stored key, the main button shows an error and does nothing — no AirLabs call is made.
 
-## 4. Using it
+### Install the taxi bar (optional)
+
+1. You need X-Plane 12 with **XPPython3**. **TarmacPilot** is optional: without it you choose the runway, holding point or exit, stand and VIA yourself in the settings.
+2. Close X-Plane. Open the [install page](https://vpilotmcwillem.github.io/TarmacSync/install.html), step 4: choose your X-Plane 12 folder (Chrome, Edge, Opera), or unpack the zip there (every browser). By hand: copy `PI_TarmacSync.py` and the `TarmacSync` folder into `X-Plane 12/Resources/plugins/PythonPlugins/` (chapter 10).
+3. Start X-Plane.
+
+## 3. Quick start
+
+Fill in Depart / Arrive / Departure time as usual, then click **Real Flights**.
+
+Done. Full detail in chapters 4 to 6 if anything does not go as expected.
+
+| Popup / prompt | Meaning |
+|---|---|
+| Flight selection popup | Multiple candidates found — click one, or "Choose automatically" / "Cancel" / ✕ / Escape |
+| `✓ <number>` on the button | Success |
+| `x <reason>` on the button | Failed — see chapter 13 Troubleshooting |
+
+## 4. Using TarmacSync
 
 1. Open a dispatch on `dispatch.simbrief.com` and fill in Depart / Arrive / Departure date+time as you normally would.
 2. A single toolbar appears, bottom-right, with equal spacing between items, ordered **left to right by importance**:
@@ -88,9 +80,9 @@ Without a stored key, the main button shows an error and does nothing — no Air
    |---|---|---|
    | 1 (leftmost, blue) | **Real Flights** | Main action button |
    | 2 | **Debug** | Download a `debug.txt` log |
-   | 3 | **Load key** / **change key** | Only visible when relevant (see §3) |
-   | 4 | **Mode: Schedules / Mode: Routes** | Toggle AirLabs endpoint (see §5a) |
-   | 5 (rightmost) | **Airline** | Text field for your preferred airline (see §4a) |
+   | 3 | **Load key** / **change key** | Only visible when relevant (see chapter 2) |
+   | 4 | **Mode: Schedules / Mode: Routes** | Toggle AirLabs endpoint (see chapter 6) |
+   | 5 (rightmost) | **Airline** | Text field for your preferred airline (see chapter 4) |
 
    The TarmacSync icon marks the start of the toolbar. All buttons are dark blue, except **Real Flights**, which is bright blue.
 
@@ -103,7 +95,7 @@ Without a stored key, the main button shows an error and does nothing — no Air
    - You can also close the popup with the **✕** in the top-right corner, the **Escape** key, or by clicking the dark background outside the panel — all three act as "Cancel".
 5. For details, click **"Debug"** to download a `debug.txt` log of everything the script did on this page (field values read, AirLabs calls made, errors, chosen flight, the exact URL called) — no need to manually copy text from the browser console.
 
-## 4a. Airline preference (optional)
+### Airline preference (optional)
 
 The **Airline** field at the end of the toolbar lets you set a **preferred airline** — IATA (2 chars, e.g. `KL`, may include a digit like `9W`) or ICAO (3 letters, e.g. `KLM`). Both formats work; the script checks AirLabs' data against either.
 
@@ -112,25 +104,10 @@ The **Airline** field at the end of the toolbar lets you set a **preferred airli
 
 This preference is saved separately (via `localStorage`) and is **deliberately independent of SimBrief's own "Airline" field** — the script also *writes* to that field after finding a flight, so using it as a filter too would create a feedback loop where the script keeps re-matching whatever airline it last picked itself. Set your preference here instead; SimBrief's own Airline field is left purely as a display/output field.
 
-## 5a. How far ahead / behind can AirLabs look, and what does it cost?
-
-The **"Mode"** button in the toolbar toggles this at any time (saved automatically, no code editing needed):
-
-| Mode | What it gives you | Time coverage |
-|---|---|---|
-| **Schedules** (default) | Real, currently scheduled flights with concrete times | **Forward:** max ~10 hours ahead of the actual current moment. **Backward:** none — no historical/departed flights at all. |
-| **Routes** | A weekly pattern (which weekdays a route/airline combo typically flies) | No specific calendar date/time at all — just a day-of-week match, so effectively unlimited in either direction, but never tied to your exact planned date. |
-
-**Practical consequence:** because most SimBrief dispatches are prepared well ahead of the actual flight, "Schedules" will often find few or no candidates for a flight departing more than ~10 hours from now — that's expected, not a bug. The script then falls back to the reverse-direction/SBRF guess (see §5). Switch to "Routes" mode if you'd rather get a weekday-pattern-based match for flights outside that window, at the cost of no longer knowing the *exact* date/time was matched.
-
-**Quota cost:** each click on "Real Flights" costs **1 or 2 AirLabs queries** — 1 for the forward direction, plus 1 more only if that finds nothing and the reverse-direction fallback kicks in. Selecting a flight from the popup, or clicking "Choose automatically"/"Cancel", costs nothing extra — the data was already fetched. On the free plan (~1,000 queries/month), that's roughly **500–1,000 SimBrief flights per month**, depending on how often the reverse-direction fallback is needed.
-
-We considered **FlightAware AeroAPI** as an alternative (it has genuine future/historical schedules, unlike AirLabs) but its real tiers start at **$200+/month** (a free "Personal" tier only gives ~$5/month credit) — not viable for this use case. Scraping FlightAware's public website was also considered and rejected: it would violate their terms of service, regardless of whether it's technically possible to bypass the browser's CORS restriction via manager-specific APIs. **OpenSky Network** (genuinely free/unlimited) was also considered, but it only tracks aircraft that are *already flying* (live ADS-B data) or landed within the last 1–2 hours — it has **no future schedule data at all**, so it can't answer "what flight number departs at this future time" no matter how much free quota it offers. AirLabs remains the right tool for this specific job.
-
-## 5. What the script CAN do
+## 5. What TarmacSync can do
 
 - Fill in a **real, currently scheduled AirLabs flight number** for the Depart→Arrive route you entered, picking the flight whose departure time is closest to your SimBrief departure time (or the one you pick yourself from the selection popup, if there are multiple candidates).
-- Search **primarily by route** (Depart/Arrive) — airline is never a hard requirement unless you explicitly want it to be (see §4a and the `strictAirline` setting in the script).
+- Search **primarily by route** (Depart/Arrive) — airline is never a hard requirement unless you explicitly want it to be (see chapter 4 and the `strictAirline` setting in the script).
 - If nothing is found for your direction but something **is** found for the **reverse direction**, derive a plausible number by flipping parity (e.g. 1009 → 1010).
 - If nothing is found at all, generate an **SBRF-format number** (year digit + day + month letter, e.g. `601A`) so the field is never left empty.
 - Fill in the **Airline** field separately from the flight number (unless the number came from the SBRF fallback).
@@ -141,11 +118,26 @@ We considered **FlightAware AeroAPI** as an alternative (it has genuine future/h
 - Read the departure date/time correctly from SimBrief's actual `date` field (which holds a combined date+time string like `"01 Jul 2026 - 14:20"`), for accurate time-based flight matching.
 - Let you cancel a multi-candidate selection popup cleanly (✕ / Escape / click-outside / "Cancel") without filling in anything.
 
-## 6. openSAM: the arrival stand
+## 6. Schedules and Routes: how far ahead can AirLabs look?
+
+The **"Mode"** button in the toolbar toggles this at any time (saved automatically, no code editing needed):
+
+| Mode | What it gives you | Time coverage |
+|---|---|---|
+| **Schedules** (default) | Real, currently scheduled flights with concrete times | **Forward:** max ~10 hours ahead of the actual current moment. **Backward:** none — no historical/departed flights at all. |
+| **Routes** | A weekly pattern (which weekdays a route/airline combo typically flies) | No specific calendar date/time at all — just a day-of-week match, so effectively unlimited in either direction, but never tied to your exact planned date. |
+
+**Practical consequence:** because most SimBrief dispatches are prepared well ahead of the actual flight, "Schedules" will often find few or no candidates for a flight departing more than ~10 hours from now — that's expected, not a bug. The script then falls back to the reverse-direction/SBRF guess (see chapter 5). Switch to "Routes" mode if you'd rather get a weekday-pattern-based match for flights outside that window, at the cost of no longer knowing the *exact* date/time was matched.
+
+**Quota cost:** each click on "Real Flights" costs **1 or 2 AirLabs queries** — 1 for the forward direction, plus 1 more only if that finds nothing and the reverse-direction fallback kicks in. Selecting a flight from the popup, or clicking "Choose automatically"/"Cancel", costs nothing extra — the data was already fetched. On the free plan (~1,000 queries/month), that's roughly **500–1,000 SimBrief flights per month**, depending on how often the reverse-direction fallback is needed.
+
+We considered **FlightAware AeroAPI** as an alternative (it has genuine future/historical schedules, unlike AirLabs) but its real tiers start at **$200+/month** (a free "Personal" tier only gives ~$5/month credit) — not viable for this use case. Scraping FlightAware's public website was also considered and rejected: it would violate their terms of service, regardless of whether it's technically possible to bypass the browser's CORS restriction via manager-specific APIs. **OpenSky Network** (genuinely free/unlimited) was also considered, but it only tracks aircraft that are *already flying* (live ADS-B data) or landed within the last 1–2 hours — it has **no future schedule data at all**, so it can't answer "what flight number departs at this future time" no matter how much free quota it offers. AirLabs remains the right tool for this specific job.
+
+## 7. openSAM: the arrival stand
 
 TarmacSync writes the arrival gate as `ARRIVAL_STAND=<gate>;` into the Dispatcher Remarks. openSAM reads it from your SimBrief OFP and readies the jetway at that stand after arrival. When AirLabs has no gate, TarmacSync fills in a real gate of that airport. The name must match a stand name in the airport's scenery.
 
-## 7. Important — fields get overwritten without warning
+## 8. Fields get overwritten without warning
 
 ⚠️ **Existing values are overwritten without a confirmation prompt.**
 
@@ -155,21 +147,7 @@ TarmacSync writes the arrival gate as `ARRIVAL_STAND=<gate>;` into the Dispatche
 
 **Recommendation:** fill in Depart/Arrive/Departure time first, click the button, and only add your own remarks in Dispatcher Remarks afterward — not before.
 
-## 8. Troubleshooting
-
-| Message | Cause | Fix |
-|---|---|---|
-| "No AirLabs API key set" | No key loaded yet | Click "Load key", pick your key file |
-| `unknown_api_key` (in Debug log) | The key content is wrong (typo, extra characters, wrong file) | Re-check your key file's exact content — check for stray characters at the end. Click "change key" and reload it. |
-| `x CORS/netwerk` | No connection, or AirLabs is blocking the request | Check your internet connection, try again later |
-| `x geen vlucht` / `x niets gevonden` | No route/flight found at AirLabs for this combination | Normal for lesser-known routes, or if your preferred airline doesn't fly this route; the script falls back to the SBRF format |
-| Airline preference seems ignored, all airlines shown | The preferred airline genuinely has no flights on this specific route in AirLabs' data | Expected fallback behavior, not a bug — check the downloaded `debug.txt`'s "Kandidaten" list to confirm |
-| `x veld niet gevonden` | SimBrief changed its page layout | The selectors in `CONFIG.selectors` in the script need updating |
-| Flight number looks wrong | A fallback scenario (reverse direction / SBRF) was used, not a direct match | Check the downloaded `debug.txt` for the `source` used (`airlabs` / `reverse` / `sbrf`) |
-| Buttons overlap another extension's on-page button | Rare layout collision | The toolbar is a single flex container (see `getToolbar()` in the script) anchored bottom-right; adjust its `bottom`/`right` values if needed |
-| No buttons appear at all, only in **Opera** | Regular Tampermonkey (5.3.x) requires a Chromium version of 120+; if Opera's underlying Chromium engine is older, Tampermonkey silently fails to inject any script at all — no error, no console output | Install **[Tampermonkey Legacy](https://chromewebstore.google.com/detail/tampermonkey-legacy/lcmhijbkigalmkeommnijlpobloojgfn)** from the Chrome Web Store instead (also installable in Opera) — an older-manifest build with no modern-Chromium requirement. After installing, enable "Allow access to search engine results" on its extension page, then reinstall the TarmacSync script as usual |
-
-## 9. Compatibility — does every JS extension support this?
+## 9. Compatibility: does every userscript extension work?
 
 **Yes, for the core functionality.** The script deliberately avoids depending on any userscript-manager-specific API for anything essential:
 
@@ -183,7 +161,7 @@ The only manager-specific calls (`GM_getValue`, `GM_setValue`, `GM_deleteValue`,
 
 Tested/confirmed with: **[Tamperish](https://github.com/username0x0a/Tamperish)** (macOS/Safari only — a native Safari extension, not a store-installed one; setup is: pick a local "Tampers" folder once, then drop scripts into domain-named subfolders, e.g. `dispatch.simbrief.com/`). Expected to work identically with: **Tampermonkey, Violentmonkey, Greasemonkey, Safari's built-in "Userscripts" extension**, and any other manager that supports `@match` and `document-idle` — since none of those are manager-specific requirements.
 
-**Windows note:** Tamperish itself is Safari/macOS-only (no Windows build exists, or is planned — it's a native Safari extension). On Windows, use **Tampermonkey** or **Violentmonkey** instead (Chrome/Edge/Firefox) — setup goes through the extension's own dashboard rather than a local folder, but is equally quick (see §2).
+**Windows note:** Tamperish itself is Safari/macOS-only (no Windows build exists, or is planned — it's a native Safari extension). On Windows, use **Tampermonkey** or **Violentmonkey** instead (Chrome/Edge/Firefox) — setup goes through the extension's own dashboard rather than a local folder, but is equally quick (see chapter 2).
 
 ## 10. Taxi bar in X-Plane 12
 
@@ -194,12 +172,131 @@ The TarmacSync plugin shows your taxi route at the bottom of the X-Plane screen 
 - The taxiway you are on is shown in **yellow**.
 - At the top: TAXI OUT or TAXI IN, the airport, metres taxied, metres to go and your ground speed.
 
-**Install**
+The plugin can also show a flight bar (route, aircraft, callsign, altitude, speed and distance to go). It is off by default.
 
-1. You need X-Plane 12 with **XPPython3**. **TarmacPilot** is optional: without it you choose the runway and stand in the settings.
-2. Close X-Plane. Open the [install page](https://vpilotmcwillem.github.io/TarmacSync/install.html), step 4: choose your X-Plane 12 folder (Chrome, Edge, Opera), or unpack the zip there (every browser).
-3. Start X-Plane.
+### With and without TarmacPilot
 
-**Updates:** the SkunkCrafts Updater keeps the `TarmacSync` folder up to date.
+- **With TarmacPilot:** TarmacPilot leads while it shows a route; the taxi bar shows that route.
+- **Without TarmacPilot:** you choose the route yourself in the settings window. Taxi out: runway, holding point (HP) and the taxiways to follow (VIA). Taxi in: runway, exit, stand and VIA. The gate of the departure airport and the arrival stand are taken from your SimBrief dispatcher remarks when they are there (once per flight plan); you can change them. The taxi bar then shows Gate → VIA → HP → RWY (taxi out) or RWY → exit → VIA → stand (taxi in), from the airport data (`apt.dat`).
 
-**On and off:** menu **Plugins → TarmacSync → Settings...**, or the line `sim_bar 0` in `X-Plane 12/Output/preferences/TarmacSync.prf`.
+### Folder layout
+
+```
+X-Plane 12/Resources/plugins/PythonPlugins/
+├── PI_TarmacSync.py        <- small starter; never changes
+└── TarmacSync/             <- everything else
+    ├── main.py
+    ├── TarmacSync_lib/     <- code
+    ├── TarmacSync_web/     <- the pages for OBS (chapter 19)
+    ├── changelog.txt
+    └── LICENSE
+```
+
+To update by hand, copy the new files over the old ones. Your choices and settings are kept in `X-Plane 12/Output/preferences/TarmacSync.prf` and `X-Plane 12/Output/TarmacSync/selection.json`.
+
+**On and off:** menu **Plugins → TarmacSync → Settings...**, or the line `sim_bar 0` in `TarmacSync.prf`.
+
+## 11. Settings
+
+### In the browser (toolbar on SimBrief)
+
+| Toolbar item | What it does |
+|---|---|
+| **Real Flights** (blue) | Runs the lookup and fills in Flight Number / Airline / Gate / Terminal / Baggage / Remarks |
+| **Debug** | Downloads `debug.txt` — full log of the last run(s) |
+| **Load key** / **change key** | Load or replace your AirLabs API key (only shown when relevant) |
+| **Mode: Schedules / Routes** | Toggle AirLabs data source — precise-but-narrow vs. broad-but-generic (chapter 6) |
+| **Airline** field | Optional IATA/ICAO code to prefer one airline on the route (chapter 4) — leave empty for "any airline" |
+
+### In X-Plane (Plugins → TarmacSync → Settings...)
+
+| Category | What you can do |
+|---|---|
+| SimBrief | Your SimBrief Pilot ID, fetch the flight plan, and TarmacPilot on or off |
+| Taxi bar | Taxi bar on or off, opacity, text size, reset. Below it, for taxi out and taxi in: airport, gate or stand, runway, holding point or exit, and VIA |
+| Flight bar | Flight bar on or off, opacity, text size, reset |
+
+Drag a bar to move it; its bottom right corner resizes it.
+
+## 12. Updates
+
+- **The script:** installed through the install page, TarmacSync updates itself. Tampermonkey checks GitHub about once a day and installs a newer version automatically. If you installed an older version, press **Install TarmacSync** on the install page once more to get automatic updates.
+- **The plugin:** the **SkunkCrafts Updater** keeps the `TarmacSync` folder up to date. `PI_TarmacSync.py` never changes.
+
+## 13. Troubleshooting and debug log
+
+| Message | Cause | Fix |
+|---|---|---|
+| "No AirLabs API key set" | No key loaded yet | Click "Load key", pick your key file |
+| `unknown_api_key` (in Debug log) | The key content is wrong (typo, extra characters, wrong file) | Re-check your key file's exact content — check for stray characters at the end. Click "change key" and reload it. |
+| `x CORS/netwerk` | No connection, or AirLabs is blocking the request | Check your internet connection, try again later |
+| `x geen vlucht` / `x niets gevonden` | No route/flight found at AirLabs for this combination | Normal for lesser-known routes, or if your preferred airline doesn't fly this route; the script falls back to the SBRF format |
+| Airline preference seems ignored, all airlines shown | The preferred airline genuinely has no flights on this specific route in AirLabs' data | Expected fallback behavior, not a bug — check the downloaded `debug.txt`'s "Kandidaten" list to confirm |
+| `x veld niet gevonden` | SimBrief changed its page layout | The selectors in `CONFIG.selectors` in the script need updating |
+| Flight number looks wrong | A fallback scenario (reverse direction / SBRF) was used, not a direct match | Check the downloaded `debug.txt` for the `source` used (`airlabs` / `reverse` / `sbrf`) |
+| Buttons overlap another extension's on-page button | Rare layout collision | The toolbar is a single flex container (see `getToolbar()` in the script) anchored bottom-right; adjust its `bottom`/`right` values if needed |
+| No buttons appear at all, only in **Opera** | Regular Tampermonkey (5.3.x) requires a Chromium version of 120+; if Opera's underlying Chromium engine is older, Tampermonkey silently fails to inject any script at all — no error, no console output | Install **[Tampermonkey Legacy](https://chromewebstore.google.com/detail/tampermonkey-legacy/lcmhijbkigalmkeommnijlpobloojgfn)** from the Chrome Web Store instead (also installable in Opera) — an older-manifest build with no modern-Chromium requirement. After installing, enable "Allow access to search engine results" on its extension page, then reinstall the TarmacSync script as usual |
+
+### Debug log
+
+Click **Debug** in the toolbar to download `debug.txt`: everything the script did on this page (field values read, AirLabs calls made, errors, chosen flight, the exact URL called). **Never post your AirLabs API key.** For the plugin, the lines that start with `TarmacSync:` in the XPPython3 log in your X-Plane 12 folder show what went wrong.
+
+## 14. Support
+
+Questions, problems or ideas: open an issue on GitHub and pick **Bug report** or **Feature request**:
+https://github.com/vPilotMcWillem/TarmacSync/issues/new/choose
+
+Please include:
+- your browser and userscript manager, and for the plugin your X-Plane version;
+- what you expected and what happened;
+- for a bug, the `debug.txt` from the **Debug** button.
+
+## 15. What changed
+
+- **Script 2.3:** the SimBrief toolbar, the flight picker and the install page use the Tarmac colours and the TarmacXP icons. New install step for the X-Plane plugin. The search itself is unchanged.
+- **Script 2.2:** no gate in AirLabs? A real gate of that airport is taken from OpenStreetMap and goes into the remarks and into `ARRIVAL_STAND` for openSAM.
+- **Script 2.1:** one-click install page, automatic updates, openSAM support through `ARRIVAL_STAND=<stand>;`, and GitHub issue forms.
+- **Plugin 1.2.4:** smaller and tidier: everything sits in the `TarmacSync` folder (`TarmacSync_lib` and `TarmacSync_web`). Without TarmacPilot you choose runway, holding point or exit, stand and VIA yourself. With TarmacPilot nothing changes.
+- **Plugin 1.2.0:** movable and resizable taxi bar, flight bar, settings window, works without TarmacPilot, OBS pages.
+- **Plugin 1.1.0:** taxi bar live in X-Plane 12, updates through the SkunkCrafts Updater.
+
+The full list is in `CHANGELOG.md` and in `plugin/TarmacSync/changelog.txt`.
+
+## 16. Remove TarmacSync
+
+- **The script:** delete TarmacSync in the dashboard of your userscript manager. Your API key is stored in the browser for `dispatch.simbrief.com`; clear the site data there if you want it gone too.
+- **The plugin:** close X-Plane and delete `PI_TarmacSync.py` and the `TarmacSync` folder in `Resources/plugins/PythonPlugins`. If you also want your choices gone, delete `Output/preferences/TarmacSync.prf` and the folder `Output/TarmacSync`.
+
+## 17. License
+
+TarmacSync is licensed under the [Mozilla Public License, version 2.0](https://www.mozilla.org/MPL/2.0/). The license text is in the file `LICENSE`: in the root of the project and in the `TarmacSync` plugin folder. Gates taken from OpenStreetMap are © OpenStreetMap contributors, Open Database License (ODbL) 1.0. Flight data comes from AirLabs under your own account and its terms.
+
+## 18. Support the project
+
+TarmacSync is free. If you like it and want to support its development, you can donate with PayPal: [paypal.me/WillemvandenBerg](https://paypal.me/WillemvandenBerg). Donating is voluntary and changes nothing in the software.
+
+## 19. Streaming with OBS
+
+The plugin serves two pages for OBS on your own computer, and the brand project **TarmacXP** has ready-made pictures for TarmacSync.
+
+### Live bars (Browser source)
+
+1. In OBS click **Sources → + → Browser**.
+2. Untick **Local file**.
+3. As **URL** use one of these (X-Plane must be running):
+   - flight bar: `http://127.0.0.1:8737/flight`
+   - taxi bar: `http://127.0.0.1:8737/taxi`
+4. Set **Width** to 1920 and **Height** to 1080.
+
+`http://127.0.0.1:8737/` shows both links and the current status. OBS on another computer? Put the line `host 192.168.1.150` (the address of the X-Plane computer) in `TarmacSync.prf`.
+
+### Pictures
+
+| What | Where in TarmacXP |
+|---|---|
+| Stream frame, middle transparent (1920 x 1080 and 3840 x 2160) | `obs/frames/TarmacSync_stream_frame_1080p.png`, `obs/frames/TarmacSync_stream_frame_4K.png` |
+| Start screen (2560 x 1440) | `obs/startscreens/TarmacSync_beginscherm_2560x1440.png` |
+| Starting soon, be right back, ending, offline, lower third, logo bug, webcam frame, stinger | `TarmacSync/obs/` |
+| Animated overlay for a browser source | `obs/overlay.html?p=sync` |
+
+In OBS: **Sources → + → Image**, choose the file and put it above your game capture. Everything is in the [TarmacXP repository](https://github.com/vPilotMcWillem/TarmacXP), also as one download: `download/TarmacSync.zip`.
