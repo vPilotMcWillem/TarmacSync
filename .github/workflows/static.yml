@@ -31,6 +31,8 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+      - name: Build the X-Plane install zip
+        run: python3 tools/make_install_zip.py TarmacSync_XPlane.zip
       - name: Setup Pages
         uses: actions/configure-pages@v5
       - name: Upload artifact

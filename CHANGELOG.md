@@ -6,6 +6,7 @@
 ## 2.3.0 — TarmacSync
 
 - The SimBrief toolbar, the flight picker and the install page now use the Tarmac colours and icons. The search itself is unchanged.
+- Install page: new step that puts the X-Plane plugin in your X-Plane 12 folder (Chrome, Edge, Opera), or a zip to unpack there (every browser).
 
 ## 2.2.0 — TarmacSync
 
