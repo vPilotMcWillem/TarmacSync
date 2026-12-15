@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#16243F"/><stop offset="1" stop-color="#0A0F1C"/></linearGradient>
+    <linearGradient id="rt" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stop-color="#0FB5E8"/><stop offset="1" stop-color="#3D8BFF"/></linearGradient>
+    <filter id="gl" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="8" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+    <clipPath id="c"><rect width="512" height="512" rx="112"/></clipPath>
+  </defs>
+  <g clip-path="url(#c)">
+    <rect width="512" height="512" fill="url(#bg)"/>
+    <path d="M0 560 C 140 288, 265 145, 560 110" fill="none" stroke="#FFB323" stroke-width="8" opacity="1"/>
+    <path d="M140 560 C 140 372, 335 285, 560 250" fill="none" stroke="#FFB323" stroke-width="8" opacity="1"/>
+    <g fill="none" stroke-linecap="round" stroke-linejoin="round" filter="url(#gl)">
+      <polyline points="196,166 106,256 196,346" stroke="#EDFAFF" stroke-width="34"/>
+      <polyline points="316,166 406,256 316,346" stroke="#EDFAFF" stroke-width="34"/>
+      <line x1="284" y1="140" x2="228" y2="372" stroke="url(#rt)" stroke-width="34"/></g>
+  </g>
+</svg>

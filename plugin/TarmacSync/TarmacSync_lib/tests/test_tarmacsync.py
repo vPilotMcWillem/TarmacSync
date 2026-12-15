@@ -1,0 +1,412 @@
+# -*- coding: utf-8 -*-
+"""TarmacSync 1.2: apt.dat airport data, the stand-alone taxi bar, the times, the settings window and the choice between
+TarmacPilot's route and our own - through the real plugin class (PI_TarmacSync.PythonInterface)."""
+import json
+import os
+import sys
+import time
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+PLUGINS = os.path.dirname(os.path.dirname(os.path.dirname(HERE)))
+sys.path.insert(0, PLUGINS)
+
+from TarmacSync import main as TS                     # noqa: E402
+from TarmacSync.TarmacSync_lib import aptdata, settings_ui, standalone    # noqa: E402
+
+# a small airport: runway 18/36 north-south, taxiway A parallel to the west, links A1 (south) and A3 (north) with
+# hold-short zones of runway 18/36, one unnamed hold-short piece next to A3, stands "Gate D7" and "12"
+APT = """1 100 0 0 TEST Test Field
+100 45.00 1 1 0.25 1 3 0 18 52.0200 4.0000 0 0 2 0 0 0 36 52.0000 4.0000 0 0 2 0 0 0
+1300 52.0100 3.9960 90 gate jets Gate D7
+1300 52.0150 3.9960 90 gate jets 12
+1201 52.0000 4.0000 both 1
+1201 52.0000 3.9990 both 2
+1201 52.0000 3.9980 both 3
+1201 52.0200 3.9980 both 4
+1201 52.0200 3.9990 both 5
+1201 52.0200 3.9995 both 6
+1202 1 2 twoway runway 18/36
+1202 2 3 twoway taxiway_C A1
+1204 departure 18,36
+1202 3 4 twoway taxiway_C A
+1202 4 5 twoway taxiway_C A3
+1204 departure 18,36
+1202 5 6 twoway taxiway_C
+1204 departure 18,36
+99
+"""
+
+
+def write_apt(tmp_path):
+    folder = tmp_path / "Global Scenery" / "Global Airports" / "Earth nav data"
+    folder.mkdir(parents=True)
+    (folder / "apt.dat").write_text("I\n1200 test\n\n" + APT, encoding="utf-8")
+    return str(tmp_path)
+
+
+def test_airport_from_apt_dat_only_real_data(tmp_path):
+    root = write_apt(tmp_path)
+    a = aptdata.load(root, "TEST")
+    assert [s["name"] for s in a["stands"]] == ["12", "Gate D7"]
+    assert [r["name"] for r in a["runways"]] == ["18", "36"]
+    assert [h["name"] for h in a["holds"]["36"]] == ["A1", "A3"]        # from threshold 36 (south) northwards
+    assert [h["name"] for h in a["holds"]["18"]] == ["A3", "A1"]
+    a3 = aptdata.item(a["holds"]["36"], "A3")
+    assert (a3["lat"], a3["lon"]) == (52.02, 3.998)                      # the zone node farthest from the runway
+    assert a["taxiways"] == ["A", "A1", "A3"] and "18/36" not in a["taxiways"]
+    assert aptdata.load(root, "NONE") is None
+    assert aptdata.load(root, "TEST")["source"] == a["source"]          # second time: from the cache
+
+
+def test_gate_from_a_remark_matches_the_apt_dat_name(tmp_path):
+    a = aptdata.load(write_apt(tmp_path), "TEST")
+    assert aptdata.match_stand(a, "D7") == "Gate D7" and aptdata.match_stand(a, "gate d 7") == "Gate D7"
+    assert aptdata.match_stand(a, "D8") is None
+
+
+def test_times_as_the_wayfinder():
+    c = standalone.Clock()
+    out = c.times("k", 1000.0, 0.0, 3600 * 14 + 60 * 30, now=100.0)
+    assert out["chrono"] == "0:00" and out["ttg"] == "2:57" and out["eta"] == "14:32"     # 11 kt when standing
+    c.times("k", 1000.0, 10.0, 0, now=100.0)
+    assert c.times("k", 500.0, 20.0, 0, now=165.0)["chrono"] == "1:05"
+    assert c.times("other", 500.0, 0.0, 0, now=170.0)["chrono"] == "0:00"                  # a new route: new chrono
+
+
+def live(lat, lon, gs, ground=True):
+    return {"lat": lat, "lon": lon, "gs_kt": gs, "on_ground": ground}
+
+
+def test_standalone_taxi_out_gate_via_hp_rwy(tmp_path):
+    a = aptdata.load(write_apt(tmp_path), "TEST")
+    sa = standalone.Standalone()
+    sel = {"dep": {"gate": "Gate D7", "rwy": "36", "hp": "A1", "via": "A"}, "arr": {}}
+    assert sa.update(live(52.0100, 3.9965, 0.0), sel, a, None) is None                  # standing at the gate: no bar
+    t = sa.update(live(52.0100, 3.9975, 8.0), sel, a, None)
+    assert t["kind"] == "departure" and t["start"] == {"label": "Gate D7", "sub": "STAND"}
+    assert t["end"] == {"label": "RWY 36", "sub": "HOLD A1"}
+    assert [g["name"] for g in t["segments"]] == ["A", "A1"] and t["here"] == "A"
+    assert t["segments"][0]["from_m"] <= t["progress_m"] < t["segments"][0]["to_m"]     # on A: inside A
+    t2 = sa.update(live(52.0030, 3.9980, 12.0), sel, a, None)
+    assert t2["progress_m"] > t["progress_m"]
+    assert sa.update(live(52.0000, 3.9981, 5.0), sel, a, None) is None                  # at the holding point: done
+    assert sa.update(live(52.0050, 3.9980, 8.0), sel, a, None) is None                  # the same choice: not again
+
+
+def test_standalone_taxi_in_only_after_a_landing(tmp_path):
+    a = aptdata.load(write_apt(tmp_path), "TEST")
+    sa = standalone.Standalone()
+    sel = {"dep": {}, "arr": {"rwy": "36", "exit": "A3", "stand": "12", "via": "A"}}
+    assert sa.update(live(52.0190, 3.9985, 20.0), sel, None, a) is None                 # never flew: no taxi in
+    sa.update(live(52.0, 4.0, 140.0, ground=False), sel, None, a)
+    t = sa.update(live(52.0190, 3.9985, 20.0), sel, None, a)
+    assert t["kind"] == "arrival" and t["start"] == {"label": "RWY 36", "sub": "EXIT A3"}
+    assert t["end"] == {"label": "12", "sub": "STAND"} and [g["name"] for g in t["segments"]] == ["A3", "A"]
+    assert sa.update(live(52.0150, 3.9961, 0.0), sel, None, a) is None                  # parked at the stand
+
+
+# ---------------------------------------------------------------- the plugin itself
+def plugin(tmp_path):
+    root = write_apt(tmp_path)
+    p = TS.PythonInterface()
+    p.root = p.state.root = root
+    p.load_cfg()
+    return p
+
+
+def wait_airport(p, icao):
+    for _ in range(200):
+        a = p.airport(icao)
+        if a != "loading":
+            return a
+        time.sleep(0.02)
+    raise AssertionError("airport not read")
+
+
+def test_settings_are_saved_and_the_route_choice_follows_the_runway(tmp_path, monkeypatch):
+    p = plugin(tmp_path)
+    monkeypatch.setattr(TS, "xp", None)
+    p.settings_act("simbrief_id", "")
+    p.settings_act("dep.rwy", "36")
+    p.settings_act("dep.hp", "A1")
+    p.settings_act("dep.rwy", "18")
+    assert p.sel["dep"] == {"rwy": "18"}                                                 # a new runway: choose its HP again
+    p.settings_act("tarmacpilot", False)
+    prf = open(os.path.join(p.root, "Output", "preferences", "TarmacSync.prf"), encoding="utf-8").read()
+    assert "tarmacpilot 0" in prf
+    assert json.load(open(p.sel_path(), encoding="utf-8"))["dep"] == {"rwy": "18"}
+
+
+def test_simbrief_id_of_tarmacpilot_only_when_tarmacpilot_is_on(tmp_path):
+    p = plugin(tmp_path)
+    TS.write_prefs(p.prf_path("TarmacPilot.prf"), {"simbrief_id": "4812345"})
+    p.cfg["tarmacpilot"] = True
+    assert p.pilot_id() == "4812345"
+    p.cfg["tarmacpilot"] = False
+    assert p.pilot_id() == ""
+    p.cfg["simbrief_id"] = "111222"
+    assert p.pilot_id() == "111222"
+
+
+def test_tarmacpilot_leads_while_it_shows_a_route(tmp_path):
+    p = plugin(tmp_path)
+    wait_airport(p, "TEST")
+    p.sel = {"key": None, "dep": {"icao": "TEST", "rwy": "36", "hp": "A1"}, "arr": {}, "remarks_done": True}
+    tp = {"t": time.time(), "kind": "departure", "icao": "TEST", "total_m": 800.0, "progress_m": 200.0,
+          "start": {"label": "12", "sub": "STAND"}, "end": {"label": "RWY 36", "sub": "HOLD A1"},
+          "segments": [{"name": "A", "from_m": 0, "to_m": 800}]}
+    path = os.path.join(p.root, TS.TAXI_FILE)
+    os.makedirs(os.path.dirname(path))
+    json.dump(tp, open(path, "w"))
+    p.cfg["tarmacpilot"] = True
+    t = p.taxi_now(live(52.01, 3.998, 10.0), 50000.0)
+    assert t["source"] == "tarmacpilot" and t["times"]["ttg"] and t["times"]["eta"]
+    p.cfg["tarmacpilot"] = False                                                         # off: our own bar
+    t = p.taxi_now(live(52.01, 3.998, 10.0), 50000.0)
+    assert t["source"] == "tarmacsync" and t["end"]["sub"] == "HOLD A1"
+
+
+class FakeImgui:
+    """Enough of pyimgui 2.0 for the drawings; records the texts."""
+    INPUT_TEXT_CHARS_DECIMAL = INPUT_TEXT_CHARS_UPPERCASE = TREE_NODE_DEFAULT_OPEN = 0
+
+    def __init__(self):
+        self.texts = []
+
+    def __getattr__(self, name):
+        return lambda *a, **k: None
+
+    def collapsing_header(self, *a):
+        return True, None
+
+    def checkbox(self, label, state):
+        return False, state
+
+    def slider_int(self, label, value, *a):
+        return False, value
+
+    def input_text(self, label, value, *a):
+        return False, value
+
+    def button(self, *a):
+        return False
+
+    def selectable(self, label, selected=False, *a):
+        self.texts.append(label.split("##")[0])
+        return False, selected
+
+    def begin_combo(self, label, preview, *a):
+        self.texts.append(preview)
+        return type("C", (), {"opened": True})()
+
+    def is_item_deactivated(self):
+        return False
+
+    def text(self, s):
+        self.texts.append(s)
+
+    text_disabled = text
+
+    def text_colored(self, s, *c):
+        self.texts.append(s)
+
+    def get_window_draw_list(self):
+        return self
+
+    def get_window_position(self):
+        return 0.0, 0.0
+
+    def get_window_size(self):
+        return 1800.0, 118.0
+
+    def calc_text_size(self, s):
+        return 7.0 * len(s), 13.0
+
+    def get_color_u32_rgba(self, *c):
+        return 0
+
+
+def test_settings_window_lists_come_from_apt_dat(tmp_path):
+    p = plugin(tmp_path)
+    p.state.plan = {"origin": "TEST", "destination": "TEST", "callsign": "KL1014", "generated": "1"}
+    wait_airport(p, "TEST")
+    p.sel = {"key": "1", "dep": {"rwy": "36"}, "arr": {}, "remarks_done": True}
+    im = FakeImgui()
+    settings_ui.draw(im, TS.SettingsView(p), lambda *a: None)
+    assert "Gate D7" in im.texts and "A1" in im.texts and "A3" in im.texts and "36" in im.texts
+    assert any("TEST - TEST" in t for t in im.texts)
+
+
+def test_taxi_bar_header_shows_chrono_time_to_go_and_arrival():
+    im = FakeImgui()
+    t = {"kind": "departure", "icao": "TEST", "total_m": 800.0, "progress_m": 200.0, "start": {}, "end": {},
+         "segments": [{"name": "A", "from_m": 0, "to_m": 800}], "times": {"chrono": "1:05", "ttg": "2:10", "eta": "14:32"}}
+    TS.draw_taxi_bar(im, t, 12)
+    assert "CHRONO " in im.texts and "1:05" in im.texts and "2:10" in im.texts and "14:32" in im.texts
+
+
+def test_new_flight_plan_fills_the_gates_from_the_remarks(tmp_path):
+    p = plugin(tmp_path)
+    p.state.plan = {"origin": "TEST", "destination": "TEST", "generated": "77", "dep_gate": "D7", "arr_gate": "12"}
+    for _ in range(200):
+        p.follow_plan()
+        if p.sel.get("remarks_done"):
+            break
+        time.sleep(0.02)
+    assert p.sel["key"] == "77" and p.sel["dep"]["gate"] == "Gate D7" and p.sel["arr"]["stand"] == "12"
+
+
+def test_the_menu_has_only_settings(tmp_path, monkeypatch):
+    items = []
+
+    class FakeXp:
+        Menu_Checked = Menu_Unchecked = CommandBegin = 0
+
+        def __getattr__(self, name):
+            return lambda *a, **k: None
+
+        def getSystemPath(self):
+            return write_apt(tmp_path)
+
+        def appendMenuItem(self, menu, name, ref):
+            items.append(name)
+            return len(items)
+
+        def appendMenuItemWithCommand(self, menu, name, cmd):
+            items.append(name)
+
+        def createMenu(self, *a):
+            return "menu"
+
+    monkeypatch.setattr(TS, "xp", FakeXp())
+    TS.PythonInterface().XPluginStart()
+    assert items == ["TarmacSync", "Settings..."]
+
+
+def test_close_never_deletes_the_window_while_it_is_drawn(tmp_path, monkeypatch):
+    """Deleting the ImGui window inside its own draw callback crashed X-Plane (imgui core, 14-12): the loop closes it."""
+    p = plugin(tmp_path)
+    deleted = []
+    p.set_win = type("W", (), {"delete": lambda self: deleted.append(1), "windowID": 1})()
+    p.settings_act("close", None)
+    assert deleted == [] and p.set_win is not None
+    monkeypatch.setattr(TS, "xp", type("X", (), {"__getattr__": lambda self, n: (lambda *a, **k: 0)})())
+    p.refs = {k: None for k in ("lat", "lon", "elev", "gs", "hdg", "ias", "vs", "gnd", "local")}
+    p.loop(0.5, 0.5, 1, None)
+    assert deleted == [1] and p.set_win is None
+
+
+def test_a_failing_list_still_pops_what_it_pushed(tmp_path):
+    """ImGui crashes on an unbalanced push/pop: a list that fails halfway still pops its item width and ends its combo."""
+    pushes, ends = [], []
+
+    class Broken(FakeImgui):
+        def push_item_width(self, w):
+            pushes.append(1)
+
+        def pop_item_width(self):
+            pushes.pop()
+
+        def end_combo(self):
+            ends.append(1)
+
+        def selectable(self, *a):
+            raise RuntimeError("broken")
+
+    try:
+        settings_ui._pick(Broken(), "Gate", "dep.gate", ["A1"], None, lambda *a: None)
+    except RuntimeError:
+        pass
+    assert pushes == [] and ends == [1]
+
+
+# ---------------------------------------------------------------- the flight bar
+def test_flight_fraction_is_flown_part_clamped():
+    assert TS.flight_fraction(250.0, 1000.0) == 0.75
+    assert TS.flight_fraction(1000.0, 1000.0) == 0.0 and TS.flight_fraction(0.0, 1000.0) == 1.0
+    assert TS.flight_fraction(-5.0, 1000.0) == 1.0 and TS.flight_fraction(1500.0, 1000.0) == 0.0     # clamped
+    assert TS.flight_fraction(10.0, 0) == 0.0 and TS.flight_fraction(None, 100.0) == 0.0
+
+
+def test_flight_bar_data_hides_empty_fields_and_none_without_plan():
+    assert TS.flight_bar_data(None, None, None) is None
+    plan = {"origin": "EHAM", "destination": "KJFK", "callsign": "KL641", "aircraft": None, "total_nm": 3000.0,
+            "dep_gate": "D7", "dep_term": None, "arr_gate": None}
+    lv = {"t": time.time(), "alt_ft": 35000, "gs_kt": 480, "on_ground": False}
+    d = TS.flight_bar_data(plan, lv, {"togo_nm": 750.0})
+    f = dict(d["fields"])
+    assert f["ROUTE"] == "EHAM > KJFK" and f["DEP GATE"] == "D7" and f["CALLSIGN"] == "KL641"
+    assert "ARR GATE" not in f and "AIRCRAFT" not in f
+    assert f["ALT"] == "FL350" and f["GS"] == "480 kt" and f["TO GO"] == "750 nm" and d["frac"] == 0.75
+    lv["on_ground"] = True
+    assert dict(TS.flight_bar_data(plan, lv, None)["fields"])["ALT"] == "GND"
+
+
+def test_flight_bar_draws_no_flight_plan_and_the_fields():
+    im = FakeImgui()
+    TS.draw_flight_bar(im, None)
+    assert "No flight plan" in im.texts
+    im = FakeImgui()
+    plan = {"origin": "EHAM", "destination": "KJFK", "total_nm": 3000.0}
+    TS.draw_flight_bar(im, TS.flight_bar_data(plan, None, None))
+    assert "EHAM" in im.texts and "KJFK" in im.texts and "ROUTE " in im.texts
+
+
+def test_bar_geometry_default_and_validation():
+    bounds = (0, 1080, 1920, 0)
+    l, t, r, b = TS.bar_geo_default(bounds, at_top=True)
+    assert t == 1080 - TS.BAR_MARGIN and (l + r) // 2 == 960 and t - b == int(round(TS.BAR_H * TS.BAR_START_SCALE))
+    bl, bt, br, bb = TS.bar_geo_default(bounds)
+    assert bb == TS.BAR_MARGIN and (r - l, t - b) == (br - bl, bt - bb)                           # same size, other edge
+    assert TS.bar_geo_parse("%d %d %d %d" % (l, t, r, b), bounds) == (l, t, r, b)
+    assert TS.bar_geo_parse("", bounds) is None and TS.bar_geo_parse("a b c d", bounds) is None
+    assert TS.bar_geo_parse("100 500 150 480", bounds) is None                                   # below BAR_MIN_W/H
+    assert TS.bar_geo_parse("5000 500 5800 300", bounds) is None                                 # off the screen
+
+
+def test_flight_bar_settings_are_saved_and_loaded(tmp_path, monkeypatch):
+    p = plugin(tmp_path)
+    assert p.cfg["flight_bar"] is False and p.cfg["fbar_opacity"] == TS.BAR_OPACITY and p.cfg["fbar_font"] == TS.BAR_FONT
+    monkeypatch.setattr(TS, "xp", None)
+    p.settings_act("flight_bar", True)
+    p.settings_act("fbar_opacity", 55)
+    p.settings_act("fbar_opacity_save", None)
+    p.settings_act("fbar_font", 160)
+    p.settings_act("fbar_font_save", None)
+    p.save_cfg(fbar_geo="10 300 900 200")
+    p.settings_act("bar_opacity", 40)                                                            # the taxi bar keeps its own
+    p.settings_act("bar_opacity_save", None)
+    q = TS.PythonInterface()
+    q.root = p.root
+    q.load_cfg()
+    assert q.cfg["flight_bar"] is True and q.cfg["fbar_opacity"] == 55 and q.cfg["fbar_font"] == 160
+    assert q.cfg["fbar_geo"] == "10 300 900 200" and q.cfg["bar_opacity"] == 40
+    v = TS.SettingsView(q)
+    assert v.flight_bar is True and v.fbar_opacity == 55 and v.fbar_font == 160
+    im = FakeImgui()
+    settings_ui.draw(im, v, lambda *a: None)
+
+
+def test_taxi_bar_rows_and_margins_line_up():
+    """The data on one line in one letter size; stand and runway on the same margins as the data above them."""
+    class Im(FakeImgui):
+        k, size, rows = 1.0, (855.0, 68.0), None
+
+        def get_window_size(self): return self.size
+        def set_window_font_scale(self, k): self.k = k
+        def calc_text_size(self, s): return 7.0 * len(s) * self.k, 13.0 * self.k
+        def set_cursor_screen_pos(self, p): self.p = p
+        def text_colored(self, s, *c): self.rows[s.strip()] = (self.p[0], self.p[1], self.p[0] + 7.0 * len(s) * self.k)
+
+    t = {"icao": "EHAM", "kind": "departure", "start": {"label": "E4", "sub": "STAND"}, "end": {"label": "RWY 24"}, "total_m": 1000.0,
+         "segments": [{"name": "A", "from_m": 0.0, "to_m": 1000.0}], "times": {"chrono": "0:00", "ttg": "3:43", "eta": "15:42"}}
+    for size, font in (((855.0, 68.0), 122), ((1280.0, 83.0), 130), ((855.0, 68.0), 200), ((480.0, 60.0), 130)):
+        im = Im()
+        im.size, im.rows = size, {}
+        TS.draw_taxi_bar(im, t, 12, 0.0, 92, font)
+        r = im.rows
+        right = next(k for k in r if k.startswith("TAXIED"))
+        assert len({round(r[k][1], 3) for k in ("TAXI OUT - EHAM", "LIVE", "CHRONO", right)}) == 1
+        assert abs(r["E4"][0] - r["TAXI OUT - EHAM"][0]) < 0.01 and abs(r["STAND"][0] - r["E4"][0]) < 0.01
+        assert abs(r["RWY 24"][2] - r[right][2]) < 0.01 and abs(r["STAND"][1] - r["A"][1]) < 0.01
+        assert r["LIVE"][2] < r["CHRONO"][0] and r["RWY 24"][2] <= size[0]

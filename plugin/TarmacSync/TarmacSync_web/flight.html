@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>TarmacSync flight bar</title>
+<!-- OBS Browser source, 1920 x 1080: http://127.0.0.1:8737/flight
+     ?p=sync|pilot|view|xp (icon, default sync)  ?pos=bottom|top (default bottom)  ?y=230 (pixels from that edge) -->
+<link rel="stylesheet" href="brand.css"><!-- house-style colours: brand/brand.json -->
+<style>
+  html, body { margin: 0; width: 100%; height: 100%; overflow: hidden; background: transparent; }
+  .bar { position: absolute; left: 50%; display: flex; height: 96px; transform: translate(-50%, 0); opacity: 0;
+         background: linear-gradient(var(--tarmac-navy-top), var(--tarmac-navy-bottom)); border: 2px solid var(--tarmac-edge); border-radius: 26px;
+         box-shadow: 0 8px 30px var(--tarmac-shadow); overflow: hidden; transition: opacity .6s; color: var(--tarmac-ink); }
+  .bar.show { opacity: 1; }
+  .bar img { width: 72px; height: 72px; margin: 12px 6px 12px 12px; border-radius: 16px; }
+  .seg { display: flex; flex-direction: column; justify-content: center; padding: 0 24px; border-left: 2px solid var(--tarmac-edge); }
+  .seg:first-of-type { border-left: 0; }
+  .lab { font: 600 14px Inter, "Segoe UI", Arial, sans-serif; letter-spacing: 4px; color: var(--tarmac-grey); }
+  .val { font: 900 italic 36px "Inter Display", Inter, "Segoe UI", Arial, sans-serif; white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .arrow { color: var(--tarmac-yellow); font-style: normal; padding: 0 8px; } .blue { color: var(--tarmac-route-b); } .yellow { color: var(--tarmac-yellow); }
+  .stripe { width: 10px; background: var(--tarmac-yellow); }
+</style></head>
+<body>
+<div class="bar" id="bar">
+  <img id="icon" alt="">
+  <div class="seg"><div class="lab">ROUTE</div><div class="val"><span id="dep">----</span><span class="arrow">→</span><span id="arr">----</span></div></div>
+  <div class="seg" id="s_dg"><div class="lab">DEP GATE</div><div class="val" id="dg"></div></div>
+  <div class="seg" id="s_ag"><div class="lab">ARR GATE</div><div class="val yellow" id="ag"></div></div>
+  <div class="seg" id="s_ac"><div class="lab">AIRCRAFT</div><div class="val" id="ac"></div></div>
+  <div class="seg" id="s_cs"><div class="lab">CALLSIGN</div><div class="val blue" id="cs"></div></div>
+  <div class="seg"><div class="lab">ALT</div><div class="val" id="alt">—</div></div>
+  <div class="seg"><div class="lab">GS</div><div class="val" id="gs">—</div></div>
+  <div class="seg"><div class="lab">TO GO</div><div class="val" id="togo">—</div></div>
+  <div class="stripe"></div>
+</div>
+<script src="common.js"></script>
+<script>
+  const names = { xp: 'TarmacXP', view: 'TarmacView', pilot: 'TarmacPilot', sync: 'TarmacSync' };
+  document.getElementById('icon').src = (names[(Q.get('p') || 'sync').toLowerCase()] || 'TarmacSync') + '_icon.svg';
+  const bar = document.getElementById('bar'), y = (Q.get('y') || '230') + 'px';  // sits above the taxi bar (36 + 170 high)
+  if (Q.get('pos') === 'top') bar.style.top = y; else bar.style.bottom = y;
+  const $ = (id) => document.getElementById(id);
+  poll((s) => {
+    if (!s || !s.plan) { bar.classList.remove('show'); return; }
+    const p = s.plan;
+    $('dep').textContent = p.origin; $('arr').textContent = p.destination;
+    const gate = (g, t) => g ? (t ? 'T' + t + ' · ' : '') + g : '';
+    $('dg').textContent = gate(p.dep_gate, p.dep_term); $('s_dg').style.display = p.dep_gate ? '' : 'none';
+    $('ag').textContent = gate(p.arr_gate, p.arr_term); $('s_ag').style.display = p.arr_gate ? '' : 'none';
+    $('ac').textContent = p.aircraft || ''; $('s_ac').style.display = p.aircraft ? '' : 'none';
+    $('cs').textContent = p.callsign || ''; $('s_cs').style.display = p.callsign ? '' : 'none';
+    const live = fresh(s);
+    $('alt').textContent = !live ? '—' : (s.live.on_ground ? 'GND' : altText(Math.max(0, s.live.alt_ft)));
+    $('gs').textContent = live ? s.live.gs_kt + ' kt' : '—';
+    $('togo').textContent = s.progress ? nm(s.progress.togo_nm) : nm(p.total_nm);
+    bar.classList.add('show');
+  });
+</script>
+</body></html>
