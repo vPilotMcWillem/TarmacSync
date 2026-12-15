@@ -1,6 +1,6 @@
 # TarmacSync for SimBrief
 
-A userscript for [dispatch.simbrief.com](https://dispatch.simbrief.com/) that fills in a **real flight number** for your planned route using the [AirLabs](https://airlabs.co) API. It also fills in the **departure and arrival gate and terminal** and the **baggage claim**, writes them with **status and delay** into the Dispatcher Remarks, and sets the **arrival stand for openSAM**. In X-Plane 12 the TarmacSync plugin shows your TarmacPilot taxi route live as a **taxi bar**.
+A userscript for [dispatch.simbrief.com](https://dispatch.simbrief.com/) that fills in a **real flight number** for your planned route using the [AirLabs](https://airlabs.co) API. It also fills in the **departure and arrival gate and terminal** and the **baggage claim**, writes them with **status and delay** into the Dispatcher Remarks, and sets the **arrival stand for openSAM**. In X-Plane 12 the TarmacSync plugin shows your taxi route live as a **taxi bar**.
 
 Works with any userscript manager: Tampermonkey, Violentmonkey, Tamperish, Greasemonkey, Safari's built-in *Userscripts*.
 
@@ -8,12 +8,15 @@ Works with any userscript manager: Tampermonkey, Violentmonkey, Tamperish, Greas
 
 ## Quick install (one-time)
 
-1. Open the **[one-click installer page](https://vpilotmcwillem.github.io/TarmacSync/install.html)** (or download [`install.html`](install.html) and open it). It detects your browser, links the right Tampermonkey, and installs the script with one click.
-   *Manual alternative:* install a userscript manager (Tampermonkey, Violentmonkey, Safari *Userscripts*, …), then open the [raw `TarmacSync.user.js`](https://raw.githubusercontent.com/vPilotMcWillem/TarmacSync/main/TarmacSync.user.js) and press **Install**.
-2. Sign up at [airlabs.co](https://airlabs.co) for a free API key (about 1,000 queries/month).
-3. Put the key in [`apikey.ini`](apikey.ini) (`api_key=YOUR_KEY`).
-4. Open [dispatch.simbrief.com](https://dispatch.simbrief.com/), click **Load key** in the TarmacSync toolbar and select the file.
-5. Fill in Depart / Arrive as usual and click **Real Flights**.
+Open the **[install page](https://vpilotmcwillem.github.io/TarmacSync/install.html)** and follow its four steps:
+
+1. **Get Tampermonkey:** the free extension that runs the script. The page detects your browser and links the right one.
+2. **Install TarmacSync:** click the button, then **Install** in Tampermonkey.
+   *Manual alternative:* any userscript manager (Violentmonkey, Safari *Userscripts*, …) with the [raw `TarmacSync.user.js`](https://raw.githubusercontent.com/vPilotMcWillem/TarmacSync/main/TarmacSync.user.js).
+3. **Load your key:** get a free API key at [airlabs.co](https://airlabs.co) (about 1,000 queries/month) and put it in [`apikey.ini`](apikey.ini) (`api_key=YOUR_KEY`). Open [dispatch.simbrief.com](https://dispatch.simbrief.com/), click **Load key** in the TarmacSync toolbar and select the file.
+4. **Install the taxi bar (optional):** choose your X-Plane 12 folder (Chrome, Edge, Opera) or unpack the zip there (every browser). Needs XPPython3.
+
+Ready: fill in Depart / Arrive as usual and click **Real Flights**.
 
 The script stays installed and runs every time you visit SimBrief Dispatch.
 
@@ -26,7 +29,7 @@ TarmacSync puts the arrival stand in your Dispatcher Remarks (as `ARRIVAL_STAND=
 | Toolbar item | What it does |
 |---|---|
 | **Real Flights** | Looks up the flight and fills Flight Number, Airline, Gate, Terminal, Baggage Claim and Remarks |
-| **Airline preference** | Optional IATA/ICAO code to prefer one airline on the route |
+| **Airline** | Optional IATA/ICAO code to prefer one airline on the route |
 | **Mode: Schedules / Routes** | *Schedules*: live, precise data (about 10 h ahead only). *Routes*: weekly patterns, generic data, unlimited range |
 | **Debug** | Downloads `debug.txt` with a full log of the run, for troubleshooting |
 | **Load key / change key** | Load or replace your AirLabs API key (only shown when needed) |
@@ -43,9 +46,9 @@ Flight number · airline · departure gate and terminal · arrival gate and term
 
 ![TarmacSync taxi bar](Screenshots/TarmacSync_Taxi_Bar.png)
 
-While TarmacPilot shows a taxi route, the TarmacSync plugin shows it as one straight bar at the bottom of the X-Plane screen, live: the blue route still to go, the yellow dashed line already taxied, and the taxiway you are on.
+The TarmacSync plugin shows your taxi route as one straight bar at the bottom of the X-Plane screen, live: the blue route still to go, the yellow dashed line already taxied, and the taxiway you are on.
 
-**Install:** you need X-Plane 12 with XPPython3 and TarmacPilot. Copy [`plugin/PI_TarmacSync.py`](plugin/PI_TarmacSync.py) and the [`plugin/TarmacSync`](plugin/TarmacSync) folder to `X-Plane 12/Resources/plugins/PythonPlugins/` and start X-Plane. Updates come through the **SkunkCrafts Updater**. On and off: **Plugins → TarmacSync → Taxi bar in X-Plane**. More in [plugin/README.md](plugin/README.md).
+**Install:** step 4 of the [install page](https://vpilotmcwillem.github.io/TarmacSync/install.html). You need X-Plane 12 with XPPython3. **TarmacPilot** is optional: without it you choose the runway and stand in the settings. Updates come through the **SkunkCrafts Updater**. On and off: **Plugins → TarmacSync → Settings...** More in [plugin/README.md](plugin/README.md).
 
 ## Good to know
 
