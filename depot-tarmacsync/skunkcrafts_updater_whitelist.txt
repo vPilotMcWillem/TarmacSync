@@ -1,6 +1,6 @@
 __init__.py|0
-changelog.txt|1179964217
-main.py|2314304486
+changelog.txt|2380196397
+main.py|1120910665
 TarmacSync_lib/__init__.py|2355087047
 TarmacSync_lib/aptdata.py|1879235744
 TarmacSync_lib/settings_ui.py|1760857258
