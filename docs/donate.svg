@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="220" height="48" viewBox="0 0 220 48" role="img" aria-label="Donate via PayPal">
+  <title>Donate via PayPal</title>
+  <defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#16243F"/><stop offset="1" stop-color="#0A0F1C"/></linearGradient></defs>
+  <rect x="1" y="1" width="218" height="46" rx="10" fill="url(#g)" stroke="#2C4170" stroke-width="2"/>
+  <path d="M14 24 H42" stroke="#FFB323" stroke-width="3" stroke-dasharray="6 4" stroke-linecap="round"/>
+  <circle cx="46" cy="24" r="4" fill="#0FB5E8"/>
+  <text x="60" y="30" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="17" font-weight="600" fill="#FFFFFF">Donate via <tspan fill="#5FD3FF">PayPal</tspan></text>
+</svg>

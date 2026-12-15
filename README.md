@@ -85,3 +85,7 @@ The latest release contains the complete package as a zip: [Releases](../../rele
 ## Privacy
 
 Your API key is stored only in your own browser (`localStorage`) and is only sent to `airlabs.co`. Never commit your real `apikey.ini` — the file in this repository contains a placeholder.
+
+---
+
+Like this project? You can support the development: [![Donate via PayPal](docs/donate.svg)](https://paypal.me/WillemvandenBerg)
