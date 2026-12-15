@@ -5,37 +5,64 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Install TarmacSync</title>
 <style>
-  :root { --bg:#f5f7fa; --card:#fff; --text:#16202a; --muted:#5a6772; --accent:#1565c0; --line:#d9e0e6; }
-  @media (prefers-color-scheme: dark) {
-    :root { --bg:#12171c; --card:#1b232b; --text:#e8eef3; --muted:#9aa8b4; --accent:#4d9bf0; --line:#2c3944; }
-  }
+  /* Tarmac house style: colours from TarmacXP/brand/brand.json */
+  :root { color-scheme:dark; --bg:#0A0F1C; --bg2:#16243F; --card:#16243F; --text:#EDFAFF; --muted:#B3BCBD; --accent:#1E8CFF;
+          --accent-dark:#0F5FD6; --link:#5FD3FF; --line:#2C4170; --yellow:#FFB323; }
   * { box-sizing: border-box; }
-  body { margin:0; padding:24px 16px; background:var(--bg); color:var(--text);
+  body { margin:0; padding:24px 16px; min-height:100vh; background:linear-gradient(var(--bg2),var(--bg)) fixed var(--bg); color:var(--text);
          font:16px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; }
   main { max-width:620px; margin:0 auto; }
+  header { display:flex; align-items:center; gap:16px; margin:0 0 24px; padding-bottom:20px; border-bottom:2px dashed var(--yellow); }
+  header svg { width:72px; height:72px; flex:none; }
   h1 { font-size:1.5rem; margin:0 0 4px; }
-  .sub { color:var(--muted); margin:0 0 24px; }
+  .sub { color:var(--muted); margin:0; }
   .step { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:18px; margin-bottom:16px; }
-  .step h2 { font-size:1.05rem; margin:0 0 6px; }
+  .step h2 { display:flex; align-items:center; gap:10px; font-size:1.05rem; margin:0 0 6px; }
+  .step h2 svg { width:22px; height:22px; flex:none; fill:none; stroke:var(--yellow); stroke-width:2; stroke-linecap:round; stroke-linejoin:round; }
   .step p { margin:0 0 12px; color:var(--muted); }
-  .btn { display:inline-block; padding:12px 20px; background:var(--accent); color:#fff; text-decoration:none;
+  .btn { display:inline-block; padding:12px 20px; background:linear-gradient(var(--accent),var(--accent-dark)); color:var(--text); text-decoration:none;
          border:0; border-radius:8px; font-size:1rem; font-weight:600; cursor:pointer; }
-  .btn.secondary { background:transparent; color:var(--accent); border:1px solid var(--accent); }
+  .btn.secondary { background:transparent; color:var(--link); border:1px solid var(--line); }
+  .btn:hover { filter:brightness(1.15); }
+  .btn:focus-visible, summary:focus-visible { outline:2px solid var(--yellow); outline-offset:2px; }
   .row { display:flex; flex-wrap:wrap; gap:8px; }
   code { background:var(--bg); border:1px solid var(--line); border-radius:6px; padding:2px 6px; word-break:break-all; font-size:.85rem; }
   details { margin-top:12px; color:var(--muted); }
   summary { cursor:pointer; color:var(--text); }
-  .note { border-left:4px solid var(--accent); padding:8px 12px; background:var(--bg); margin-top:12px; border-radius:0 8px 8px 0; }
+  .note { border-left:4px solid var(--yellow); padding:8px 12px; background:var(--bg); margin-top:12px; border-radius:0 8px 8px 0; }
   #detected { font-weight:600; color:var(--text); }
 </style>
 </head>
 <body>
 <main>
+  <header>
+<svg aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#16243F"/><stop offset="1" stop-color="#0A0F1C"/></linearGradient>
+    <linearGradient id="rt" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stop-color="#0FB5E8"/><stop offset="1" stop-color="#3D8BFF"/></linearGradient>
+    <filter id="gl" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="8" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+    <clipPath id="c"><rect width="512" height="512" rx="112"/></clipPath>
+  </defs>
+  <g clip-path="url(#c)">
+    <rect width="512" height="512" fill="url(#bg)"/>
+    <path d="M0 560 C 140 288, 265 145, 560 110" fill="none" stroke="#FFB323" stroke-width="8" opacity="1"/>
+    <path d="M140 560 C 140 372, 335 285, 560 250" fill="none" stroke="#FFB323" stroke-width="8" opacity="1"/>
+    <g filter="url(#gl)">
+      <rect x="140" y="100" width="232" height="330" rx="30" fill="none" stroke="#EDFAFF" stroke-width="26"/>
+      <rect x="196" y="74" width="120" height="56" rx="18" fill="#EDFAFF"/>
+      <polyline points="200,370 236,286 296,250 312,170" fill="none" stroke="url(#rt)" stroke-width="18" stroke-linecap="round" stroke-linejoin="round"/>
+      <circle cx="200" cy="370" r="17" fill="#FFB323"/><circle cx="236" cy="286" r="12" fill="#EDFAFF"/>
+      <circle cx="296" cy="250" r="12" fill="#EDFAFF"/><circle cx="312" cy="170" r="17" fill="#FFB323"/></g>
+  </g>
+</svg>
+  <div>
   <h1>TarmacSync for SimBrief</h1>
   <p class="sub">Fills real flight numbers, gate, terminal and baggage in SimBrief. Two steps, about one minute.</p>
+  </div>
+  </header>
 
   <section class="step">
-    <h2>Step 1 · Install Tampermonkey</h2>
+    <h2><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 4a2 2 0 0 1 4 0v2h4v4h2a2 2 0 0 1 0 4h-2v6H4v-6h2a2 2 0 0 0 0-4H4V6h6z"/></svg>Step 1 · Install Tampermonkey</h2>
     <p>The free extension that runs the script. Detected browser: <span id="detected">…</span></p>
     <div class="row">
       <a id="tm-main" class="btn" href="https://www.tampermonkey.net/" target="_blank" rel="noopener">Get Tampermonkey</a>
@@ -57,7 +84,7 @@
   </section>
 
   <section class="step">
-    <h2>Step 2 · Install the script</h2>
+    <h2><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12M7 10l5 5 5-5M4 20h16"/></svg>Step 2 · Install the script</h2>
     <p>Click the button. Tampermonkey opens a page – press <strong>Install</strong>.</p>
     <div class="row">
       <a id="install" class="btn" href="https://raw.githubusercontent.com/vPilotMcWillem/TarmacSync/main/TarmacSync.user.js">Install TarmacSync</a>
@@ -72,8 +99,8 @@
   </section>
 
   <section class="step">
-    <h2>Step 3 · Use it</h2>
-    <p>Open <a href="https://dispatch.simbrief.com/" style="color:var(--accent)">dispatch.simbrief.com</a>. Toolbar buttons appear bottom-right.
+    <h2><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 16v-2l-8-5V3.5a1.5 1.5 0 0 0-3 0V9l-8 5v2l8-2.5V19l-2 1.5V22l3.5-1 3.5 1v-1.5L13 19v-5.5z" fill="#FFB323" stroke="none"/></svg>Step 3 · Use it</h2>
+    <p>Open <a href="https://dispatch.simbrief.com/" style="color:var(--link)">dispatch.simbrief.com</a>. Toolbar buttons appear bottom-right.
        Click <strong>Load key</strong> once and pick a text file with your free AirLabs API key
        (get one at airlabs.co), then click <strong>Real Flights</strong>.</p>
   </section>

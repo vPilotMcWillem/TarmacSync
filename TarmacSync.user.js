@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TarmacSync (for SimBrief)
 // @namespace    https://dispatch.simbrief.com/
-// @version      2.2
+// @version      2.3
 // @description  Vult Flight Number op dispatch.simbrief.com. Cascade: 1) echt AirLabs-nummer voor dep->arr, 2) anders omgekeerde richting met pariteit-omklap, 3) anders SBRF-formaat (601A). Vult ook Gate/Terminal/Baggage/Status/Delay. API key instellen via de knop op de pagina - werkt met elke userscript-extensie (Tampermonkey, Userscripts, etc.).
 // @match        https://dispatch.simbrief.com/*
 // @updateURL    https://raw.githubusercontent.com/vPilotMcWillem/TarmacSync/main/TarmacSync.user.js
@@ -465,6 +465,95 @@
     return Math.min(d, 1440 - d);
   }
 
+  // ----------------------------------------------------------------------
+  // Tarmac house style: colours from TarmacXP/brand/brand.json, icons drawn
+  // as inline SVG (nothing is loaded from elsewhere).
+  // ----------------------------------------------------------------------
+  const BRAND = {
+    navyTop: '#16243F', navyBottom: '#0A0F1C', edge: '#2C4170', panelHi: '#1E2C4A',
+    blue: '#1E8CFF', blueDark: '#0F5FD6', routeA: '#0FB5E8', routeB: '#3D8BFF',
+    yellow: '#FFB323', ink: '#EDFAFF', grey: '#B3BCBD',
+  };
+  const ICONS = {
+    plane: [['path', { d: 'M21 16v-2l-8-5V3.5a1.5 1.5 0 0 0-3 0V9l-8 5v2l8-2.5V19l-2 1.5V22l3.5-1 3.5 1v-1.5L13 19v-5.5z', fill: 'currentColor', stroke: 'none' }]],
+    log: [['path', { d: 'M6 3h9l4 4v14H6z' }], ['path', { d: 'M9 11h7M9 15h7' }]],
+    swap: [['path', { d: 'M4 8h14M14 4l4 4-4 4M20 16H6M10 12l-4 4 4 4' }]],
+    key: [['circle', { cx: 8, cy: 15, r: 4 }], ['path', { d: 'M11 12l9-9M16 7l3 3' }]],
+    auto: [['path', { d: 'M5 13l5 5L20 7' }]],
+    close: [['path', { d: 'M6 6l12 12M18 6L6 18' }]],
+  };
+
+  function svgNode(name, attrs) {
+    const node = document.createElementNS('http://www.w3.org/2000/svg', name);
+    Object.keys(attrs).forEach((k) => node.setAttribute(k, attrs[k]));
+    return node;
+  }
+
+  function icon(name) {
+    const svg = svgNode('svg', {
+      viewBox: '0 0 24 24', width: 13, height: 13, fill: 'none', stroke: 'currentColor',
+      'stroke-width': 2.2, 'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'aria-hidden': 'true',
+    });
+    ICONS[name].forEach((p) => svg.appendChild(svgNode(p[0], p[1])));
+    Object.assign(svg.style, { width: '13px', height: '13px', flex: 'none', display: 'block' });
+    return svg;
+  }
+
+  // The TarmacSync icon (the shapes of TarmacSync_icon.svg, without its glow).
+  function logo(size) {
+    const svg = svgNode('svg', { viewBox: '0 0 512 512', width: size, height: size, role: 'img', 'aria-label': 'TarmacSync' });
+    const defs = svgNode('defs', {});
+    [['sbrf-bg', [0, 0, 0, 1], BRAND.navyTop, BRAND.navyBottom], ['sbrf-rt', [0, 1, 1, 0], BRAND.routeA, BRAND.routeB]].forEach((g) => {
+      const grad = svgNode('linearGradient', { id: g[0], x1: g[1][0], y1: g[1][1], x2: g[1][2], y2: g[1][3] });
+      grad.appendChild(svgNode('stop', { offset: 0, 'stop-color': g[2] }));
+      grad.appendChild(svgNode('stop', { offset: 1, 'stop-color': g[3] }));
+      defs.appendChild(grad);
+    });
+    svg.appendChild(defs);
+    [
+      ['rect', { x: 6, y: 6, width: 500, height: 500, rx: 108, fill: 'url(#sbrf-bg)', stroke: BRAND.edge, 'stroke-width': 12 }],
+      ['rect', { x: 140, y: 100, width: 232, height: 330, rx: 30, fill: 'none', stroke: BRAND.ink, 'stroke-width': 26 }],
+      ['rect', { x: 196, y: 74, width: 120, height: 56, rx: 18, fill: BRAND.ink }],
+      ['polyline', { points: '200,370 236,286 296,250 312,170', fill: 'none', stroke: 'url(#sbrf-rt)', 'stroke-width': 22, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }],
+      ['circle', { cx: 200, cy: 370, r: 22, fill: BRAND.yellow }],
+      ['circle', { cx: 312, cy: 170, r: 22, fill: BRAND.yellow }],
+    ].forEach((p) => svg.appendChild(svgNode(p[0], p[1])));
+    Object.assign(svg.style, { width: size + 'px', height: size + 'px', flex: 'none', display: 'block' });
+    return svg;
+  }
+
+  // Hover, focus and placeholder cannot be set as inline styles.
+  function addBrandStyle() {
+    if (document.getElementById('sbrf-style')) return;
+    const style = document.createElement('style');
+    style.id = 'sbrf-style';
+    style.textContent = '.sbrf-b:hover{filter:brightness(1.25)}'
+      + '.sbrf-b:focus-visible,#sbrf-airline-pref:focus{outline:2px solid ' + BRAND.yellow + '!important;outline-offset:1px}'
+      + '#sbrf-airline-pref::placeholder{color:' + BRAND.grey + '!important;opacity:1}';
+    document.head.appendChild(style);
+  }
+
+  // One look for every button: icon + label. primary = the blue main button.
+  function brandButton(btn, iconName, label, primary) {
+    btn.type = 'button';
+    btn.classList.add('sbrf-b');
+    Object.assign(btn.style, {
+      display: 'inline-flex', alignItems: 'center', gap: '6px', height: '28px', boxSizing: 'border-box', margin: '0',
+      padding: '0 10px', fontSize: '11px', fontWeight: '600', lineHeight: '1', whiteSpace: 'nowrap', textTransform: 'none',
+      background: primary ? 'linear-gradient(' + BRAND.blue + ',' + BRAND.blueDark + ')' : BRAND.navyTop,
+      color: BRAND.ink, border: '1px solid ' + (primary ? BRAND.blue : BRAND.edge),
+      borderRadius: '6px', boxShadow: '0 2px 6px rgba(0,0,0,.3)', cursor: 'pointer',
+    });
+    const text = document.createElement('span');
+    text.className = 'sbrf-label';
+    text.textContent = label;
+    btn.replaceChildren(icon(iconName), text);
+  }
+
+  function setButtonLabel(btn, label) {
+    btn.querySelector('.sbrf-label').textContent = label;
+  }
+
   // Toont een keuzelijst (knoppen, geen typen nodig) als er meerdere vluchten
   // in aanmerking komen. Geeft de gekozen rij terug, of null bij annuleren
   // (dan valt de aanroeper terug op automatisch kiezen).
@@ -472,13 +561,14 @@
     return new Promise((resolve) => {
       const overlay = document.createElement('div');
       Object.assign(overlay.style, {
-        position: 'fixed', inset: '0', background: 'rgba(0,0,0,.55)',
+        position: 'fixed', inset: '0', background: 'rgba(5,8,15,.7)',
         zIndex: 100000, display: 'flex', alignItems: 'center', justifyContent: 'center',
       });
 
       const panel = document.createElement('div');
       Object.assign(panel.style, {
-        background: '#fff', color: '#111', borderRadius: '10px', padding: '16px',
+        background: 'linear-gradient(' + BRAND.navyTop + ',' + BRAND.navyBottom + ')', color: BRAND.ink,
+        border: '1px solid ' + BRAND.edge, borderRadius: '10px', padding: '16px',
         maxWidth: '92vw', maxHeight: '80vh', overflowY: 'auto', minWidth: '320px',
         fontFamily: 'sans-serif', boxShadow: '0 4px 20px rgba(0,0,0,.4)',
       });
@@ -489,7 +579,8 @@
       });
       const title = document.createElement('div');
       title.textContent = 'Choose a flight (' + rows.length + ' found):';
-      Object.assign(title.style, { fontWeight: '700', fontSize: '15px' });
+      Object.assign(title.style, { fontWeight: '700', fontSize: '15px', flex: '1', marginLeft: '10px' });
+      titleRow.appendChild(logo(28));
       titleRow.appendChild(title);
 
       // Explicit close button (X) — cancels completely, fills in nothing.
@@ -498,7 +589,7 @@
       closeX.title = 'Close (fill in nothing)';
       Object.assign(closeX.style, {
         border: 'none', background: 'transparent', fontSize: '18px', lineHeight: '1',
-        cursor: 'pointer', color: '#666', padding: '0 0 0 12px',
+        cursor: 'pointer', color: BRAND.grey, padding: '0 0 0 12px',
       });
       titleRow.appendChild(closeX);
       panel.appendChild(titleRow);
@@ -526,28 +617,23 @@
         btn.textContent = code + '  |  dep ' + dep + ' -> arr ' + arr + (r.status ? '  |  ' + r.status : '');
         Object.assign(btn.style, {
           display: 'block', width: '100%', textAlign: 'left', marginBottom: '6px',
-          padding: '9px 12px', border: '1px solid #ccc', borderRadius: '6px',
-          background: '#f2f2f2', cursor: 'pointer', fontSize: '13px',
+          padding: '9px 12px', border: '1px solid ' + BRAND.edge, borderRadius: '6px',
+          background: BRAND.panelHi, color: BRAND.ink, cursor: 'pointer', fontSize: '13px',
         });
+        btn.classList.add('sbrf-b');
         btn.addEventListener('click', () => { cleanup(); resolve(r); });
         panel.appendChild(btn);
       });
 
       const autoBtn = document.createElement('button');
-      autoBtn.textContent = 'Choose automatically';
-      Object.assign(autoBtn.style, {
-        display: 'block', width: '100%', marginTop: '8px', padding: '9px 12px',
-        border: 'none', borderRadius: '6px', background: '#455a64', color: '#fff', cursor: 'pointer',
-      });
+      brandButton(autoBtn, 'auto', 'Choose automatically', true);
+      Object.assign(autoBtn.style, { width: '100%', height: '36px', marginTop: '8px', justifyContent: 'center', fontSize: '13px' });
       autoBtn.addEventListener('click', () => { cleanup(); resolve('AUTO'); });
       panel.appendChild(autoBtn);
 
       const cancelBtn = document.createElement('button');
-      cancelBtn.textContent = 'Cancel (fill in nothing)';
-      Object.assign(cancelBtn.style, {
-        display: 'block', width: '100%', marginTop: '8px', padding: '9px 12px',
-        border: 'none', borderRadius: '6px', background: '#999', color: '#fff', cursor: 'pointer',
-      });
+      brandButton(cancelBtn, 'close', 'Cancel (fill in nothing)', false);
+      Object.assign(cancelBtn.style, { width: '100%', height: '36px', marginTop: '8px', justifyContent: 'center', fontSize: '13px' });
       cancelBtn.addEventListener('click', () => { cleanup(); resolve('CANCEL'); });
       panel.appendChild(cancelBtn);
 
@@ -974,6 +1060,11 @@
         position: 'fixed', bottom: '100px', right: '16px', zIndex: 99999,
         display: 'flex', flexDirection: 'row', gap: '10px', alignItems: 'center',
       });
+      const mark = document.createElement('span');
+      mark.title = 'TarmacSync';
+      mark.appendChild(logo(30));
+      bar.appendChild(mark);
+      addBrandStyle();
       document.body.appendChild(bar);
     }
     return bar;
@@ -983,18 +1074,12 @@
     if (document.getElementById('sbrf-btn')) return;
     const btn = document.createElement('button');
     btn.id = 'sbrf-btn';
-    btn.textContent = 'Real Flights';
-    Object.assign(btn.style, {
-      padding: '5px 9px', fontSize: '11px', fontWeight: '600',
-      background: '#1565c0', color: '#fff', border: 'none',
-      borderRadius: '6px', boxShadow: '0 2px 6px rgba(0,0,0,.3)',
-      cursor: 'pointer', opacity: '0.85',
-    });
+    brandButton(btn, 'plane', 'Real Flights', true);
     btn.addEventListener('click', async () => {
-      btn.textContent = '...';
+      setButtonLabel(btn, '...');
       const r = await apply();
-      btn.textContent = r.ok ? ('✓ ' + r.value) : ('x ' + (r.reason || 'fout'));
-      setTimeout(() => (btn.textContent = 'Real Flights'), 2500);
+      setButtonLabel(btn, r.ok ? ('✓ ' + r.value) : ('x ' + (r.reason || 'fout')));
+      setTimeout(() => setButtonLabel(btn, 'Real Flights'), 2500);
     });
     getToolbar().appendChild(btn);
   }
@@ -1006,13 +1091,7 @@
     if (document.getElementById('sbrf-debug-btn')) return;
     const btn = document.createElement('button');
     btn.id = 'sbrf-debug-btn';
-    btn.textContent = 'Debug';
-    Object.assign(btn.style, {
-      padding: '5px 9px', fontSize: '11px', fontWeight: '600',
-      background: '#455a64', color: '#fff', border: 'none',
-      borderRadius: '6px', boxShadow: '0 2px 6px rgba(0,0,0,.3)',
-      cursor: 'pointer', opacity: '0.85',
-    });
+    brandButton(btn, 'log', 'Debug', false);
     btn.addEventListener('click', () => downloadDebugLog());
     getToolbar().appendChild(btn);
   }
@@ -1025,12 +1104,11 @@
     if (!btn) {
       btn = document.createElement('button');
       btn.id = 'sbrf-mode-btn';
-      Object.assign(btn.style, {
-        padding: '5px 9px', fontSize: '11px', fontWeight: '600',
-        background: '#455a64', color: '#fff', border: 'none',
-        borderRadius: '6px', boxShadow: '0 2px 6px rgba(0,0,0,.3)',
-        cursor: 'pointer', opacity: '0.85',
-      });
+      brandButton(btn, 'swap', 'Mode:', false);
+      const value = document.createElement('span');
+      value.className = 'sbrf-value';
+      value.style.color = BRAND.yellow;
+      btn.appendChild(value);
       btn.addEventListener('click', () => {
         setEndpointMode(getEndpointMode() === 'schedules' ? 'routes' : 'schedules');
         updateEndpointModeButtonLabel(btn);
@@ -1042,7 +1120,7 @@
 
   function updateEndpointModeButtonLabel(btn) {
     const mode = getEndpointMode();
-    btn.textContent = mode === 'routes' ? 'Mode: Routes' : 'Mode: Schedules';
+    btn.querySelector('.sbrf-value').textContent = mode === 'routes' ? 'Routes' : 'Schedules';
     btn.title = mode === 'routes'
       ? 'Weekday pattern, no time limit, less precise. Click to switch to Schedules.'
       : 'Real current flight, max ~10h ahead. Click to switch to Routes.';
@@ -1058,14 +1136,14 @@
     const input = document.createElement('input');
     input.id = 'sbrf-airline-pref';
     input.type = 'text';
-    input.placeholder = 'Airline (optional)';
+    input.placeholder = 'Airline';
     input.value = getPreferredAirline();
     input.maxLength = 4;
     input.title = 'Preferred airline for the search (IATA e.g. KL, or ICAO e.g. KLM). Empty = all airlines.';
     Object.assign(input.style, {
-      width: '110px', padding: '5px 9px', fontSize: '11px', fontWeight: '600',
-      textTransform: 'uppercase', border: '1px solid #455a64', borderRadius: '6px',
-      background: '#fff', color: '#111',
+      width: '84px', height: '28px', boxSizing: 'border-box', margin: '0', padding: '0 10px', fontSize: '11px', fontWeight: '600',
+      textTransform: 'uppercase', border: '1px solid ' + BRAND.edge, borderRadius: '6px',
+      background: BRAND.navyBottom, color: BRAND.ink, boxShadow: '0 2px 6px rgba(0,0,0,.3)',
     });
     input.addEventListener('input', () => setPreferredAirline(input.value));
     getToolbar().appendChild(input);
@@ -1139,13 +1217,7 @@
 
     const btn = document.createElement('button');
     btn.id = 'sbrf-key-btn';
-    btn.textContent = 'Load key';
-    Object.assign(btn.style, {
-      padding: '5px 9px', fontSize: '11px', fontWeight: '600',
-      background: '#455a64', color: '#fff', border: 'none',
-      borderRadius: '6px', boxShadow: '0 2px 6px rgba(0,0,0,.3)',
-      cursor: 'pointer', opacity: '0.85',
-    });
+    brandButton(btn, 'key', 'Load key', false);
     const fileInput = createKeyFileInput(() => { btn.remove(); fileInput.remove(); });
     btn.addEventListener('click', () => { resetStoredKey(); fileInput.click(); });
     getToolbar().appendChild(btn);
@@ -1155,13 +1227,7 @@
     if (document.getElementById('sbrf-change-key-btn')) return;
     const btn = document.createElement('button');
     btn.id = 'sbrf-change-key-btn';
-    btn.textContent = 'change key';
-    Object.assign(btn.style, {
-      padding: '5px 9px', fontSize: '11px', fontWeight: '600',
-      background: '#455a64', color: '#fff', border: 'none',
-      borderRadius: '6px', boxShadow: '0 2px 6px rgba(0,0,0,.3)',
-      cursor: 'pointer', opacity: '0.85',
-    });
+    brandButton(btn, 'key', 'change key', false);
     const fileInput = createKeyFileInput(() => { /* zichtbaarheid wordt door addKeyImportButton() bepaald */ });
     btn.addEventListener('click', () => { resetStoredKey(); fileInput.click(); });
     getToolbar().appendChild(btn);
