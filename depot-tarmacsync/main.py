@@ -1022,7 +1022,6 @@ class PythonInterface:
 
     def bar_tick(self, live):
         """Once a second: the taxi route now (TarmacPilot's or our own), for OBS and the bar in X-Plane."""
-        self.auto_apply()
         now = time.time()
         if now < self.bar_next:
             return
@@ -1181,46 +1180,6 @@ class PythonInterface:
                         s.pop(k, None)
                 self.alone.reset()
                 self.save_sel()
-                self.auto_fill(side, field)
-
-    # -- the most logical rest of the choice (stand-alone), with TarmacPilot's route modules, in the background
-    def auto_fill(self, side, changed):
-        """The pilot changed `changed`: the fields after it are worked out again; his last change stays as he set it."""
-        self.auto_ver = getattr(self, "auto_ver", 0) + 1
-        ver, sel = self.auto_ver, dict(self.sel.get(side) or {})
-        icao = self.side_icao(side)
-        pos = None
-        try:                                        # no gate yet: from where the aircraft stands
-            if side == "dep" and not sel.get("gate") and xp.getDatai(self.refs["gnd"]):
-                pos = (xp.getDatad(self.refs["lat"]), xp.getDatad(self.refs["lon"]))
-        except Exception:                           # noqa
-            pos = None
-        if not icao or changed == "via":
-            return
-
-        def work():
-            try:
-                from .TarmacSync_lib import autoroute
-                got = autoroute.refill(side, changed, sel, autoroute.net_for(self.root, icao), pos)
-            except Exception:                       # noqa - a proposal, never a reason to stop
-                import traceback
-                print("TarmacSync: auto route failed:\n" + traceback.format_exc())
-                got = {}
-            self.auto_done = (ver, side, icao, got)
-
-        threading.Thread(target=work, name="TarmacPilot-sync-route", daemon=True).start()
-
-    def auto_apply(self):
-        """On X-Plane's thread: the newest answer goes into the choice (an older one, after a newer change, is dropped)."""
-        done, self.auto_done = getattr(self, "auto_done", None), None
-        if not done:
-            return
-        ver, side, icao, got = done
-        if ver != getattr(self, "auto_ver", 0) or icao != self.side_icao(side) or not got:
-            return
-        self.sel.setdefault(side, {}).update(got)
-        self.alone.reset()
-        self.save_sel()
 
     def XPluginEnable(self):
         Handler.state = self.state

@@ -1,3 +1,8 @@
+TarmacSync 1.2.1
+- Smaller and tidier: the copy of TarmacPilot's route code (TarmacSync_lib/tp) is gone. Everything TarmacSync needs now sits in the TarmacSync folder.
+- Without TarmacPilot you choose the runway, holding point / exit, stand and VIA yourself in the settings; they are no longer filled in for you.
+- With TarmacPilot nothing changes: its route is shown as before.
+
 TarmacSync 1.2.0
 - Taxi bar: move it anywhere, resize it at the bottom right corner, opacity and text size in the settings; everything lined up.
 - Flight bar in X-Plane.

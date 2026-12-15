@@ -11,7 +11,7 @@ The taxi bar sits at the bottom of the X-Plane screen: your route as one straigh
 - The aircraft moves along every frame, with your ground speed.
 
 ## Install
-1. You need X-Plane 12 with **XPPython3**. **TarmacPilot** is optional: without it you choose the runway and stand in the settings.
+1. You need X-Plane 12 with **XPPython3**. **TarmacPilot** is optional: without it you choose runway, holding point or exit, stand and VIA yourself in the settings.
 2. Open the [install page](https://vpilotmcwillem.github.io/TarmacSync/install.html) and use step 4: choose your X-Plane folder (Chrome, Edge, Opera) or unpack the zip there (every browser). By hand: copy `PI_TarmacSync.py` and the `TarmacSync` folder to `X-Plane 12/Resources/plugins/PythonPlugins/`.
 3. Start X-Plane.
 
