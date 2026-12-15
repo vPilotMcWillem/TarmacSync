@@ -466,8 +466,8 @@
   }
 
   // ----------------------------------------------------------------------
-  // Tarmac house style: colours from TarmacXP/brand/brand.json, icons drawn
-  // as inline SVG (nothing is loaded from elsewhere).
+  // Tarmac house style: colours from TarmacXP/brand/brand.json, icons from the
+  // TarmacXP icon set as inline SVG (nothing is loaded from elsewhere).
   // ----------------------------------------------------------------------
   const BRAND = {
     navyTop: '#16243F', navyBottom: '#0A0F1C', edge: '#2C4170', panelHi: '#1E2C4A',
@@ -475,49 +475,30 @@
     yellow: '#FFB323', ink: '#EDFAFF', grey: '#B3BCBD',
   };
   const ICONS = {
-    plane: [['path', { d: 'M21 16v-2l-8-5V3.5a1.5 1.5 0 0 0-3 0V9l-8 5v2l8-2.5V19l-2 1.5V22l3.5-1 3.5 1v-1.5L13 19v-5.5z', fill: 'currentColor', stroke: 'none' }]],
-    log: [['path', { d: 'M6 3h9l4 4v14H6z' }], ['path', { d: 'M9 11h7M9 15h7' }]],
-    swap: [['path', { d: 'M4 8h14M14 4l4 4-4 4M20 16H6M10 12l-4 4 4 4' }]],
-    key: [['circle', { cx: 8, cy: 15, r: 4 }], ['path', { d: 'M11 12l9-9M16 7l3 3' }]],
-    auto: [['path', { d: 'M5 13l5 5L20 7' }]],
-    close: [['path', { d: 'M6 6l12 12M18 6L6 18' }]],
+    // brand icons: start (made by tools/brand_icons.py, do not edit)
+    sync: ["svg",{"viewBox":"0 0 512 512","width":"512","height":"512"},["defs",{},["linearGradient",{"id":"bg","x1":"0","y1":"0","x2":"0","y2":"1"},["stop",{"offset":"0","stop-color":"#16243F"}],["stop",{"offset":"1","stop-color":"#0A0F1C"}]],["linearGradient",{"id":"rt","x1":"0","y1":"1","x2":"1","y2":"0"},["stop",{"offset":"0","stop-color":"#0FB5E8"}],["stop",{"offset":"1","stop-color":"#3D8BFF"}]],["filter",{"id":"gl","x":"-30%","y":"-30%","width":"160%","height":"160%"},["feGaussianBlur",{"stdDeviation":"8"}],["feComponentTransfer",{"result":"b"},["feFuncA",{"type":"linear","slope":"1.7","intercept":"-.5"}]],["feMerge",{},["feMergeNode",{"in":"b"}],["feMergeNode",{"in":"SourceGraphic"}]]],["clipPath",{"id":"c"},["rect",{"width":"512","height":"512","rx":"112"}]],["radialGradient",{"id":"fd","cx":"256","cy":"256","r":"256","gradientUnits":"userSpaceOnUse"},["stop",{"offset":".75","stop-color":"#fff"}],["stop",{"offset":".97","stop-color":"#000"}]],["filter",{"id":"ko","x":"-20%","y":"-20%","width":"140%","height":"140%"},["feMorphology",{"in":"SourceAlpha","operator":"dilate","radius":"8"}]],["filter",{"id":"sf"},["feGaussianBlur",{"stdDeviation":".6"}]],["mask",{"id":"m","maskUnits":"userSpaceOnUse","x":"0","y":"0","width":"512","height":"512"},["rect",{"width":"512","height":"512","fill":"url(#fd)"}],["g",{"filter":"url(#ko)"},["g",{"filter":"url(#gl)"},["rect",{"x":"140","y":"100","width":"232","height":"330","rx":"30","fill":"none","stroke":"#EDFAFF","stroke-width":"26"}],["rect",{"x":"196","y":"74","width":"120","height":"56","rx":"18","fill":"#EDFAFF"}],["polyline",{"points":"200,370 236,286 296,250 312,170","fill":"none","stroke":"url(#rt)","stroke-width":"18","stroke-linecap":"round","stroke-linejoin":"round"}],["circle",{"cx":"200","cy":"370","r":"17","fill":"#FFB323"}],["circle",{"cx":"236","cy":"286","r":"12","fill":"#EDFAFF"}],["circle",{"cx":"296","cy":"250","r":"12","fill":"#EDFAFF"}],["circle",{"cx":"312","cy":"170","r":"17","fill":"#FFB323"}]]]]],["g",{"clip-path":"url(#c)"},["rect",{"width":"512","height":"512","fill":"url(#bg)"}],["g",{"mask":"url(#m)","opacity":".9"},["g",{"filter":"url(#sf)"},["path",{"d":"M0 560 C 140 288, 265 145, 560 110","fill":"none","stroke":"#FFB323","stroke-width":"12"}],["path",{"d":"M140 560 C 140 372, 335 285, 560 250","fill":"none","stroke":"#FFB323","stroke-width":"12"}]]],["g",{"filter":"url(#gl)"},["rect",{"x":"140","y":"100","width":"232","height":"330","rx":"30","fill":"none","stroke":"#EDFAFF","stroke-width":"26"}],["rect",{"x":"196","y":"74","width":"120","height":"56","rx":"18","fill":"#EDFAFF"}],["polyline",{"points":"200,370 236,286 296,250 312,170","fill":"none","stroke":"url(#rt)","stroke-width":"18","stroke-linecap":"round","stroke-linejoin":"round"}],["circle",{"cx":"200","cy":"370","r":"17","fill":"#FFB323"}],["circle",{"cx":"236","cy":"286","r":"12","fill":"#EDFAFF"}],["circle",{"cx":"296","cy":"250","r":"12","fill":"#EDFAFF"}],["circle",{"cx":"312","cy":"170","r":"17","fill":"#FFB323"}]]]],
+    flight: ["svg",{"viewBox":"0 0 512 512","width":"512","height":"512"},["defs",{},["linearGradient",{"id":"bg","x1":"0","y1":"0","x2":"0","y2":"1"},["stop",{"offset":"0","stop-color":"#16243F"}],["stop",{"offset":"1","stop-color":"#0A0F1C"}]],["linearGradient",{"id":"rt","x1":"0","y1":"1","x2":"1","y2":"0"},["stop",{"offset":"0","stop-color":"#0FB5E8"}],["stop",{"offset":"1","stop-color":"#3D8BFF"}]],["filter",{"id":"gl","x":"-30%","y":"-30%","width":"160%","height":"160%"},["feGaussianBlur",{"stdDeviation":"7","result":"b"}],["feMerge",{},["feMergeNode",{"in":"b"}],["feMergeNode",{"in":"SourceGraphic"}]]],["clipPath",{"id":"c"},["rect",{"width":"512","height":"512","rx":"112"}]]],["g",{"clip-path":"url(#c)"},["rect",{"width":"512","height":"512","fill":"url(#bg)"}],["path",{"d":"M130 70 L320 70 L392 142 L392 442 L130 442 Z","fill":"none","stroke":"#EDFAFF","stroke-width":"26","stroke-linecap":"round","stroke-linejoin":"round","filter":"url(#gl)"}],["path",{"d":"M180 180 L330 180 M180 250 L330 250 M180 320 L280 320","fill":"none","stroke":"#EDFAFF","stroke-width":"16","stroke-linecap":"round","opacity":".6"}],["path",{"d":"M300 360 L340 400 L430 300","fill":"none","stroke":"url(#rt)","stroke-width":"26","stroke-linecap":"round","stroke-linejoin":"round","filter":"url(#gl)"}]],["rect",{"x":"1.5","y":"1.5","width":"509","height":"509","rx":"110","fill":"none","stroke":"#2C4170","stroke-width":"3"}]],
+    log: ["svg",{"viewBox":"0 0 512 512","width":"512","height":"512"},["defs",{},["linearGradient",{"id":"bg","x1":"0","y1":"0","x2":"0","y2":"1"},["stop",{"offset":"0","stop-color":"#16243F"}],["stop",{"offset":"1","stop-color":"#0A0F1C"}]],["linearGradient",{"id":"rt","x1":"0","y1":"1","x2":"1","y2":"0"},["stop",{"offset":"0","stop-color":"#0FB5E8"}],["stop",{"offset":"1","stop-color":"#3D8BFF"}]],["filter",{"id":"gl","x":"-30%","y":"-30%","width":"160%","height":"160%"},["feGaussianBlur",{"stdDeviation":"7","result":"b"}],["feMerge",{},["feMergeNode",{"in":"b"}],["feMergeNode",{"in":"SourceGraphic"}]]],["clipPath",{"id":"c"},["rect",{"width":"512","height":"512","rx":"112"}]]],["g",{"clip-path":"url(#c)"},["rect",{"width":"512","height":"512","fill":"url(#bg)"}],["path",{"d":"M96 120 L416 120 M96 196 L210 196 M96 272 L180 272 M96 348 L210 348","fill":"none","stroke":"#EDFAFF","stroke-width":"16","stroke-linecap":"round","opacity":".6"}],["circle",{"cx":"300","cy":"272","r":"86","fill":"none","stroke":"#EDFAFF","stroke-width":"26","stroke-linecap":"round","stroke-linejoin":"round","filter":"url(#gl)"}],["path",{"d":"M364 336 L430 402","fill":"none","stroke":"url(#rt)","stroke-width":"26","stroke-linecap":"round","stroke-linejoin":"round","filter":"url(#gl)"}]],["rect",{"x":"1.5","y":"1.5","width":"509","height":"509","rx":"110","fill":"none","stroke":"#2C4170","stroke-width":"3"}]],
+    key: ["svg",{"viewBox":"0 0 512 512","width":"512","height":"512"},["defs",{},["linearGradient",{"id":"bg","x1":"0","y1":"0","x2":"0","y2":"1"},["stop",{"offset":"0","stop-color":"#16243F"}],["stop",{"offset":"1","stop-color":"#0A0F1C"}]],["linearGradient",{"id":"rt","x1":"0","y1":"1","x2":"1","y2":"0"},["stop",{"offset":"0","stop-color":"#0FB5E8"}],["stop",{"offset":"1","stop-color":"#3D8BFF"}]],["filter",{"id":"gl","x":"-30%","y":"-30%","width":"160%","height":"160%"},["feGaussianBlur",{"stdDeviation":"7","result":"b"}],["feMerge",{},["feMergeNode",{"in":"b"}],["feMergeNode",{"in":"SourceGraphic"}]]],["clipPath",{"id":"c"},["rect",{"width":"512","height":"512","rx":"112"}]]],["g",{"clip-path":"url(#c)"},["rect",{"width":"512","height":"512","fill":"url(#bg)"}],["circle",{"cx":"176","cy":"336","r":"84","fill":"none","stroke":"#EDFAFF","stroke-width":"26","stroke-linecap":"round","stroke-linejoin":"round","filter":"url(#gl)"}],["path",{"d":"M238 274 L410 102 M338 174 L392 228 M396 116 L436 156","fill":"none","stroke":"url(#rt)","stroke-width":"26","stroke-linecap":"round","stroke-linejoin":"round","filter":"url(#gl)"}]],["rect",{"x":"1.5","y":"1.5","width":"509","height":"509","rx":"110","fill":"none","stroke":"#2C4170","stroke-width":"3"}]],
+    mode: ["svg",{"viewBox":"0 0 512 512","width":"512","height":"512"},["defs",{},["linearGradient",{"id":"bg","x1":"0","y1":"0","x2":"0","y2":"1"},["stop",{"offset":"0","stop-color":"#16243F"}],["stop",{"offset":"1","stop-color":"#0A0F1C"}]],["linearGradient",{"id":"rt","x1":"0","y1":"1","x2":"1","y2":"0"},["stop",{"offset":"0","stop-color":"#0FB5E8"}],["stop",{"offset":"1","stop-color":"#3D8BFF"}]],["filter",{"id":"gl","x":"-30%","y":"-30%","width":"160%","height":"160%"},["feGaussianBlur",{"stdDeviation":"7","result":"b"}],["feMerge",{},["feMergeNode",{"in":"b"}],["feMergeNode",{"in":"SourceGraphic"}]]],["clipPath",{"id":"c"},["rect",{"width":"512","height":"512","rx":"112"}]]],["g",{"clip-path":"url(#c)"},["rect",{"width":"512","height":"512","fill":"url(#bg)"}],["path",{"d":"M256 90 L256 440","fill":"none","stroke":"#EDFAFF","stroke-width":"26","stroke-linecap":"round","stroke-linejoin":"round","filter":"url(#gl)"}],["path",{"d":"M256 130 L390 130 L430 170 L390 210 L256 210 Z","fill":"none","stroke":"url(#rt)","stroke-width":"26","stroke-linecap":"round","stroke-linejoin":"round","filter":"url(#gl)"}],["path",{"d":"M256 250 L122 250 L82 290 L122 330 L256 330 Z","fill":"none","stroke":"#EDFAFF","stroke-width":"26","stroke-linecap":"round","stroke-linejoin":"round","filter":"url(#gl)"}],["path",{"d":"M200 440 L312 440","fill":"none","stroke":"#EDFAFF","stroke-width":"26","stroke-linecap":"round","stroke-linejoin":"round","filter":"url(#gl)"}]],["rect",{"x":"1.5","y":"1.5","width":"509","height":"509","rx":"110","fill":"none","stroke":"#2C4170","stroke-width":"3"}]],
+    // brand icons: end
   };
+  let iconCount = 0;
 
-  function svgNode(name, attrs) {
-    const node = document.createElementNS('http://www.w3.org/2000/svg', name);
-    Object.keys(attrs).forEach((k) => node.setAttribute(k, attrs[k]));
-    return node;
-  }
-
-  function icon(name) {
-    const svg = svgNode('svg', {
-      viewBox: '0 0 24 24', width: 13, height: 13, fill: 'none', stroke: 'currentColor',
-      'stroke-width': 2.2, 'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'aria-hidden': 'true',
-    });
-    ICONS[name].forEach((p) => svg.appendChild(svgNode(p[0], p[1])));
-    Object.assign(svg.style, { width: '13px', height: '13px', flex: 'none', display: 'block' });
-    return svg;
-  }
-
-  // The TarmacSync icon (the shapes of TarmacSync_icon.svg, without its glow).
-  function logo(size) {
-    const svg = svgNode('svg', { viewBox: '0 0 512 512', width: size, height: size, role: 'img', 'aria-label': 'TarmacSync' });
-    const defs = svgNode('defs', {});
-    [['sbrf-bg', [0, 0, 0, 1], BRAND.navyTop, BRAND.navyBottom], ['sbrf-rt', [0, 1, 1, 0], BRAND.routeA, BRAND.routeB]].forEach((g) => {
-      const grad = svgNode('linearGradient', { id: g[0], x1: g[1][0], y1: g[1][1], x2: g[1][2], y2: g[1][3] });
-      grad.appendChild(svgNode('stop', { offset: 0, 'stop-color': g[2] }));
-      grad.appendChild(svgNode('stop', { offset: 1, 'stop-color': g[3] }));
-      defs.appendChild(grad);
-    });
-    svg.appendChild(defs);
-    [
-      ['rect', { x: 6, y: 6, width: 500, height: 500, rx: 108, fill: 'url(#sbrf-bg)', stroke: BRAND.edge, 'stroke-width': 12 }],
-      ['rect', { x: 140, y: 100, width: 232, height: 330, rx: 30, fill: 'none', stroke: BRAND.ink, 'stroke-width': 26 }],
-      ['rect', { x: 196, y: 74, width: 120, height: 56, rx: 18, fill: BRAND.ink }],
-      ['polyline', { points: '200,370 236,286 296,250 312,170', fill: 'none', stroke: 'url(#sbrf-rt)', 'stroke-width': 22, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }],
-      ['circle', { cx: 200, cy: 370, r: 22, fill: BRAND.yellow }],
-      ['circle', { cx: 312, cy: 170, r: 22, fill: BRAND.yellow }],
-    ].forEach((p) => svg.appendChild(svgNode(p[0], p[1])));
+  // Builds a brand icon; every copy gets its own ids, so removing one never breaks another.
+  function icon(name, size) {
+    const prefix = 'sbrf' + (++iconCount) + '-';
+    const build = (part) => {
+      const node = document.createElementNS('http://www.w3.org/2000/svg', part[0]);
+      Object.keys(part[1]).forEach((k) => {
+        const value = part[1][k].replace(/url\(#/g, 'url(#' + prefix);
+        node.setAttribute(k, k === 'id' ? prefix + value : value);
+      });
+      part.slice(2).forEach((child) => node.appendChild(build(child)));
+      return node;
+    };
+    const svg = build(ICONS[name]);
+    svg.setAttribute('aria-hidden', 'true');
     Object.assign(svg.style, { width: size + 'px', height: size + 'px', flex: 'none', display: 'block' });
     return svg;
   }
@@ -533,13 +514,13 @@
     document.head.appendChild(style);
   }
 
-  // One look for every button: icon + label. primary = the blue main button.
+  // One look for every button: icon (or null) + label. primary = the blue main button.
   function brandButton(btn, iconName, label, primary) {
     btn.type = 'button';
     btn.classList.add('sbrf-b');
     Object.assign(btn.style, {
-      display: 'inline-flex', alignItems: 'center', gap: '6px', height: '28px', boxSizing: 'border-box', margin: '0',
-      padding: '0 10px', fontSize: '11px', fontWeight: '600', lineHeight: '1', whiteSpace: 'nowrap', textTransform: 'none',
+      display: 'inline-flex', alignItems: 'center', gap: '7px', height: '32px', boxSizing: 'border-box', margin: '0',
+      padding: iconName ? '0 10px 0 4px' : '0 10px', fontSize: '11px', fontWeight: '600', lineHeight: '1', whiteSpace: 'nowrap', textTransform: 'none',
       background: primary ? 'linear-gradient(' + BRAND.blue + ',' + BRAND.blueDark + ')' : BRAND.navyTop,
       color: BRAND.ink, border: '1px solid ' + (primary ? BRAND.blue : BRAND.edge),
       borderRadius: '6px', boxShadow: '0 2px 6px rgba(0,0,0,.3)', cursor: 'pointer',
@@ -547,7 +528,7 @@
     const text = document.createElement('span');
     text.className = 'sbrf-label';
     text.textContent = label;
-    btn.replaceChildren(icon(iconName), text);
+    btn.replaceChildren(...(iconName ? [icon(iconName, 24)] : []), text);
   }
 
   function setButtonLabel(btn, label) {
@@ -580,7 +561,7 @@
       const title = document.createElement('div');
       title.textContent = 'Choose a flight (' + rows.length + ' found):';
       Object.assign(title.style, { fontWeight: '700', fontSize: '15px', flex: '1', marginLeft: '10px' });
-      titleRow.appendChild(logo(28));
+      titleRow.appendChild(icon('sync', 30));
       titleRow.appendChild(title);
 
       // Explicit close button (X) — cancels completely, fills in nothing.
@@ -626,13 +607,13 @@
       });
 
       const autoBtn = document.createElement('button');
-      brandButton(autoBtn, 'auto', 'Choose automatically', true);
+      brandButton(autoBtn, null, 'Choose automatically', true);
       Object.assign(autoBtn.style, { width: '100%', height: '36px', marginTop: '8px', justifyContent: 'center', fontSize: '13px' });
       autoBtn.addEventListener('click', () => { cleanup(); resolve('AUTO'); });
       panel.appendChild(autoBtn);
 
       const cancelBtn = document.createElement('button');
-      brandButton(cancelBtn, 'close', 'Cancel (fill in nothing)', false);
+      brandButton(cancelBtn, null, 'Cancel (fill in nothing)', false);
       Object.assign(cancelBtn.style, { width: '100%', height: '36px', marginTop: '8px', justifyContent: 'center', fontSize: '13px' });
       cancelBtn.addEventListener('click', () => { cleanup(); resolve('CANCEL'); });
       panel.appendChild(cancelBtn);
@@ -1062,7 +1043,7 @@
       });
       const mark = document.createElement('span');
       mark.title = 'TarmacSync';
-      mark.appendChild(logo(30));
+      mark.appendChild(icon('sync', 32));
       bar.appendChild(mark);
       addBrandStyle();
       document.body.appendChild(bar);
@@ -1074,7 +1055,7 @@
     if (document.getElementById('sbrf-btn')) return;
     const btn = document.createElement('button');
     btn.id = 'sbrf-btn';
-    brandButton(btn, 'plane', 'Real Flights', true);
+    brandButton(btn, 'flight', 'Real Flights', true);
     btn.addEventListener('click', async () => {
       setButtonLabel(btn, '...');
       const r = await apply();
@@ -1104,7 +1085,7 @@
     if (!btn) {
       btn = document.createElement('button');
       btn.id = 'sbrf-mode-btn';
-      brandButton(btn, 'swap', 'Mode:', false);
+      brandButton(btn, 'mode', 'Mode:', false);
       const value = document.createElement('span');
       value.className = 'sbrf-value';
       value.style.color = BRAND.yellow;
@@ -1141,7 +1122,7 @@
     input.maxLength = 4;
     input.title = 'Preferred airline for the search (IATA e.g. KL, or ICAO e.g. KLM). Empty = all airlines.';
     Object.assign(input.style, {
-      width: '84px', height: '28px', boxSizing: 'border-box', margin: '0', padding: '0 10px', fontSize: '11px', fontWeight: '600',
+      width: '84px', height: '32px', boxSizing: 'border-box', margin: '0', padding: '0 10px', fontSize: '11px', fontWeight: '600',
       textTransform: 'uppercase', border: '1px solid ' + BRAND.edge, borderRadius: '6px',
       background: BRAND.navyBottom, color: BRAND.ink, boxShadow: '0 2px 6px rgba(0,0,0,.3)',
     });

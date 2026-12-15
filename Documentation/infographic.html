@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<!-- Source of Screenshots/TarmacSync_Infographic.png. Made into the picture by tools/make_docs.py.
+     The toolbar in it is the real one: TarmacSync.user.js builds it here. {{icon:...}} = brand icon from TarmacXP. -->
+<html lang="en"><head><meta charset="utf-8"><title>TarmacSync infographic</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&display=block">
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{width:1680px;height:1160px;padding:38px 44px 0;background:linear-gradient(#16243F,#0A0F1C);color:#EDFAFF;font:400 16px/1.35 Inter,sans-serif;overflow:hidden}
+img{display:block} .row{display:flex;gap:16px} .grey{color:#B3BCBD}
+header{display:flex;align-items:center;gap:24px;margin-bottom:24px} header .t{flex:1} header h1{font-size:25px;font-weight:700;margin-top:2px}
+.pill{border:2px solid #2C4170;border-radius:20px;padding:8px 15px;font-size:14px;font-weight:700}
+h2{color:#FFB323;font-size:15px;font-weight:700;letter-spacing:3.5px;margin:0 0 12px}
+.card{border:2px solid #2C4170;border-radius:18px;background:rgba(10,15,28,.55)}
+.step{flex:1;display:flex;gap:16px;padding:18px;min-height:142px} .step b{display:block;font-size:19px;margin-bottom:5px} .step p{font-size:15.5px;color:#B3BCBD}
+#use{position:relative;width:1000px;height:372px} #bar{position:absolute;left:50px;top:148px;width:900px;height:76px;display:flex;align-items:center;justify-content:center}
+.call{position:absolute;width:226px;background:#EDFAFF;color:#0A0F1C;border-radius:10px;padding:10px 13px;font-size:14px;line-height:1.32} .call b{display:block;font-size:15.5px}
+.line{position:absolute;width:2px;background:#EDFAFF}
+.fills{display:grid;grid-template-columns:1fr 1fr;gap:9px 10px;font-size:17px;padding:20px 24px 12px} .fills i{color:#23C16B;font-style:normal;font-weight:800;margin-right:9px}
+.warn{border-color:#FFB323;display:flex;gap:30px;padding:18px 26px;font-size:15.5px;color:#B3BCBD} .warn p{flex:1} .warn b{color:#FFB323}
+footer{display:flex;justify-content:space-between;font-size:14.5px;color:#B3BCBD;margin-top:16px} footer b{color:#EDFAFF}
+</style></head><body>
+<header><img src="{{icon:sync}}" width="112" height="112"><div class="t"><img src="{{wordmark}}" height="86" style="margin-left:-6px"><h1>Your guide to real-world SimBrief data</h1>
+<p class="grey">Real flight numbers, gates and terminals from live AirLabs data, straight into your SimBrief plan.</p></div>
+<span class="pill">AirLabs API</span><span class="pill">SimBrief</span><span class="pill">openSAM</span><span class="pill">X-Plane 12</span></header>
+
+<h2>INITIAL SETUP · ONE TIME · ALL ON THE INSTALL PAGE</h2>
+<div class="row" style="margin-bottom:24px">
+<div class="card step"><img src="{{icon:extension}}" width="58" height="58"><div><b>1. Get Tampermonkey</b><p>The free extension that runs the script. The page finds the right one for your browser.</p></div></div>
+<div class="card step"><img src="{{icon:sync}}" width="58" height="58"><div><b>2. Install TarmacSync</b><p>Click Install TarmacSync, then Install in Tampermonkey.</p></div></div>
+<div class="card step"><img src="{{icon:key}}" width="58" height="58"><div><b>3. Load your key</b><p>Free key from airlabs.co. On SimBrief click Load key, once.</p></div></div>
+<div class="card step"><img src="{{icon:taxibar}}" width="58" height="58"><div><b>4. Install the taxi bar</b><p>Optional. Choose your X-Plane 12 folder, or unpack the zip there. Needs XPPython3.</p></div></div>
+</div>
+
+<div class="row" style="margin-bottom:22px"><div><h2>USING TARMACSYNC ON SIMBRIEF</h2><div class="card" id="use"><div id="bar"></div></div></div>
+<div style="flex:1"><h2>WHAT IT FILLS IN</h2><div class="card" style="height:244px;margin-bottom:14px"><div class="fills">
+<span><i>✓</i>Flight number</span><span><i>✓</i>Arrival gate</span><span><i>✓</i>Airline</span><span><i>✓</i>Arrival terminal</span><span><i>✓</i>Departure gate</span><span><i>✓</i>Arrival stand (openSAM)</span><span><i>✓</i>Departure terminal</span><span><i>✓</i>Baggage claim</span><span><i>✓</i>Status &amp; delay</span></div>
+<p class="grey" style="font-size:14px;padding:0 24px">Gates and terminals also go into your dispatcher remarks. No gate in AirLabs? A real gate of that airport is filled in.</p></div>
+<div class="card" style="height:114px;display:flex;align-items:center;gap:18px;padding:0 22px"><img src="{{icon:stand}}" width="76" height="76"><div><b style="font-size:19px">openSAM: docked at your real gate</b><p class="grey">openSAM reads the <span style="color:#FFB323">arrival stand</span> and readies the jetway there.</p></div></div></div></div>
+
+<div class="card" style="display:flex;align-items:center;gap:24px;padding:16px 22px;margin-bottom:18px"><img src="{{icon:taxibar}}" width="76" height="76"><div style="width:300px"><b style="font-size:20px">Taxi bar, live in X-Plane 12</b><p class="grey" style="margin-top:4px">Blue: route to go. Yellow dashed: taxied. With TarmacPilot it follows your route; without it you choose the runway and stand.</p></div><img src="../Screenshots/TarmacSync_Taxi_Bar.png" width="1120"></div>
+
+<div class="card warn"><p><b>10-hour window.</b> Schedules sees about 10 hours ahead. Further out: switch to Routes.</p><p><b>Overwrites.</b> Flight number and remarks are replaced on every click, without asking.</p><p><b>API quota.</b> 1–2 queries per click: about 500–1,000 flights a month on the free plan.</p></div>
+<footer><span>On the button: <b style="color:#23C16B">✓ number</b> = filled · <b style="color:#FF3B30">x reason</b> = failed, see Debug</span><span>Part of <b>TarmacXP</b> · Your guide on the ground</span></footer>
+<script>try{localStorage.clear()}catch(e){}</script><script src="../TarmacSync.user.js"></script>
+<script>
+addEventListener("load",function(){setTimeout(function(){
+ var use=document.getElementById("use"),bar=document.getElementById("sbrf-toolbar"); document.getElementById("bar").appendChild(bar);
+ bar.style.position="static"; bar.style.zoom=1.36;
+ var o=use.getBoundingClientRect();
+ [["sbrf-btn",1,28,"Real Flights","Looks up flight number, airline, gates, terminals and baggage."],["sbrf-key-btn",1,386,"Load key","Load your AirLabs key once. Only shown when needed."],["sbrf-airline-pref",1,744,"Airline","Optional IATA/ICAO code: this airline first. Empty: any airline."],
+  ["sbrf-btn",0,28,"Several flights found?","Pick one, or Choose automatically."],["sbrf-debug-btn",0,290,"Debug","Downloads debug.txt to send with a bug report."],["sbrf-mode-btn",0,580,"Mode","Schedules: live, exact flights. Routes: weekly pattern, any date."]].forEach(function(c){
+  var r=document.getElementById(c[0]).getBoundingClientRect(),x=r.left+r.width/2-o.left,l=document.createElement("div"),b=document.createElement("div");
+  b.className="call"; b.innerHTML="<b>"+c[3]+"</b>"+c[4]; b.style.left=c[2]+"px"; use.appendChild(b); l.className="line"; l.style.left=x+"px"; use.appendChild(l);
+  if(c[1]){b.style.top="22px"; var y=22+b.offsetHeight; l.style.top=y+"px"; l.style.height=(r.top-o.top-y-6)+"px"}
+  else{b.style.top="262px"; l.style.top=(r.bottom-o.top+6)+"px"; l.style.height=(262-(r.bottom-o.top)-6)+"px"}
+ });},300)});
+</script></body></html>
