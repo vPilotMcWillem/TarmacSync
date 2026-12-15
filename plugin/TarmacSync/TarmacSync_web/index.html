@@ -1,0 +1,14 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>TarmacSync</title>
+<link rel="stylesheet" href="brand.css"><!-- house-style colours: brand/brand.json -->
+<style>body{margin:0;padding:40px;background:linear-gradient(var(--tarmac-navy-top),var(--tarmac-navy-bottom)) fixed;color:var(--tarmac-ink);font:18px Inter,"Segoe UI",Arial,sans-serif}
+a{color:var(--tarmac-route-b)}code{color:var(--tarmac-yellow)}h1{font:900 italic 44px "Inter Display",Inter,Arial}pre{background:var(--tarmac-navy-bottom);padding:16px;border:2px solid var(--tarmac-edge);border-radius:12px}</style></head>
+<body><h1>TarmacSync</h1>
+<p>Add these as <b>Browser</b> sources in OBS (width 1920, height 1080):</p>
+<ul><li><a href="/flight">/flight</a> — flight bar</li><li><a href="/taxi">/taxi</a> — taxi bar (TarmacPilot's taxi route)</li></ul>
+<p>Status from X-Plane:</p><pre id="s">waiting…</pre>
+<script>setInterval(async()=>{try{const s=await (await fetch('/state.json')).json();
+document.getElementById('s').textContent=s.status+'\n'+(s.plan?`${s.plan.origin} → ${s.plan.destination}  ${s.plan.callsign||''}  ${s.plan.aircraft||''}  ${s.plan.total_nm} nm`:'no plan')+
+'\n'+(s.live?`lat ${s.live.lat.toFixed(4)} lon ${s.live.lon.toFixed(4)}  ${s.live.alt_ft} ft  ${s.live.gs_kt} kt`:'no sim data')+
+(s.progress?`\nflown ${s.progress.flown_nm} nm, to go ${s.progress.togo_nm} nm`:'')+
+'\n'+(s.taxi?`taxi ${s.taxi.kind}: ${s.taxi.start.label} → ${s.taxi.end.label}, ${s.taxi.progress_m} of ${s.taxi.total_m} m`:'no taxi route from TarmacPilot');}catch(e){}},1000)</script></body></html>

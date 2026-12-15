@@ -11,13 +11,12 @@ While **TarmacPilot** shows a taxi route, the taxi bar sits at the bottom of the
 - The aircraft moves along every frame, with your ground speed.
 
 ## Install
-1. You need X-Plane 12 with **XPPython3** and **TarmacPilot**.
+1. You need X-Plane 12 with **XPPython3**. **TarmacPilot** is optional: without it you choose the runway and stand in the settings.
 2. Copy `PI_TarmacSync.py` and the `TarmacSync` folder to `X-Plane 12/Resources/plugins/PythonPlugins/`.
 3. Start X-Plane.
 
 ## Updates
 The **SkunkCrafts Updater** keeps the `TarmacSync` folder up to date. `PI_TarmacSync.py` never changes.
 
-## On and off
-- Menu **Plugins → TarmacSync → Taxi bar in X-Plane**.
-- Off by default: put the line `sim_bar 0` in `X-Plane 12/Output/preferences/TarmacSync.prf`.
+## Settings
+**Plugins → TarmacSync → Settings...**: switch the taxi bar and the flight bar on or off, and set their opacity and text size. Drag a bar to move it; its bottom right corner resizes it.
