@@ -21,8 +21,9 @@
   .step h2 svg { width:22px; height:22px; flex:none; fill:none; stroke:var(--yellow); stroke-width:2; stroke-linecap:round; stroke-linejoin:round; }
   .step p { margin:0 0 12px; color:var(--muted); }
   .btn { display:inline-block; padding:12px 20px; background:linear-gradient(var(--accent),var(--accent-dark)); color:var(--text); text-decoration:none;
-         border:0; border-radius:8px; font-size:1rem; font-weight:600; cursor:pointer; }
+         border:0; border-radius:8px; font-family:inherit; font-size:1rem; line-height:1.5; font-weight:600; cursor:pointer; }
   .btn.secondary { background:transparent; color:var(--link); border:1px solid var(--line); }
+  .btn:disabled { opacity:.5; cursor:wait; }
   .btn:hover { filter:brightness(1.15); }
   .btn:focus-visible, summary:focus-visible { outline:2px solid var(--yellow); outline-offset:2px; }
   .row { display:flex; flex-wrap:wrap; gap:8px; }
@@ -57,7 +58,7 @@
 </svg>
   <div>
   <h1>TarmacSync for SimBrief</h1>
-  <p class="sub">Fills real flight numbers, gate, terminal and baggage in SimBrief. Two steps, about one minute.</p>
+  <p class="sub">Fills real flight numbers, gate, terminal and baggage in SimBrief. A taxi bar in X-Plane is optional. About two minutes.</p>
   </div>
   </header>
 
@@ -99,7 +100,25 @@
   </section>
 
   <section class="step">
-    <h2><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 16v-2l-8-5V3.5a1.5 1.5 0 0 0-3 0V9l-8 5v2l8-2.5V19l-2 1.5V22l3.5-1 3.5 1v-1.5L13 19v-5.5z" fill="#FFB323" stroke="none"/></svg>Step 3 · Use it</h2>
+    <h2><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h6l2 3h10v10H3zM12 11v5M9.5 14l2.5 2.5 2.5-2.5"/></svg>Step 3 · Taxi bar in X-Plane 12 (optional)</h2>
+    <p>The TarmacSync plugin shows your taxi route and flight in X-Plane. It needs the free
+       <a href="https://xppython3.readthedocs.io/" target="_blank" rel="noopener" style="color:var(--link)">XPPython3</a> plugin.</p>
+    <div id="xp-pick" hidden>
+      <p>Close X-Plane, click the button and choose your <strong>X-Plane 12</strong> folder, the one with the X-Plane app in it.
+         Your browser asks for permission; only TarmacSync's own files are written.</p>
+      <div class="row"><button class="btn" id="xp-choose" type="button">Choose X-Plane folder</button></div>
+      <div class="note" id="xp-status" role="status" hidden></div>
+    </div>
+    <details id="xp-manual">
+      <summary>Install with a zip file</summary>
+      <p style="margin-top:8px">Unpack the zip in your X-Plane 12 folder, the one with the X-Plane app in it, and let it merge with the folders there.
+         Every file lands in the right place.</p>
+      <div class="row"><a class="btn secondary" href="TarmacSync_XPlane.zip" download>Download the zip</a></div>
+    </details>
+  </section>
+
+  <section class="step">
+    <h2><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 16v-2l-8-5V3.5a1.5 1.5 0 0 0-3 0V9l-8 5v2l8-2.5V19l-2 1.5V22l3.5-1 3.5 1v-1.5L13 19v-5.5z" fill="#FFB323" stroke="none"/></svg>Step 4 · Use it</h2>
     <p>Open <a href="https://dispatch.simbrief.com/" style="color:var(--link)">dispatch.simbrief.com</a>. Toolbar buttons appear bottom-right.
        Click <strong>Load key</strong> once and pick a text file with your free AirLabs API key
        (get one at airlabs.co), then click <strong>Real Flights</strong>.</p>
@@ -123,6 +142,85 @@
     var t = document.getElementById("url").textContent, b = this;
     function done() { b.textContent = "Copied ✓"; setTimeout(function () { b.textContent = "Copy link"; }, 2000); }
     if (navigator.clipboard) navigator.clipboard.writeText(t).then(done, function () {});
+  });
+})();
+</script>
+<script>
+// Step 3: put the plugin in the X-Plane folder the user picks (File System Access API: Chrome, Edge, Opera).
+// Firefox and Safari have no folder picker: they get the zip, which holds the same files.
+(function () {
+  var ZIP = "TarmacSync_XPlane.zip", PREFIX = "Resources/plugins/PythonPlugins/";
+  var status = document.getElementById("xp-status"), button = document.getElementById("xp-choose");
+  if (!window.showDirectoryPicker) { document.getElementById("xp-manual").open = true; return; }
+  document.getElementById("xp-pick").hidden = false;
+
+  function say(text) { status.hidden = false; status.textContent = text; }
+  function fail(text) { var e = new Error(text); e.forUser = true; return e; }
+
+  async function has(dir, name, kind) {
+    try { await (kind === "file" ? dir.getFileHandle(name) : dir.getDirectoryHandle(name)); return true; }
+    catch (e) { if (e.name === "NotFoundError" || e.name === "TypeMismatchError") return false; throw e; }
+  }
+
+  async function check(root) {
+    var app = await has(root, "X-Plane.exe", "file") || await has(root, "X-Plane.app", "dir") || await has(root, "X-Plane-x86_64", "file");
+    if (!app || !await has(root, "Resources", "dir")) throw fail("“" + root.name + "” is not the X-Plane folder. Choose the folder with the X-Plane app in it.");
+    if (await has(root, "Log.txt", "file")) {
+      var head = await (await (await root.getFileHandle("Log.txt")).getFile()).slice(0, 400).text(), m = /X-Plane (\d+)\./.exec(head);
+      if (m && Number(m[1]) < 12) throw fail("This is X-Plane " + m[1] + ". TarmacSync needs X-Plane 12.");
+    }
+    var resources = await root.getDirectoryHandle("Resources");
+    if (!await has(resources, "plugins", "dir")) throw fail("The folder Resources/plugins is missing in “" + root.name + "”.");
+    if (!await has(await resources.getDirectoryHandle("plugins"), "XPPython3", "dir")) throw fail("XPPython3 is not installed yet. Install it first (link above), then choose the folder again. Nothing has been changed.");
+  }
+
+  // Reads the zip with the browser's own inflate; every path must stay inside PythonPlugins.
+  async function unzip(buffer) {
+    var v = new DataView(buffer), end = buffer.byteLength - 22, files = [];
+    while (end >= 0 && v.getUint32(end, true) !== 0x06054b50) end--;
+    if (end < 0) throw new Error("bad zip");
+    for (var i = 0, p = v.getUint32(end + 16, true), n = v.getUint16(end + 10, true); i < n; i++) {
+      var method = v.getUint16(p + 10, true), packed = v.getUint32(p + 20, true), size = v.getUint32(p + 24, true);
+      var nameLen = v.getUint16(p + 28, true), at = v.getUint32(p + 42, true);
+      var name = new TextDecoder().decode(new Uint8Array(buffer, p + 46, nameLen));
+      p += 46 + nameLen + v.getUint16(p + 30, true) + v.getUint16(p + 32, true);
+      if (name.endsWith("/")) continue;
+      if (name.indexOf(PREFIX) !== 0 || name.split("/").indexOf("..") >= 0) throw new Error("unexpected path " + name);
+      var start = at + 30 + v.getUint16(at + 26, true) + v.getUint16(at + 28, true);
+      var data = new Blob([new Uint8Array(buffer, start, packed)]);
+      if (method === 8) data = await new Response(data.stream().pipeThrough(new DecompressionStream("deflate-raw"))).blob();
+      if (data.size !== size) throw new Error("damaged file " + name);
+      files.push({ path: name, data: data });
+    }
+    return files;
+  }
+
+  async function write(root, file) {
+    var parts = file.path.split("/"), name = parts.pop(), dir = root;
+    for (var part of parts) dir = await dir.getDirectoryHandle(part, { create: true });
+    var out = await (await dir.getFileHandle(name, { create: true })).createWritable();
+    await out.write(file.data);
+    await out.close();
+  }
+
+  button.addEventListener("click", async function () {
+    var root;
+    try { root = await window.showDirectoryPicker({ id: "xplane", mode: "readwrite" }); }
+    catch (e) { if (e.name !== "AbortError") say("The browser could not open that folder. Use the zip file below."); return; }
+    button.disabled = true;
+    try {
+      say("Checking the folder…");
+      await check(root);
+      say("Downloading TarmacSync…");
+      var r = await fetch(ZIP, { cache: "no-cache" });
+      if (!r.ok) throw fail("The plugin could not be downloaded. Try again later. Nothing has been changed.");
+      var files = await unzip(await r.arrayBuffer());
+      for (var i = 0; i < files.length; i++) { say("Installing " + (i + 1) + " of " + files.length + "…"); await write(root, files[i]); }
+      say("Done ✓ TarmacSync is installed. Start X-Plane and open Plugins → TarmacSync → Settings.");
+    } catch (e) {
+      console.error(e);
+      say(e.forUser ? e.message : "Installing did not finish (" + e.message + "). Close X-Plane and try again, or use the zip file below.");
+    } finally { button.disabled = false; }
   });
 })();
 </script>
