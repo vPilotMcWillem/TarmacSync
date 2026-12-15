@@ -1,0 +1,36 @@
+/* Tarmac house style. Made by _source/brand.py from brand/brand.json: change the JSON, not this file. */
+:root {
+  --tarmac-navy-top: #16243F;
+  --tarmac-navy-bottom: #0A0F1C;
+  --tarmac-edge: #2C4170;
+  --tarmac-route-a: #0FB5E8;
+  --tarmac-route-b: #3D8BFF;
+  --tarmac-name-blue: #1E8CFF;
+  --tarmac-name-blue-light: #5FD3FF;
+  --tarmac-name-blue-dark: #0F5FD6;
+  --tarmac-yellow: #FFB323;
+  --tarmac-ink: #EDFAFF;
+  --tarmac-grey: #B3BCBD;
+  --tarmac-slate: #4A5568;
+  --tarmac-silver-1: #FFFFFF;
+  --tarmac-silver-2: #D6DEE6;
+  --tarmac-silver-3: #9AA6B2;
+  --tarmac-silver-4: #E9EFF5;
+  --tarmac-live-green: #23C16B;
+  --tarmac-alert-red: #FF3B30;
+  --tarmac-deep: #05080F;
+  --tarmac-panel-deep: #0C1322;
+  --tarmac-panel: #1A2438;
+  --tarmac-panel-hi: #1E2C4A;
+  --tarmac-panel-line: #26324A;
+  --tarmac-panel-blue: #1E3A66;
+  --tarmac-glow-blue: rgba(30,140,255,.6);
+  --tarmac-glow-blue-soft: rgba(30,140,255,.55);
+  --tarmac-shadow: rgba(0,0,0,.45);
+  --tarmac-shadow-deep: rgba(0,0,0,.5);
+  --tarmac-gradient-background: linear-gradient(#16243F 0%, #0A0F1C 100%);
+  --tarmac-gradient-route: linear-gradient(#0FB5E8 0%, #3D8BFF 100%);
+  --tarmac-gradient-silver: linear-gradient(#FFFFFF 0%, #D6DEE6 50%, #9AA6B2 56%, #E9EFF5 100%);
+  --tarmac-gradient-name-blue-on-dark: linear-gradient(#5FD3FF 0%, #1E8CFF 55%, #0F5FD6 100%);
+  --tarmac-gradient-name-blue-on-light: linear-gradient(#1E8CFF 0%, #0F5FD6 100%);
+}

@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>TarmacPilot taxi bar</title>
+<!-- OBS Browser source, 1920 x 1080 (or 3840 x 2160): http://127.0.0.1:8737/taxi  (the old /route shows the same)
+     The same bar as the taxi bar inside X-Plane (PI_TarmacSync.draw_taxi_bar): same layout, proportions and colours,
+     TarmacSync icon left, TarmacXP icon right. Everything scales with the bar height (118 = 1:1), letters x1.3 as in X-Plane.
+     ?pos=bottom|top (default bottom)  ?y=36 (pixels from that edge)  ?h=170 (bar height in pixels) -->
+<link rel="stylesheet" href="brand.css"><!-- house-style colours: brand/brand.json -->
+<style>
+  html, body { margin: 0; width: 100%; height: 100%; overflow: hidden; background: transparent; }
+  .bar { position: absolute; left: 36px; right: 36px; opacity: 0; transition: opacity .6s; }
+  .bar.show { opacity: 1; }
+  svg { display: block; width: 100%; height: 100%; }
+</style></head>
+<body>
+<div class="bar" id="bar"><svg id="svg"></svg></div>
+<script src="common.js"></script>
+<script>
+  // the colours of the X-Plane bar (PI_TarmacSync BAR_*)
+  const NAVY = '#16243F', EDGE = '#2C4170', YELLOW = '#FFB323', BLUE = '#3D8BFF', INK = '#EDFAFF', GREY = '#B3BCBD',
+        SLATE = '#4A5568', DARK = '#0A0F1C', GREEN = '#23C16B';
+  const BAR_H = 118, FONT = 1.3, BASE_PX = 13;              // as in X-Plane: design height, text size 130 %, ImGui font 13 px
+  const FAMILY = 'Inter, "Segoe UI", Arial, sans-serif';
+  const bar = document.getElementById('bar'), y = (Q.get('y') || '36') + 'px';
+  bar.style.height = (Q.get('h') || '170') + 'px';
+  if (Q.get('pos') === 'top') bar.style.top = y; else bar.style.bottom = y;
+  const esc = (t) => String(t == null ? '' : t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const metres = (m) => m >= 1000 ? (m / 1000).toFixed(1) + ' km' : Math.round(m / 10) * 10 + ' m';
+  const ctx = document.createElement('canvas').getContext('2d');
+  let lastSvg = '';
+  poll((s) => {
+    const t = s && s.taxi;
+    if (!t || !t.total_m) { bar.classList.remove('show'); return; }
+    const w = bar.clientWidth, h = bar.clientHeight, sc = h / BAR_H, fs = sc * FONT;
+    const px13 = (k) => BASE_PX * k * fs;                   // font size in px for an ImGui scale k
+    const width = (txt, k = 1) => { ctx.font = `600 ${px13(k)}px ${FAMILY}`; return ctx.measureText(String(txt)).width; };
+    const text = (x, yy, txt, col, k = 1, anchor = 'start') =>
+      `<text x="${x}" y="${yy}" font-family='${FAMILY}' font-weight="600" font-size="${px13(k)}" fill="${col}" dominant-baseline="hanging" text-anchor="${anchor}">${esc(txt)}</text>`;
+    const total = t.total_m, prog = Math.min(total, t.progress_m || 0);
+    let o = `<rect x="${sc}" y="${sc}" width="${w - 2 * sc}" height="${h - 2 * sc}" rx="${18 * sc}" fill="${NAVY}" fill-opacity=".92" stroke="${EDGE}" stroke-width="${2 * sc}"/>`;
+    const isz = h * 0.78, ipad = (h - isz) / 2;             // TarmacSync left, TarmacXP right
+    o += `<image href="TarmacSync_icon.svg" x="${ipad}" y="${ipad}" width="${isz}" height="${isz}"/>` +
+         `<image href="TarmacXP_icon.svg" x="${w - ipad - isz}" y="${ipad}" width="${isz}" height="${isz}"/>`;
+    const lx = ipad + isz + 10 * sc, rx = w - ipad - isz - 10 * sc, top = 10 * sc;
+    const head = (t.kind === 'arrival' ? 'TAXI IN' : 'TAXI OUT') + (t.icao ? ' - ' + t.icao : '');
+    o += text(lx, top, head, GREY) + text(lx + width(head) + 12 * sc, top, 'LIVE', GREEN);
+    const leftEnd = lx + width(head) + 12 * sc + width('LIVE');
+    const gs = fresh(s) ? ' - ' + s.live.gs_kt + ' kt' : '';
+    const right = `TAXIED ${metres(prog)} - TO GO ${metres(total - prog)}${gs}`;
+    o += text(rx, top, right, GREY, 1, 'end');
+    const tm = t.times;                                     // in the middle, as the wayfinder: chrono | time to go | arrival
+    if (tm) {
+      const parts = [['CHRONO ', tm.chrono || '-'], ['TO GO ', tm.ttg || '-'], ['ARRIVAL ', tm.eta || '-']];
+      const full = parts.map((p) => p[0] + p[1]).join('   ');
+      let xx = (w - width(full)) / 2;
+      if (xx > leftEnd + 8 * sc && xx + width(full) < rx - width(right) - 8 * sc) {
+        parts.forEach(([a, b]) => { o += text(xx, top, a, GREY); xx += width(a); o += text(xx, top, b, INK); xx += width(b + '   '); });
+      }
+    }
+    const st = t.start || {}, en = t.end || {};             // stand and runway on the same margins as the data above them
+    const side = Math.max(width(st.label || '', 1.6), width(en.label || '', 1.6), width(st.sub || ''), width(en.sub || '')) + 24 * sc;
+    const x0 = lx + side, x1 = rx - side, ly = 56 * sc;
+    const x = (m) => x0 + (x1 - x0) * (m / total), px = x(prog);
+    o += `<line x1="${x0}" x2="${x1}" y1="${ly}" y2="${ly}" stroke="${EDGE}" stroke-width="${7 * sc}"/>` +
+         `<line x1="${px}" x2="${x1}" y1="${ly}" y2="${ly}" stroke="${BLUE}" stroke-width="${7 * sc}"/>` +
+         `<line x1="${x0}" x2="${px}" y1="${ly}" y2="${ly}" stroke="${YELLOW}" stroke-width="${4 * sc}" stroke-dasharray="${14 * sc} ${10 * sc}"/>`;
+    (t.segments || []).forEach((g, i) => {                  // a tick between two taxiways, the name in a box below
+      const ga = x(g.from_m), gb = x(g.to_m);
+      const cur = t.here ? g.name === t.here : (prog >= g.from_m && prog < g.to_m), done = prog >= g.to_m;
+      if (i) o += `<line x1="${ga}" x2="${ga}" y1="${ly - 12 * sc}" y2="${ly + 12 * sc}" stroke="${GREY}" stroke-width="${Math.max(1, 2 * sc)}"/>`;
+      const name = String(g.name || ''), tw = width(name, 1.3);
+      if (!name || gb - ga < Math.max(40 * sc, tw + 16 * sc)) return;
+      const m = (ga + gb) / 2, th = px13(1.3), y0 = ly + 18 * sc;
+      o += `<rect x="${m - tw / 2 - 8 * sc}" y="${y0}" width="${tw + 16 * sc}" height="${th + 8 * sc}" rx="${5 * sc}" fill="${cur ? YELLOW : DARK}"` +
+           (cur ? '' : ` stroke="${SLATE}" stroke-width="${Math.max(1, 2 * sc)}"`) + '/>' +
+           text(m - tw / 2, y0 + 4 * sc, name, cur ? DARK : (done ? INK : GREY), 1.3);
+    });
+    o += `<circle cx="${x0}" cy="${ly}" r="${9 * sc}" fill="${YELLOW}"/><circle cx="${x1}" cy="${ly}" r="${9 * sc}" fill="${YELLOW}"/>`;
+    o += text(lx, ly - 14 * sc, st.label || '', INK, 1.6) + text(lx, ly + 14 * sc, st.sub || '', GREY) +
+         text(rx, ly - 14 * sc, en.label || '', INK, 1.6, 'end') + text(rx, ly + 14 * sc, en.sub || '', GREY, 1, 'end');
+    o += `<polygon points="${px + 14 * sc},${ly} ${px - 9 * sc},${ly - 10 * sc} ${px - 9 * sc},${ly + 10 * sc}" fill="${INK}"/>`;   // the aircraft
+    if (o !== lastSvg) { lastSvg = o; const svg = document.getElementById('svg'); svg.setAttribute('viewBox', `0 0 ${w} ${h}`); svg.innerHTML = o; }
+    bar.classList.add('show');
+  });
+</script>
+</body></html>

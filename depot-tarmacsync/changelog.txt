@@ -1,3 +1,10 @@
+TarmacSync 1.2.0
+- Taxi bar: move it anywhere, resize it at the bottom right corner, opacity and text size in the settings; everything lined up.
+- Flight bar in X-Plane.
+- Works without TarmacPilot: choose a runway and the holding point and route are filled in.
+- Settings window (Plugins > TarmacSync > Settings...); closing it is safe.
+- OBS pages for the taxi bar and the flight bar.
+
 TarmacSync 1.1.0
 - Taxi bar live inside X-Plane 12 (TarmacPilot route): blue route to go, yellow dashed line taxied.
 - Updates through the SkunkCrafts Updater.
