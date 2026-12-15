@@ -88,4 +88,4 @@ Your API key is stored only in your own browser (`localStorage`) and is only sen
 
 ---
 
-Like this project? You can support the development: [![Donate with PayPal](docs/donate.svg)](https://paypal.me/WillemvandenBerg)
+Like this project? You can support the development: <a href="https://paypal.me/WillemvandenBerg"><img src="docs/donate.png" alt="Donate with PayPal" width="160"></a>
