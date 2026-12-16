@@ -174,6 +174,8 @@ The TarmacSync plugin shows your taxi route at the bottom of the X-Plane screen 
 
 The plugin can also show a flight bar (route, aircraft, callsign, altitude, speed and distance to go). It is off by default.
 
+Both bars can be switched in the TarmacSync settings window, and also in the **TarmacPilot** settings window under Integrations (rows shown there only when TarmacSync is installed). It is the same setting in the same file, `Output/preferences/TarmacSync.prf` (`sim_bar`, `flight_bar`), and a change in either place works within a second, without a restart.
+
 ### With and without TarmacPilot
 
 - **With TarmacPilot:** TarmacPilot leads while it shows a route; the taxi bar shows that route.

@@ -727,6 +727,11 @@ class PythonInterface:
     def save_cfg(self, **values):
         try:
             write_prefs(self.prf_path("TarmacSync.prf"), values)
+            seen = self.__dict__.get("prf_seen")
+            if seen:
+                for key in self.BAR_SWITCHES:
+                    if key in values:
+                        seen[key] = str(values[key])
         except OSError as exc:
             print("TarmacSync: settings not saved:", exc)
 
@@ -1020,12 +1025,33 @@ class PythonInterface:
             print("TarmacSync: taxi bar:", exc)
             self.bar_taxi = None
 
+    BAR_SWITCHES = ("sim_bar", "flight_bar")
+
+    def follow_prf(self):
+        """TarmacPilot (settings > Integrations) switches the taxi bar and the flight bar by writing sim_bar / flight_bar in
+        TarmacSync.prf, the same place the settings window here uses: one setting, two ways to change it.  Once a second: when
+        the file holds another value than the last one read, that value is taken over at once (no restart)."""
+        try:
+            own = read_prefs(self.prf_path("TarmacSync.prf"), self.BAR_SWITCHES)
+        except Exception:                           # noqa
+            return
+        seen = self.__dict__.setdefault("prf_seen", {})
+        if not seen:                                # first look: what the start read is the last known state
+            seen.update(sim_bar=own.get("sim_bar", "1"), flight_bar=own.get("flight_bar", "0"))
+            return
+        for key, default in (("sim_bar", "1"), ("flight_bar", "0")):
+            value = own.get(key, default)
+            if value != seen.get(key):
+                seen[key] = value
+                self.cfg[key] = (value != "0") if key == "sim_bar" else (value == "1")
+
     def bar_tick(self, live):
         """Once a second: the taxi route now (TarmacPilot's or our own), for OBS and the bar in X-Plane."""
         now = time.time()
         if now < self.bar_next:
             return
         self.bar_next = now + 1.0
+        self.follow_prf()
         try:
             local_s = xp.getDataf(self.refs["local"]) if self.refs.get("local") else None
         except Exception:                           # noqa
