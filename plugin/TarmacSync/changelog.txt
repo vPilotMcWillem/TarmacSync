@@ -1,4 +1,4 @@
-TarmacSync (next release)
+TarmacSync 1.2.5
 - The taxi bar and the flight bar can also be switched from the TarmacPilot settings window (Integrations). TarmacSync reads sim_bar and flight_bar from TarmacSync.prf every second, so a change works at once, without a restart.
 
 TarmacSync 1.2.4
