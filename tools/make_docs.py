@@ -81,11 +81,11 @@ def chrome(html, *args):
         os.remove(page)
 
 
-CSS = """@page{size:A4;margin:18mm 16mm} @page full{margin:0}
+CSS = """@page{size:A4;margin:18mm 16mm} @page full{margin:0} @page wide{size:A4 landscape;margin:0}
 *{box-sizing:border-box} body{font:10.5pt/1.5 Inter,sans-serif;color:#16243F;margin:0;-webkit-print-color-adjust:exact}
 .cover,.info{page:full;break-after:page;width:210mm;height:296.5mm;background:linear-gradient(#16243F,#0A0F1C);display:flex;align-items:center;justify-content:center;overflow:hidden}
 .cover{flex-direction:column;gap:14mm;color:#EDFAFF;text-align:center} .cover .mark{width:150mm} .cover .ico{width:60mm} .cover h2{border:0;color:#FFB323;letter-spacing:.35em;font-size:13pt;margin:0;padding:0;text-transform:uppercase} .cover p{color:#B3BCBD;margin:0}
-.info img{width:198mm}
+.info{page:wide;width:297mm;height:209.5mm} .info img{max-width:289mm;max-height:200mm}
 h1{font-size:23pt;font-weight:800;font-style:italic;border-bottom:3px solid #FFB323;padding-bottom:8px} h2{font-size:15pt;border-left:5px solid #1E8CFF;padding-left:9px;margin:22px 0 10px;break-after:avoid}
 h3{break-after:avoid}
 td code{white-space:nowrap} code{font-size:9pt;background:#E9EFF5;border-radius:4px;padding:1px 4px;overflow-wrap:anywhere} pre{background:#16243F;color:#EDFAFF;border-radius:8px;padding:10px 14px} pre code{background:none;color:inherit}
