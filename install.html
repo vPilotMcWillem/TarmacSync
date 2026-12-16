@@ -159,6 +159,8 @@
   var status = document.getElementById("xp-status"), button = document.getElementById("xp-choose");
   if (!window.showDirectoryPicker) { document.getElementById("xp-nopicker").hidden = false; document.getElementById("xp-manual").open = true; return; }
   document.getElementById("xp-pick").hidden = false;
+  var manual = document.getElementById("xp-manual");
+  manual.hidden = true;   // with a folder picker the zip only shows after something went wrong
 
   function say(text) { status.hidden = false; status.textContent = text; }
   function fail(text) { var e = new Error(text); e.forUser = true; return e; }
@@ -212,7 +214,7 @@
   button.addEventListener("click", async function () {
     var root;
     try { root = await window.showDirectoryPicker({ id: "xplane", mode: "readwrite" }); }
-    catch (e) { if (e.name !== "AbortError") say("The browser could not open that folder. Use the zip file below."); return; }
+    catch (e) { if (e.name !== "AbortError") { manual.hidden = false; say("The browser could not open that folder. Use the zip file below."); } return; }
     button.disabled = true;
     try {
       say("Checking the folder…");
@@ -225,6 +227,7 @@
       say("Done ✓ TarmacSync is installed. Start X-Plane and open Plugins → TarmacSync → Settings.");
     } catch (e) {
       console.error(e);
+      manual.hidden = false;
       say(e.forUser ? e.message : "Installing did not finish (" + e.message + "). Close X-Plane and try again, or use the zip file below.");
     } finally { button.disabled = false; }
   });
