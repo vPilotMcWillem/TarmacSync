@@ -62,6 +62,8 @@ def main(product, out):
     # configuration LAST, always unlocked in the published copy
     lines = [l for l in cfg if not l.startswith("locked|")] + ["locked|false"]
     open(os.path.join(out, "skunkcrafts_updater.cfg"), "w", newline=nl).write(nl.join(lines) + nl)
+    # the same file in the product folder: it goes into the install package, the updater finds the product by it
+    open(os.path.join(product, "skunkcrafts_updater.cfg"), "w", newline=nl).write(nl.join(lines) + nl)
     print("depot: %d files, version %s" % (len(white), next((l.split("|", 1)[1] for l in cfg if l.startswith("version|")), "?")))
 
 
