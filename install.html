@@ -105,6 +105,10 @@
       <div class="row"><button class="btn" id="xp-choose" type="button">Choose X-Plane folder</button></div>
       <div class="note" id="xp-status" role="status" hidden></div>
     </div>
+    <div class="note" id="xp-nopicker" hidden>
+      No "Choose X-Plane folder" button? Your browser has no folder picker. Chrome and Edge have one; Brave switches it off.
+      Use Chrome or Edge, or the zip below. In Brave you can switch it on at <code>brave://flags/#file-system-access-api</code> and restart Brave.
+    </div>
     <details id="xp-manual">
       <summary>Install with a zip file</summary>
       <p style="margin-top:8px">Unpack the zip in your X-Plane 12 folder, the one with the X-Plane app in it, and let it merge with the folders there.
@@ -153,7 +157,7 @@
 (function () {
   var ZIP = "TarmacSync_XPlane.zip", PREFIX = "Resources/plugins/PythonPlugins/";
   var status = document.getElementById("xp-status"), button = document.getElementById("xp-choose");
-  if (!window.showDirectoryPicker) { document.getElementById("xp-manual").open = true; return; }
+  if (!window.showDirectoryPicker) { document.getElementById("xp-nopicker").hidden = false; document.getElementById("xp-manual").open = true; return; }
   document.getElementById("xp-pick").hidden = false;
 
   function say(text) { status.hidden = false; status.textContent = text; }
