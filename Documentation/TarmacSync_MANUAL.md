@@ -274,7 +274,7 @@ The full list is in `CHANGELOG.md` and in `plugin/TarmacSync/changelog.txt`.
 
 TarmacSync is licensed under the [Mozilla Public License, version 2.0](https://www.mozilla.org/MPL/2.0/). The license text is in the file `LICENSE`: in the root of the project and in the `TarmacSync` plugin folder. Gates taken from OpenStreetMap are © OpenStreetMap contributors, Open Database License (ODbL) 1.0. Flight data comes from AirLabs under your own account and its terms.
 
-## 18. The Tarmac suite
+## 18. The TarmacXP Suite
 
 Tarmac is a suite for X-Plane 12: **TarmacPilot** (taxis your aircraft), **TarmacView** (your view looks into the turn), **TarmacSync** (real flight data in SimBrief and the taxi bar) and **TarmacXP**, the brand and OBS kit. Every product works **on its own**: you never need another one. They also work **together**. Where they do, it happens by itself, as described here.
 

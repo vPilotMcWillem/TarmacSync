@@ -1,0 +1,18 @@
+{
+  "about": "Shared facts of the Tarmac products, in one place. tools/suite.py check fails when a product's README, manual, readme.txt, install page or infographic does not follow them.",
+  "suite_name": "TarmacXP Suite",
+  "license": "Mozilla Public License",
+  "compat": {
+    "phrase": "most common aircraft",
+    "aircraft": {
+      "View": ["Zibo Boeing 737-800", "ToLiss Airbus", "FlightFactor", "Aerobask", "Laminar Research default aircraft"],
+      "Pilot": ["Zibo Boeing 737-800", "ToLiss Airbus"],
+      "Sync": []
+    }
+  },
+  "obs": {"start_screen": "{name}/obs/{name}_start_screen.png"},
+  "forbidden": ["Tarmac suite", "Tarmac Suite", "vPilotKLMVA", "TurnSight", "PilotLook", "GNU General Public"],
+  "infographic_ocr_min": 0.8,
+  "clutter": ["_page.html", ".DS_Store", "*.pyc", "Thumbs.db"],
+  "repo_clutter": ["_page.html", ".DS_Store", "*.pyc", "Thumbs.db", "*.tmp", "~$*"]
+}

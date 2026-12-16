@@ -45,7 +45,7 @@ The TarmacSync plugin shows your taxi route as one straight bar at the bottom of
 | ![Main](Screenshots/TarmacSync_main.png) | ![Infographic](Screenshots/TarmacSync_Infographic.png) |
 | ![Schedules](Screenshots/TarmacSync_Choose_Scheduled.png) | ![Routes](Screenshots/TarmacSync_Choose_Routes.png) |
 
-## Works with the Tarmac suite
+## Works with the TarmacXP Suite
 
 TarmacSync works on its own, and together with the other Tarmac products. With **TarmacPilot** the taxi bar shows TarmacPilot's route, and the stand in your SimBrief plan (`ARRIVAL_STAND=`) is the stand TarmacPilot taxis to. **TarmacView** has no direct link. More in chapter 18 of the guide.
 

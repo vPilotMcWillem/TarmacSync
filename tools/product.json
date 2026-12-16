@@ -1,0 +1,124 @@
+{
+  "name": "TarmacSync",
+  "key": "Sync",
+  "versions": {
+    "release": {
+      "file": "plugin/TarmacSync/main.py",
+      "regex": "VERSION = \"([^\"]+)\""
+    },
+    "script": {
+      "file": "TarmacSync.user.js",
+      "regex": "@version\\s+(\\S+)"
+    }
+  },
+  "tag": "v{plain}",
+  "release_files": [
+    "plugin",
+    "TarmacSync.user.js"
+  ],
+  "manual": "Documentation/TarmacSync_MANUAL.md",
+  "docs": [
+    "README.md",
+    "Documentation/TarmacSync_MANUAL.md",
+    "install.html",
+    "Documentation/infographic.html"
+  ],
+  "suite_docs": [
+    "README.md",
+    "Documentation/TarmacSync_MANUAL.md",
+    "Documentation/infographic.html"
+  ],
+  "license_docs": [
+    "README.md"
+  ],
+  "obs_docs": [
+    "README.md"
+  ],
+  "must_show": [
+    {
+      "file": "README.md",
+      "text": "Plugin {release}"
+    },
+    {
+      "file": "README.md",
+      "text": "Script {script}"
+    },
+    {
+      "file": "Documentation/TarmacSync_MANUAL.md",
+      "text": "Plugin {release}"
+    },
+    {
+      "file": "Documentation/TarmacSync_MANUAL.md",
+      "text": "Script {script}"
+    },
+    {
+      "file": "plugin/TarmacSync/changelog.txt",
+      "text": "TarmacSync {release}",
+      "head": 40
+    },
+    {
+      "file": "plugin/TarmacSync/skunkcrafts_updater_config.txt",
+      "text": "version|{release}"
+    },
+    {
+      "file": "Documentation/TarmacSync_Guide.pdf",
+      "text": "Script {script} · X-Plane plugin {release}",
+      "head": 200
+    }
+  ],
+  "pdfs": [
+    "Documentation/TarmacSync_Guide.pdf"
+  ],
+  "infographic": {
+    "png": "Screenshots/TarmacSync_Infographic.png",
+    "html": "Documentation/infographic.html",
+    "size": [
+      3360,
+      2508
+    ]
+  },
+  "zip": {
+    "file": "TarmacSync_XPlane.zip",
+    "prefix": "Resources/plugins/PythonPlugins/",
+    "required": [
+      "PI_TarmacSync.py",
+      "TarmacSync/main.py",
+      "TarmacSync/LICENSE",
+      "TarmacSync/skunkcrafts_updater.cfg",
+      "TarmacSync/TarmacSync_lib/aptdata.py",
+      "TarmacSync/TarmacSync_web/index.html"
+    ],
+    "page": [
+      "install.html"
+    ],
+    "committed": false
+  },
+  "depot": {
+    "product": "plugin/TarmacSync",
+    "dir": "depot-tarmacsync",
+    "module": "https://raw.githubusercontent.com/vPilotMcWillem/TarmacSync/main/depot-tarmacsync"
+  },
+  "release_assets": [
+    "TarmacSync.user.js",
+    "install.html",
+    "TarmacSync_plugin.zip"
+  ],
+  "build": [
+    [
+      "{py}",
+      "tools/brand_icons.py",
+      "{xp}"
+    ],
+    [
+      "{py}",
+      "tools/make_docs.py",
+      "{xp}"
+    ],
+    [
+      "{py}",
+      "tools/make_depot.py",
+      "plugin/TarmacSync",
+      "depot-tarmacsync"
+    ]
+  ]
+}
