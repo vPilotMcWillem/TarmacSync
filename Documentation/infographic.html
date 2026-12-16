@@ -5,7 +5,7 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&display=block">
 <style>
 *{box-sizing:border-box;margin:0;padding:0}
-body{width:1680px;height:1160px;padding:38px 44px 0;background:linear-gradient(#16243F,#0A0F1C);color:#EDFAFF;font:400 16px/1.35 Inter,sans-serif;overflow:hidden}
+body{width:1680px;height:1254px;padding:38px 44px 0;background:linear-gradient(#16243F,#0A0F1C);color:#EDFAFF;font:400 16px/1.35 Inter,sans-serif;overflow:hidden}
 img{display:block} .row{display:flex;gap:16px} .grey{color:#B3BCBD}
 header{display:flex;align-items:center;gap:24px;margin-bottom:24px} header .t{flex:1} header h1{font-size:25px;font-weight:700;margin-top:2px}
 .pill{border:2px solid #2C4170;border-radius:20px;padding:8px 15px;font-size:14px;font-weight:700}
@@ -17,6 +17,7 @@ h2{color:#FFB323;font-size:15px;font-weight:700;letter-spacing:3.5px;margin:0 0 
 .line{position:absolute;width:2px;background:#EDFAFF}
 .fills{display:grid;grid-template-columns:1fr 1fr;gap:9px 10px;font-size:17px;padding:20px 24px 12px} .fills i{color:#23C16B;font-style:normal;font-weight:800;margin-right:9px}
 .warn{border-color:#FFB323;display:flex;gap:30px;padding:18px 26px;font-size:15.5px;color:#B3BCBD} .warn p{flex:1} .warn b{color:#FFB323}
+.suite{display:flex;align-items:center;gap:22px;padding:12px 22px;margin-bottom:18px} .suite .logos{display:flex;gap:10px} .suite b{display:block;font-size:18px;margin-bottom:2px} .suite p{font-size:15px;color:#B3BCBD}
 footer{display:flex;justify-content:space-between;font-size:14.5px;color:#B3BCBD;margin-top:16px} footer b{color:#EDFAFF}
 </style></head><body>
 <header><img src="{{icon:sync}}" width="112" height="112"><div class="t"><img src="{{wordmark}}" height="86" style="margin-left:-6px"><h1>Your guide to real-world SimBrief data</h1>
@@ -38,6 +39,8 @@ footer{display:flex;justify-content:space-between;font-size:14.5px;color:#B3BCBD
 <div class="card" style="height:114px;display:flex;align-items:center;gap:18px;padding:0 22px"><img src="{{icon:stand}}" width="76" height="76"><div><b style="font-size:19px">openSAM: docked at your real gate</b><p class="grey">openSAM reads the <span style="color:#FFB323">arrival stand</span> and readies the jetway there.</p></div></div></div></div>
 
 <div class="card" style="display:flex;align-items:center;gap:24px;padding:16px 22px;margin-bottom:18px"><img src="{{icon:taxibar}}" width="76" height="76"><div style="width:300px"><b style="font-size:20px">Taxi bar, live in X-Plane 12</b><p class="grey" style="margin-top:4px">Blue: route to go. Yellow dashed: taxied. With TarmacPilot it follows your route; without it you choose runway, holding point or exit, stand and VIA yourself.</p></div><img src="../Screenshots/TarmacSync_Taxi_Bar.png" width="1120"></div>
+
+<div class="card suite"><div class="logos"><img src="{{icon:pilot}}" width="56" height="56"><img src="{{icon:sync}}" width="56" height="56"><img src="{{icon:view}}" width="56" height="56"></div><div><b>Part of the Tarmac suite: alone or together</b><p>Every Tarmac tool works on its own. With TarmacPilot the taxi bar shows its route, and your SimBrief stand is the stand it taxis to.</p></div></div>
 
 <div class="card warn"><p><b>10-hour window.</b> Schedules sees about 10 hours ahead. Further out: switch to Routes.</p><p><b>Overwrites.</b> Flight number and remarks are replaced on every click, without asking.</p><p><b>API quota.</b> 1–2 queries per click: about 500–1,000 flights a month on the free plan.</p></div>
 <footer><span>On the button: <b style="color:#23C16B">✓ number</b> = filled · <b style="color:#FF3B30">x reason</b> = failed, see Debug</span><span>Open source (MPL 2.0) · Donate: <b>paypal.me/WillemvandenBerg</b> · Part of <b>TarmacXP</b></span></footer>

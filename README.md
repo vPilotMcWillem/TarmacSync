@@ -45,6 +45,10 @@ The TarmacSync plugin shows your taxi route as one straight bar at the bottom of
 | ![Main](Screenshots/TarmacSync_main.png) | ![Infographic](Screenshots/TarmacSync_Infographic.png) |
 | ![Schedules](Screenshots/TarmacSync_Choose_Scheduled.png) | ![Routes](Screenshots/TarmacSync_Choose_Routes.png) |
 
+## Works with the Tarmac suite
+
+TarmacSync works on its own, and together with the other Tarmac products. With **TarmacPilot** the taxi bar shows TarmacPilot's route, and the stand in your SimBrief plan (`ARRIVAL_STAND=`) is the stand TarmacPilot taxis to. **TarmacView** has no direct link. More in chapter 18 of the guide.
+
 ## Settings
 
 ### In the browser
@@ -75,7 +79,7 @@ The plugin: the **SkunkCrafts Updater** keeps the `TarmacSync` folder up to date
 
 ## Troubleshooting and debug log
 
-Something does not work? See chapter 13 of the [user manual](Documentation/TarmacSync_MANUAL.md). The **Debug** button in the toolbar downloads `debug.txt` with a full log of the run.
+Something does not work? See chapter 13 of the [user guide](Documentation/TarmacSync_Guide.pdf). The **Debug** button in the toolbar downloads `debug.txt` with a full log of the run.
 
 - **10-hour window:** in *Schedules* mode AirLabs only looks about 10 hours into the future (and never into the past). Planning further ahead triggers the fallback logic, or use *Routes* mode.
 - **Overwrite warning:** the Flight Number and Remarks fields are replaced without confirmation.
@@ -96,7 +100,7 @@ All versions: [CHANGELOG.md](CHANGELOG.md).
 
 ## Documentation
 
-- [User manual](Documentation/TarmacSync_MANUAL.md) and [as a PDF](Documentation/TarmacSync_Guide.pdf): install, API key, usage, taxi bar, troubleshooting, compatibility
+- [User guide (PDF)](Documentation/TarmacSync_Guide.pdf): install, API key, usage, taxi bar, troubleshooting, compatibility
 - [Install page](https://vpilotmcwillem.github.io/TarmacSync/install.html) and the [infographic](Screenshots/TarmacSync_Infographic.png)
 - [Changelog](CHANGELOG.md)
 - The latest release contains the complete package as a zip: [Releases](../../releases/latest)
@@ -107,7 +111,7 @@ TarmacSync is licensed under the [Mozilla Public License, version 2.0](LICENSE).
 
 ## Streaming with OBS
 
-The plugin serves the flight bar and the taxi bar for OBS: add a **Browser** source with `http://127.0.0.1:8737/flight` or `http://127.0.0.1:8737/taxi` (1920 x 1080). The brand project [TarmacXP](https://github.com/vPilotMcWillem/TarmacXP) also has a stream frame (`obs/frames/TarmacSync_stream_frame_1080p.png` and `_4K.png`), a start screen (`obs/startscreens/TarmacSync_beginscherm_2560x1440.png`), the scenes in `TarmacSync/obs/` and the animated overlay `obs/overlay.html?p=sync`. More in chapter 19 of the manual.
+The plugin serves the flight bar and the taxi bar for OBS: add a **Browser** source with `http://127.0.0.1:8737/flight` or `http://127.0.0.1:8737/taxi` (1920 x 1080). The brand project [TarmacXP](https://github.com/vPilotMcWillem/TarmacXP) also has a stream frame (`obs/frames/TarmacSync_stream_frame_1080p.png` and `_4K.png`), a start screen (`obs/startscreens/TarmacSync_beginscherm_2560x1440.png`), the scenes in `TarmacSync/obs/` and the animated overlay `obs/overlay.html?p=sync`. More in chapter 20 of the guide.
 
 ## Support the project
 

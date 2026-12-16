@@ -187,7 +187,7 @@ X-Plane 12/Resources/plugins/PythonPlugins/
 └── TarmacSync/             <- everything else
     ├── main.py
     ├── TarmacSync_lib/     <- code
-    ├── TarmacSync_web/     <- the pages for OBS (chapter 19)
+    ├── TarmacSync_web/     <- the pages for OBS (chapter 20)
     ├── changelog.txt
     └── LICENSE
 ```
@@ -271,11 +271,22 @@ The full list is in `CHANGELOG.md` and in `plugin/TarmacSync/changelog.txt`.
 
 TarmacSync is licensed under the [Mozilla Public License, version 2.0](https://www.mozilla.org/MPL/2.0/). The license text is in the file `LICENSE`: in the root of the project and in the `TarmacSync` plugin folder. Gates taken from OpenStreetMap are © OpenStreetMap contributors, Open Database License (ODbL) 1.0. Flight data comes from AirLabs under your own account and its terms.
 
-## 18. Support the project
+## 18. The Tarmac suite
+
+Tarmac is a suite for X-Plane 12: **TarmacPilot** (taxis your aircraft), **TarmacView** (your view looks into the turn), **TarmacSync** (real flight data in SimBrief and the taxi bar) and **TarmacXP**, the brand and OBS kit. Every product works **on its own**: you never need another one. They also work **together**. Where they do, it happens by itself, as described here.
+
+| Product | Together with TarmacSync |
+|---|---|
+| **TarmacPilot** | The taxi bar shows TarmacPilot's route. TarmacPilot writes it to `Output/TarmacPilot/taxi_route.json` (at most once a second, while it shows a route) and TarmacSync reads it. This is on by default when `PI_TarmacPilot.py` is installed; switch it with **TarmacPilot** in the TarmacSync settings. Without a Pilot ID of its own, TarmacSync also uses the SimBrief Pilot ID that TarmacPilot saved. Without TarmacPilot you choose the route yourself (chapter 10). |
+| **SimBrief and TarmacPilot** | The script writes `ARRIVAL_STAND=<gate>;` into the Dispatcher Remarks. TarmacPilot reads the same line from your flight plan as your arrival stand, just like openSAM does (chapter 7). So click **Real Flights** before you load the plan in X-Plane. |
+| **TarmacView** | No direct link. You can use both at the same time. |
+| **TarmacXP** | OBS frames, start screens and scenes in the TarmacSync style (chapter 20). |
+
+## 19. Support the project
 
 TarmacSync is free. If you like it and want to support its development, you can donate with PayPal: [paypal.me/WillemvandenBerg](https://paypal.me/WillemvandenBerg). Donating is voluntary and changes nothing in the software.
 
-## 19. Streaming with OBS
+## 20. Streaming with OBS
 
 The plugin serves two pages for OBS on your own computer, and the brand project **TarmacXP** has ready-made pictures for TarmacSync.
 
