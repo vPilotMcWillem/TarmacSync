@@ -2,7 +2,7 @@
 
 A userscript for [dispatch.simbrief.com](https://dispatch.simbrief.com/) that fills in a **real flight number** for your planned route using the [AirLabs](https://airlabs.co) API. It also fills in the **departure and arrival gate and terminal** and the **baggage claim**, writes them with **status and delay** into the Dispatcher Remarks, and sets the **arrival stand for openSAM**. In X-Plane 12 the TarmacSync plugin shows your taxi route live as a **taxi bar**.
 
-Works with any userscript manager: Tampermonkey, Violentmonkey, Tamperish, Greasemonkey, Safari's built-in *Userscripts*. The taxi bar in X-Plane 12 works with the Zibo Boeing 737-800 and the ToLiss Airbus aircraft.
+Works with any userscript manager: Tampermonkey, Violentmonkey, Tamperish, Greasemonkey, Safari's built-in *Userscripts*. The taxi bar in X-Plane 12 works with the Zibo Boeing 737-800, the ToLiss Airbus aircraft and the Cessna 172.
 
 ![TarmacSync infographic](Screenshots/TarmacSync_Infographic.png)
 
