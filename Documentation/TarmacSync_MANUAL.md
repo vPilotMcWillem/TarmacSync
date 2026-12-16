@@ -258,6 +258,7 @@ Please include:
 - **Script 2.3:** the SimBrief toolbar, the flight picker and the install page use the Tarmac colours and the TarmacXP icons. New install step for the X-Plane plugin. The search itself is unchanged.
 - **Script 2.2:** no gate in AirLabs? A real gate of that airport is taken from OpenStreetMap and goes into the remarks and into `ARRIVAL_STAND` for openSAM.
 - **Script 2.1:** one-click install page, automatic updates, openSAM support through `ARRIVAL_STAND=<stand>;`, and GitHub issue forms.
+- **Plugin 1.2.5:** the taxi bar and the flight bar can also be switched from the TarmacPilot settings window (Integrations); a change works at once, without a restart.
 - **Plugin 1.2.4:** smaller and tidier: everything sits in the `TarmacSync` folder (`TarmacSync_lib` and `TarmacSync_web`). Without TarmacPilot you choose runway, holding point or exit, stand and VIA yourself. With TarmacPilot nothing changes.
 - **Plugin 1.2.0:** movable and resizable taxi bar, flight bar, settings window, works without TarmacPilot, OBS pages.
 - **Plugin 1.1.0:** taxi bar live in X-Plane 12, updates through the SkunkCrafts Updater.
