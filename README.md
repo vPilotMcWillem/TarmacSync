@@ -112,7 +112,7 @@ TarmacSync is licensed under the [Mozilla Public License, version 2.0](LICENSE).
 
 ## Streaming with OBS
 
-The plugin serves the flight bar and the taxi bar for OBS: add a **Browser** source with `http://127.0.0.1:8737/flight` or `http://127.0.0.1:8737/taxi` (1920 x 1080). The brand project [TarmacXP](https://github.com/vPilotMcWillem/TarmacXP) also has a stream frame (`obs/frames/TarmacSync_stream_frame_1080p.png` and `_4K.png`), a start screen (`obs/startscreens/TarmacSync_beginscherm_2560x1440.png`), the scenes in `TarmacSync/obs/` and the animated overlay `obs/overlay.html?p=sync`. More in chapter 20 of the guide.
+The plugin serves the flight bar and the taxi bar for OBS: add a **Browser** source with `http://127.0.0.1:8737/flight` or `http://127.0.0.1:8737/taxi` (1920 x 1080). The brand project [TarmacXP](https://github.com/vPilotMcWillem/TarmacXP) also has a stream frame (`obs/frames/TarmacSync_stream_frame_1080p.png` and `_4K.png`), a start screen (`TarmacSync/obs/TarmacSync_start_screen.png`), the scenes in `TarmacSync/obs/` and the animated overlay `obs/overlay.html?p=sync`. More in chapter 20 of the guide.
 
 ## Support the project
 

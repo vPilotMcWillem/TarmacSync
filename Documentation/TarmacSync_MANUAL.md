@@ -309,7 +309,7 @@ The plugin serves two pages for OBS on your own computer, and the brand project 
 | What | Where in TarmacXP |
 |---|---|
 | Stream frame, middle transparent (1920 x 1080 and 3840 x 2160) | `obs/frames/TarmacSync_stream_frame_1080p.png`, `obs/frames/TarmacSync_stream_frame_4K.png` |
-| Start screen (2560 x 1440) | `obs/startscreens/TarmacSync_beginscherm_2560x1440.png` |
+| Start screen (3840 x 2160) | `TarmacSync/obs/TarmacSync_start_screen.png` |
 | Starting soon, be right back, ending, offline, lower third, logo bug, webcam frame, stinger | `TarmacSync/obs/` |
 | Animated overlay for a browser source | `obs/overlay.html?p=sync` |
 
