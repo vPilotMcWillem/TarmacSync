@@ -1,3 +1,6 @@
+TarmacSync 1.2.5
+- The taxi bar and the flight bar can also be switched from the TarmacPilot settings window (Integrations). TarmacSync reads sim_bar and flight_bar from TarmacSync.prf every second, so a change works at once, without a restart.
+
 TarmacSync 1.2.4
 - Smaller and tidier: the copy of TarmacPilot's route code (TarmacSync_lib/tp) is gone. Everything TarmacSync needs now sits in the TarmacSync folder.
 - Without TarmacPilot you choose the runway, holding point / exit, stand and VIA yourself in the settings; they are no longer filled in for you.
