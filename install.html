@@ -33,9 +33,10 @@
   summary { cursor:pointer; color:var(--text); }
   .note { border-left:4px solid var(--yellow); padding:8px 12px; background:var(--bg); margin-top:12px; border-radius:0 8px 8px 0; }
   #detected { font-weight:600; color:var(--text); }
-  .support { display:flex; align-items:center; gap:16px; margin:32px 0 0; padding-top:20px; border-top:2px dashed var(--yellow); }
+  .support { display:flex; align-items:center; gap:16px; margin:16px 0 0; padding-top:16px; border-top:2px dashed var(--yellow); }
   .support img.badge { width:88px; height:88px; flex:none; border-radius:50%; object-fit:cover; }
   .support p { margin:0 0 10px; color:var(--muted); }
+  .support svg.dn { width:32px; height:32px; vertical-align:middle; margin-right:8px; }
   .support a.pp img { display:block; width:220px; max-width:100%; height:auto; }
   @media (max-width:420px) { .support { flex-direction:column; align-items:flex-start; } }
 </style>
@@ -115,15 +116,15 @@
   <section class="step done">
     <h2><!-- icon:flight --><svg aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512"><defs><linearGradient id="i6-bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#16243F"/><stop offset="1" stop-color="#0A0F1C"/></linearGradient><linearGradient id="i6-rt" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stop-color="#0FB5E8"/><stop offset="1" stop-color="#3D8BFF"/></linearGradient><filter id="i6-gl" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="7" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter><clipPath id="i6-c"><rect width="512" height="512" rx="112"/></clipPath></defs><g clip-path="url(#i6-c)"><rect width="512" height="512" fill="url(#i6-bg)"/><path d="M130 70 L320 70 L392 142 L392 442 L130 442 Z" fill="none" stroke="#EDFAFF" stroke-width="26" stroke-linecap="round" stroke-linejoin="round" filter="url(#i6-gl)"/><path d="M180 180 L330 180 M180 250 L330 250 M180 320 L280 320" fill="none" stroke="#EDFAFF" stroke-width="16" stroke-linecap="round" opacity=".6"/><path d="M300 360 L340 400 L430 300" fill="none" stroke="url(#i6-rt)" stroke-width="26" stroke-linecap="round" stroke-linejoin="round" filter="url(#i6-gl)"/></g><rect x="1.5" y="1.5" width="509" height="509" rx="110" fill="none" stroke="#2C4170" stroke-width="3"/></svg><!-- /icon -->Ready</h2>
     <p>Fill in your flight on SimBrief and click <strong>Real Flights</strong>.</p>
-  </section>
-  <p class="sub" style="text-align:center">TarmacSync is open source under the <a href="https://www.mozilla.org/MPL/2.0/" target="_blank" rel="noopener" style="color:var(--link)">Mozilla Public License 2.0</a>.</p>
   <footer class="support">
     <img class="badge" src="docs/Willem_badge.jpg" width="88" height="88" alt="Dutch Virtual Pilot McWillem, EHAM: the maker's own badge">
     <div>
-      <p>TarmacSync is free, and I make it in my own time. If it helps you, would you consider a small donation? It is much appreciated, and it keeps the Tarmac tools going. Thank you!</p>
+      <p><svg class="dn" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512"><defs><linearGradient id="dn-bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#16243F"/><stop offset="1" stop-color="#0A0F1C"/></linearGradient><filter id="dn-gl" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="7" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter><clipPath id="dn-c"><rect width="512" height="512" rx="112"/></clipPath></defs><g clip-path="url(#dn-c)"><rect width="512" height="512" fill="url(#dn-bg)"/><path d="M256 402 C 140 326, 96 266, 96 200 C 96 146, 138 108, 186 108 C 218 108, 242 126, 256 154 C 270 126, 294 108, 326 108 C 374 108, 416 146, 416 200 C 416 266, 372 326, 256 402 Z" fill="none" stroke="#EDFAFF" stroke-width="26" stroke-linecap="round" stroke-linejoin="round" filter="url(#dn-gl)"/><circle cx="256" cy="238" r="34" fill="#FFB323" filter="url(#dn-gl)"/></g><rect x="1.5" y="1.5" width="509" height="509" rx="110" fill="none" stroke="#2C4170" stroke-width="3"/></svg>TarmacSync is free, and I make it in my own time. If it helps you, would you consider a small donation? It is much appreciated, and it keeps the Tarmac tools going. Thank you!</p>
       <a class="pp" href="https://paypal.me/WillemvandenBerg" target="_blank" rel="noopener"><img src="docs/TarmacSync_donate.png" alt="Donate with PayPal"></a>
     </div>
   </footer>
+  </section>
+  <p class="sub" style="text-align:center">TarmacSync is open source under the <a href="https://www.mozilla.org/MPL/2.0/" target="_blank" rel="noopener" style="color:var(--link)">Mozilla Public License 2.0</a>.</p>
 </main>
 
 <script>
