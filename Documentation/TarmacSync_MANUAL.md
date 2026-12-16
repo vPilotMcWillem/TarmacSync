@@ -13,7 +13,7 @@ A userscript for `dispatch.simbrief.com` that fills in a real (or as realistic a
   Note: the free plan gives roughly **1,000 queries/month**. Each click on the button uses 1 or 2 calls (forward direction + optional reverse-direction fallback) — see chapter 6 for the exact math.
 - The file `TarmacSync.user.js` (the install page installs it for you).
 - A plain text file containing your API key (e.g. `apikey.ini`) — see chapter 2.
-- Optional, for the taxi bar in X-Plane 12: X-Plane 12 with the free **XPPython3** plugin (chapter 10).
+- Optional, for the taxi bar in X-Plane 12: X-Plane 12 with the free **XPPython3** plugin (chapter 10). It works with the Zibo Boeing 737-800 and the ToLiss Airbus aircraft.
 
 ## 2. Install
 
