@@ -187,7 +187,7 @@ BAR_FONT = 130                      # text size in percent of the bar (settings:
 BAR_FONT_MIN, BAR_FONT_MAX = 50, 200
 BAR_GRIP_PX = 16                    # the bottom right corner resizes the bar (as TarmacPilot's wayfinder)
 BAR_BTN_PX = 16                     # the x and - buttons are at least this big (a very small bar: as big as fits)
-BAR_TILE_MIN, BAR_TILE_MAX = 40, 64  # the minimised bar: a square with the icon
+BAR_TILE = 64                       # the minimised bar: a square with the icon, the same size for both bars
 BAR_CLICK_PX = 4                    # the mouse may move this much and it is still a click on the square
 BAR_OPACITY = 92                    # background, percent (settings: Taxi bar opacity)
 
@@ -421,8 +421,7 @@ def bar_on_screen(geo, bounds):
 def bar_tile_geo(geo, bounds):
     """The minimised bar: a square with its top left corner where that of the bar is."""
     l, t, r, b = geo
-    size = max(BAR_TILE_MIN, min(BAR_TILE_MAX, t - b))
-    return bar_on_screen((l, t, l + size, t - size), bounds)
+    return bar_on_screen((l, t, l + BAR_TILE, t - BAR_TILE), bounds)
 
 
 def flight_fraction(togo_nm, total_nm):

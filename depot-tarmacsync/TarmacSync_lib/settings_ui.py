@@ -175,6 +175,7 @@ def _window(imgui, ui, act):
             if imgui.button("Reset##bar_reset", BUTTON_W, 0):
                 act("bar_reset", None)
             _note(imgui, "Drag the bar to move it; its bottom right corner resizes it, the letters grow along.")
+            _note(imgui, "Top left: x closes the bar, - makes it a small square (click it to open the bar again).")
             imgui.separator()
     if _category(imgui, "Flight bar", True):
         _check(imgui, "Flight bar in X-Plane", ui.flight_bar, "flight_bar", act)

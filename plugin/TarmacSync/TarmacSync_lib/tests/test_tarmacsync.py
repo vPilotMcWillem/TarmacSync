@@ -410,3 +410,133 @@ def test_taxi_bar_rows_and_margins_line_up():
         assert abs(r["E4"][0] - r["TAXI OUT - EHAM"][0]) < 0.01 and abs(r["STAND"][0] - r["E4"][0]) < 0.01
         assert abs(r["RWY 24"][2] - r[right][2]) < 0.01 and abs(r["STAND"][1] - r["A"][1]) < 0.01
         assert r["LIVE"][2] < r["CHRONO"][0] and r["RWY 24"][2] <= size[0]
+
+
+class FakeXp:
+    """One window and one mouse (X-Plane coordinates, y up)."""
+    def __init__(self, geo):
+        self.geo, self.mouse, self.shown = tuple(geo), (0, 0), 1
+
+    def getScreenBoundsGlobal(self): return (0, 1440, 2560, 0)
+    def getWindowGeometry(self, wid): return self.geo
+    def setWindowGeometry(self, wid, *geo): self.geo = tuple(geo)
+    def setWindowIsVisible(self, wid, on): self.shown = on
+    def getMouseLocationGlobal(self): return self.mouse
+    def getDataf(self, ref): return 0.0
+
+
+def bar_rig(tmp_path, monkeypatch, which, geo):
+    """The real draw callback of a bar with a mouse: frame(position, button down)."""
+    x = FakeXp(geo)
+
+    class Im(FakeImgui):
+        clicked = down = False
+        def get_window_size(self): return float(x.geo[2] - x.geo[0]), float(x.geo[1] - x.geo[3])
+        def is_mouse_clicked(self, b): return self.clicked
+        def is_mouse_down(self, b): return self.down
+        def is_window_hovered(self): return x.geo[0] <= x.mouse[0] <= x.geo[2] and x.geo[3] <= x.mouse[1] <= x.geo[1]
+
+    im = Im()
+    monkeypatch.setattr(TS, "xp", x)
+    monkeypatch.setitem(sys.modules, "imgui", im)
+    p = plugin(tmp_path)
+    p.refs = {"gs": None}
+    p.cfg.update({"sim_bar": True, "flight_bar": True, which + "_geo": "%d %d %d %d" % tuple(geo)})
+    p.bar_taxi = {"kind": "departure", "icao": "EHAM", "total_m": 1000.0, "t": time.time(), "here": "A",
+                  "segments": [{"name": "A", "from_m": 0.0, "to_m": 1000.0}]}
+    setattr(p, which + "_win", type("W", (), {"windowID": 1})())
+    setattr(p, which + "_geo_now", "%d %d %d %d" % tuple(geo))
+    draw = getattr(p, which + "_draw")
+
+    def frame(pos, down):
+        im.clicked, im.down, x.mouse = down and not im.down, down, pos
+        im.texts = []
+        draw(1, None)
+        return im.texts
+
+    def at(name):
+        q = TS.bar_controls(x.geo[1] - x.geo[3])[name]
+        return x.geo[0] + (q[0] + q[2]) / 2.0, x.geo[1] - (q[1] + q[3]) / 2.0
+    return p, x, frame, at
+
+
+BARS = [("bar", "sim_bar", (1399, 157, 2487, 41)), ("fbar", "flight_bar", (1045, 1096, 1629, 1042))]
+
+
+def test_bar_x_closes_and_stays_closed(tmp_path, monkeypatch):
+    for which, switch, geo in BARS:
+        folder = tmp_path / which
+        folder.mkdir()
+        p, x, frame, at = bar_rig(folder, monkeypatch, which, geo)
+        frame(at("close"), True)
+        assert p.cfg[switch] is True                                     # only when released on the button
+        frame((1500, 700), True)
+        assert x.geo == geo                                              # a button never drags the bar
+        frame((1500, 700), False)
+        assert p.cfg[switch] is True                                     # released elsewhere: nothing happens
+        frame(at("close"), True)
+        frame(at("close"), False)
+        assert p.cfg[switch] is False and frame((0, 0), False) == []
+        p.load_cfg()
+        assert p.cfg[switch] is False and p.cfg[which + "_geo"] in ("", "%d %d %d %d" % geo)
+
+
+def test_bar_minimise_move_and_open_keeps_the_size(tmp_path, monkeypatch):
+    for which, switch, geo in BARS:
+        folder = tmp_path / which
+        folder.mkdir()
+        p, x, frame, at = bar_rig(folder, monkeypatch, which, geo)
+        assert frame((0, 0), False)
+        frame(at("min"), True)
+        frame(at("min"), False)
+        l, t, r, b = x.geo
+        assert (l, t) == geo[:2] and r - l == t - b == TS.BAR_TILE      # both bars: the same square
+        p.bar_remember(which)
+        assert frame((0, 0), False) == [] and p.bar_geo_full(which) == geo
+        frame((l + 9, t - 9), True)                                      # a click opens it: exactly the old bar
+        frame((l + 10, t - 9), False)
+        assert x.geo == geo and p.cfg[which + "_min"] is False
+        frame(at("min"), True)
+        frame(at("min"), False)
+        frame((l + 9, t - 9), True)                                      # drag the square: it stays a square
+        frame((l - 91, t - 9), True)
+        frame((l - 91, t - 9), False)
+        assert x.geo == (l - 100, t, r - 100, b) and p.cfg[which + "_min"] is True
+        p.bar_remember(which)
+        q = TS.PythonInterface()                                         # the next start: minimised, at the new place
+        q.root = p.root
+        q.load_cfg()
+        assert q.cfg[which + "_min"] is True and q.bar_geo_show(which) == x.geo
+        p.bar_minimise(which, False)
+        assert x.geo == (geo[0] - 100, geo[1], geo[2] - 100, geo[3])
+
+
+def test_bar_opens_on_the_screen_and_reset_opens_it(tmp_path, monkeypatch):
+    p, x, frame, at = bar_rig(tmp_path, monkeypatch, "bar", (1399, 157, 2487, 41))
+    p.bar_minimise("bar", True)
+    x.geo = (2490, 60, 2554, 0)                                          # the square in the bottom right corner
+    p.bar_minimise("bar", False)
+    assert x.geo == (2560 - 1088, 116, 2560, 0)
+    p.bar_minimise("bar", True)
+    p.settings_act("bar_reset", None)
+    assert p.cfg["bar_min"] is False and x.geo == p.bar_geo_default()
+
+
+def test_bar_still_drags_and_resizes(tmp_path, monkeypatch):
+    p, x, frame, at = bar_rig(tmp_path, monkeypatch, "bar", (1000, 500, 1800, 400))
+    frame((1400, 450), True)
+    frame((1410, 470), True)
+    frame((1410, 470), False)
+    assert x.geo == (1010, 520, 1810, 420)
+    frame((1808, 422), True)
+    frame((1858, 402), True)
+    frame((1858, 402), False)
+    assert x.geo == (1010, 520, 1860, 400)
+
+
+def test_bar_buttons_fit_at_every_size():
+    for h in (TS.BAR_MIN_H, 40, 54, 83, 118, 300):
+        q = TS.bar_controls(float(h))
+        ix, iy, size = q["icon"]
+        assert q["close"][2] < q["min"][0] and q["min"][2] <= h * 0.89 + 0.01
+        assert size > 0 and iy >= q["close"][3] and iy + size <= h and ix >= 0 and ix + size <= h * 0.89 + 0.01

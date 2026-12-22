@@ -19,4 +19,4 @@ The taxi bar sits at the bottom of the X-Plane screen: your route as one straigh
 The **SkunkCrafts Updater** keeps the `TarmacSync` folder up to date. `PI_TarmacSync.py` never changes.
 
 ## Settings
-**Plugins → TarmacSync → Settings...**: switch the taxi bar and the flight bar on or off, and set their opacity and text size. Drag a bar to move it; its bottom right corner resizes it.
+**Plugins → TarmacSync → Settings...**: switch the taxi bar and the flight bar on or off, and set their opacity and text size. Drag a bar to move it; its bottom right corner resizes it. At its top left, **x** closes the bar (switch it on again in the settings) and **-** makes it a small square; click the square to open the bar again.

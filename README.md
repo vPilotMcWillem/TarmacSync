@@ -69,7 +69,7 @@ If no real flight matches, TarmacSync falls back to a reverse-direction parity g
 
 ### In X-Plane
 
-**Plugins → TarmacSync → Settings...**: your SimBrief Pilot ID, the taxi bar and the flight bar on or off, their opacity and text size, and the runway, holding point or exit, stand and VIA you choose yourself when TarmacPilot is not on. Drag a bar to move it; its bottom right corner resizes it.
+**Plugins → TarmacSync → Settings...**: your SimBrief Pilot ID, the taxi bar and the flight bar on or off, their opacity and text size, and the runway, holding point or exit, stand and VIA you choose yourself when TarmacPilot is not on. Drag a bar to move it; its bottom right corner resizes it. At its top left, **x** closes the bar (switch it on again in the settings) and **-** makes it a small square; click the square to open the bar again.
 
 ## Updates
 
@@ -93,6 +93,7 @@ Found a bug or have an idea? [Open an issue](https://github.com/vPilotMcWillem/T
 
 ## What changed
 
+- **Plugin 1.2.6:** the taxi bar and the flight bar have an x (close) and a - (minimise) at the top left. A minimised bar is a small square with the icon; click it to open the bar again.
 - **Plugin 1.2.5:** the taxi bar and the flight bar can also be switched from the TarmacPilot settings window (Integrations); a change works at once, without a restart.
 - **Plugin 1.2.4:** smaller and tidier: everything sits in the `TarmacSync` folder. Without TarmacPilot you choose runway, holding point or exit, stand and VIA yourself.
 - **Script 2.3:** the toolbar, flight picker and install page in the Tarmac colours; install step for the X-Plane plugin.
