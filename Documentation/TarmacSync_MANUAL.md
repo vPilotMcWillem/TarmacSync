@@ -172,7 +172,7 @@ The TarmacSync plugin shows your taxi route at the bottom of the X-Plane screen 
 - The taxiway you are on is shown in **yellow**.
 - At the top: TAXI OUT or TAXI IN, the airport, metres taxied, metres to go and your ground speed.
 
-The plugin can also show a flight bar (route, aircraft, callsign, altitude, speed and distance to go). It is off by default.
+The plugin can also show a flight bar (route, aircraft, callsign, altitude, speed and distance to go). It is off by default. When it is on, it shows in the air, from take-off to touchdown; on the ground the taxi bar shows. They switch by themselves, a bounce on landing does not count.
 
 Both bars have two buttons at the top left:
 
@@ -263,7 +263,7 @@ Please include:
 - **Script 2.3:** the SimBrief toolbar, the flight picker and the install page use the Tarmac colours and the TarmacXP icons. New install step for the X-Plane plugin. The search itself is unchanged.
 - **Script 2.2:** no gate in AirLabs? A real gate of that airport is taken from OpenStreetMap and goes into the remarks and into `ARRIVAL_STAND` for openSAM.
 - **Script 2.1:** one-click install page, automatic updates, openSAM support through `ARRIVAL_STAND=<stand>;`, and GitHub issue forms.
-- **Plugin 1.2.6:** the taxi bar and the flight bar have an x (close) and a - (minimise) at the top left. A minimised bar is a small square with the icon; click it to open the bar again.
+- **Plugin 1.2.6:** the taxi bar and the flight bar have an x (close) and a - (minimise) at the top left. A minimised bar is a small square with the icon; click it to open the bar again. The flight bar shows in the air, from take-off to touchdown; on the ground the taxi bar shows. They switch by themselves, a bounce on landing does not count.
 - **Plugin 1.2.5:** the taxi bar and the flight bar can also be switched from the TarmacPilot settings window (Integrations); a change works at once, without a restart.
 - **Plugin 1.2.4:** smaller and tidier: everything sits in the `TarmacSync` folder (`TarmacSync_lib` and `TarmacSync_web`). Without TarmacPilot you choose runway, holding point or exit, stand and VIA yourself. With TarmacPilot nothing changes.
 - **Plugin 1.2.0:** movable and resizable taxi bar, flight bar, settings window, works without TarmacPilot, OBS pages.

@@ -772,6 +772,7 @@ class PythonInterface:
         self.bar_taxi = None
         self.bar_gs = None
         self.bar_shown = False
+        self.in_air = False
         self.bar_grab = None
         self.bar_geo_now = ""
         self.bar_next = 0.0
@@ -1095,13 +1096,28 @@ class PythonInterface:
             self.cfg["flight_bar"] = False
             self.fbar_data = None
 
+    PHASE_S = 3.0                                   # a change of air/ground counts after this long: a bounce does not switch
+
+    def phase(self, on_ground):
+        """In the air (from take-off) or on the ground (from touchdown). The flight bar belongs to the air, the taxi bar to
+        the ground; a change only counts once it has lasted PHASE_S seconds, so a bounce on landing does not flip the bars."""
+        now, air = time.time(), not on_ground
+        st = self.__dict__.setdefault("phase_st", {"air": air, "since": None})
+        if air == st["air"]:
+            st["since"] = None
+        elif st["since"] is None:
+            st["since"] = now
+        elif now - st["since"] >= self.PHASE_S:
+            st["air"], st["since"] = air, None
+        return st["air"]
+
     def fbar_tick(self, live):
         """Once a second: the flight bar's data from the plan and the live position (cached for the draw callback)."""
         now = time.time()
         if now < self.fbar_next:
             return
         self.fbar_next = now + 1.0
-        show = bool(self.cfg.get("flight_bar", False))
+        show = bool(self.cfg.get("flight_bar", False)) and self.in_air     # the flight bar: from take-off to touchdown
         if show:
             plan = self.state.plan
             try:
@@ -1182,7 +1198,7 @@ class PythonInterface:
             t = None
         with self.state.lock:
             self.state.taxi = t
-        self.bar_taxi = t if t and self.bar_wanted() else None
+        self.bar_taxi = t if t and self.bar_wanted() and not self.in_air else None   # the taxi bar: on the ground
         self.bar_gs = live["gs_kt"] if live else None
         show = self.bar_taxi is not None
         if show and self.bar_win is None:
@@ -1402,6 +1418,7 @@ class PythonInterface:
             return LOOP_S
         with self.state.lock:
             self.state.live = live
+        self.in_air = self.phase(live["on_ground"])
         self.bar_tick(live)
         self.fbar_tick(live)
         if self.label_dirty:

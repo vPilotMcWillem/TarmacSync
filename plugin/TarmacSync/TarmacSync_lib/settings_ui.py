@@ -178,7 +178,7 @@ def _window(imgui, ui, act):
             _note(imgui, "Top left: x closes the bar, - makes it a small square (click it to open the bar again).")
             imgui.separator()
     if _category(imgui, "Flight bar", True):
-        _check(imgui, "Flight bar in X-Plane", ui.flight_bar, "flight_bar", act)
+        _check(imgui, "Flight bar in X-Plane (in the air)", ui.flight_bar, "flight_bar", act)
         if ui.flight_bar:
             _row(imgui, "Opacity")
             imgui.push_item_width(200)

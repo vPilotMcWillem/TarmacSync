@@ -93,7 +93,7 @@ Found a bug or have an idea? [Open an issue](https://github.com/vPilotMcWillem/T
 
 ## What changed
 
-- **Plugin 1.2.6:** the taxi bar and the flight bar have an x (close) and a - (minimise) at the top left. A minimised bar is a small square with the icon; click it to open the bar again.
+- **Plugin 1.2.6:** the taxi bar and the flight bar have an x (close) and a - (minimise) at the top left. A minimised bar is a small square with the icon; click it to open the bar again. The flight bar shows in the air, from take-off to touchdown; on the ground the taxi bar shows. They switch by themselves, a bounce on landing does not count.
 - **Plugin 1.2.5:** the taxi bar and the flight bar can also be switched from the TarmacPilot settings window (Integrations); a change works at once, without a restart.
 - **Plugin 1.2.4:** smaller and tidier: everything sits in the `TarmacSync` folder. Without TarmacPilot you choose runway, holding point or exit, stand and VIA yourself.
 - **Script 2.3:** the toolbar, flight picker and install page in the Tarmac colours; install step for the X-Plane plugin.

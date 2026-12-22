@@ -1,4 +1,5 @@
 TarmacSync 1.2.6
+- The flight bar shows in the air, from take-off to touchdown; on the ground the taxi bar shows. They switch by themselves, a bounce on landing does not count.
 - The taxi bar and the flight bar have an x (close) and a - (minimise) at the top left. A minimised bar is a small square with the icon; click it to open the bar again in its old size.
 
 TarmacSync 1.2.5

@@ -540,3 +540,52 @@ def test_bar_buttons_fit_at_every_size():
         ix, iy, size = q["icon"]
         assert q["close"][2] < q["min"][0] and q["min"][2] <= h * 0.89 + 0.01
         assert size > 0 and iy >= q["close"][3] and iy + size <= h and ix >= 0 and ix + size <= h * 0.89 + 0.01
+
+
+def test_flight_bar_in_the_air_taxi_bar_on_the_ground(tmp_path, monkeypatch):
+    """1.2.6: the flight bar shows from take-off to touchdown, the taxi bar on the ground; a bounce does not switch them."""
+    p = plugin(tmp_path)
+    p.cfg.update(sim_bar=True, flight_bar=True)
+    clock = [1000.0]
+    ground = [1]
+    visible = {}
+
+    class FakeXp:
+        def __getattr__(self, name):
+            return lambda *a, **k: 0
+
+        def getDatai(self, ref):
+            return ground[0] if ref == "gnd" else 0
+
+        def setWindowIsVisible(self, wid, on):
+            visible[wid] = bool(on)
+
+    monkeypatch.setattr(TS, "xp", FakeXp())
+    monkeypatch.setattr(TS.time, "time", lambda: clock[0])
+    p.refs = {k: k for k in ("lat", "lon", "elev", "gs", "hdg", "ias", "vs", "gnd", "local")}
+    win = lambda wid: type("W", (), {"windowID": wid})()
+    monkeypatch.setattr(p, "bar_make", lambda: setattr(p, "bar_win", win("taxi")))
+    monkeypatch.setattr(p, "fbar_make", lambda: setattr(p, "fbar_win", win("flight")))
+    monkeypatch.setattr(p, "taxi_now", lambda live, local: {"total_m": 900})
+    monkeypatch.setattr(p, "follow_plan", lambda: None)
+    monkeypatch.setattr(p, "follow_prf", lambda: None)
+    monkeypatch.setattr(p, "bar_remember", lambda which: None)
+
+    def run(seconds, gnd):
+        ground[0] = gnd
+        for _ in range(seconds):
+            clock[0] += 1.0
+            p.loop(1, 1, 1, None)
+
+    run(5, 1)                                        # taxiing out
+    assert visible.get("taxi") is True and not visible.get("flight")
+    run(10, 0)                                       # take-off
+    assert visible["flight"] is True and visible["taxi"] is False
+    run(1, 1)                                        # one bounce on landing: no switch yet
+    run(1, 0)
+    assert visible["flight"] is True and visible["taxi"] is False
+    run(10, 1)                                       # touchdown and rolling out
+    assert visible["taxi"] is True and visible["flight"] is False
+    p.cfg["flight_bar"] = False                      # the switch stays the master: off is off, also in the air
+    run(10, 0)
+    assert visible["flight"] is False
