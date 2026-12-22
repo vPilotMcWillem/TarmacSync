@@ -1,10 +1,10 @@
 LICENSE|872302258
 __init__.py|0
-changelog.txt|901675213
-main.py|1217234390
+changelog.txt|2171246014
+main.py|3860385975
 TarmacSync_lib/__init__.py|2355087047
 TarmacSync_lib/aptdata.py|1879235744
-TarmacSync_lib/settings_ui.py|3344817590
+TarmacSync_lib/settings_ui.py|1996421197
 TarmacSync_lib/standalone.py|2856542839
 TarmacSync_web/TarmacPilot_icon.svg|898579910
 TarmacSync_web/TarmacSync_icon.svg|642323562
