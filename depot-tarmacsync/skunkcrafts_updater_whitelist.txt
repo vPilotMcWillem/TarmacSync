@@ -1,11 +1,11 @@
-LICENSE|4229803460
+LICENSE|872302258
 __init__.py|0
-changelog.txt|2692719352
-main.py|3161777617
-TarmacSync_lib/__init__.py|2976340441
-TarmacSync_lib/aptdata.py|2289100689
-TarmacSync_lib/settings_ui.py|2480032583
-TarmacSync_lib/standalone.py|1371228616
+changelog.txt|901675213
+main.py|1217234390
+TarmacSync_lib/__init__.py|2355087047
+TarmacSync_lib/aptdata.py|1879235744
+TarmacSync_lib/settings_ui.py|3344817590
+TarmacSync_lib/standalone.py|2856542839
 TarmacSync_web/TarmacPilot_icon.svg|898579910
 TarmacSync_web/TarmacSync_icon.svg|642323562
 TarmacSync_web/TarmacView_icon.svg|1736233485
@@ -14,4 +14,4 @@ TarmacSync_web/brand.css|159485538
 TarmacSync_web/common.js|1268516807
 TarmacSync_web/flight.html|1067368802
 TarmacSync_web/index.html|1453600423
-TarmacSync_web/route.html|2933019991
+TarmacSync_web/route.html|1907795980
