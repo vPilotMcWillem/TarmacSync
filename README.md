@@ -8,7 +8,7 @@ Works with any userscript manager: Tampermonkey, Violentmonkey, Tamperish, Greas
 
 ## Quick install (one-time)
 
-Open the **[install page](https://vpilotmcwillem.github.io/TarmacSync/install.html)** and follow its four steps:
+Open the **[install page](https://vpilotmcwillem.github.io/TarmacSync/suite.html?p=sync)** and follow its four steps:
 
 1. **Get Tampermonkey:** the free extension that runs the script. The page detects your browser and links the right one.
 2. **Install TarmacSync:** click the button, then **Install** in Tampermonkey.

@@ -1,0 +1,648 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Install TarmacXP</title>
+<link rel="stylesheet" href="brand/brand.css">
+<style>
+  /* Tarmac house style: colours from TarmacXP/brand/brand.json */
+  :root { color-scheme:dark; --bg:var(--tarmac-navy-bottom); --bg2:var(--tarmac-navy-top); --card:var(--tarmac-navy-top); --text:var(--tarmac-ink); --muted:var(--tarmac-grey); --accent:var(--tarmac-name-blue);
+          --accent-dark:var(--tarmac-name-blue-dark); --link:var(--tarmac-name-blue-light); --line:var(--tarmac-edge); --yellow:var(--tarmac-yellow); }
+  * { box-sizing: border-box; }
+  body { margin:0; padding:24px 16px; min-height:100vh; background:linear-gradient(var(--bg2),var(--bg)) fixed var(--bg); color:var(--text);
+         font:16px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  main { max-width:1560px; margin:0 auto; }
+  .suite { display:flex; align-items:center; gap:16px; margin:0 0 28px; padding-bottom:20px; border-bottom:2px dashed var(--yellow); }
+  .suite img.icon { width:88px; height:88px; flex:none; }
+  .suite img.mark { height:88px; width:auto; max-width:calc(100% - 104px); object-fit:contain; object-position:left; }
+  .pick { display:flex; justify-content:flex-end; align-items:center; gap:8px; margin:0 0 8px; color:var(--muted); font-weight:600; cursor:pointer; user-select:none; }
+  .pick input { width:20px; height:20px; accent-color:var(--accent); cursor:pointer; }
+  .pick input:focus-visible { outline:2px solid var(--yellow); outline-offset:2px; }
+  .layout { display:grid; grid-template-columns:minmax(320px, 440px) minmax(0, 1fr); grid-template-rows:auto auto auto 1fr; gap:16px 28px; align-items:start; }
+  .card { min-width:0; grid-column:1; background:var(--card); border:1px solid var(--line); border-radius:12px; padding:14px 16px 16px; }
+  .card.active { border-color:var(--yellow); }
+  .card header { flex-wrap:wrap; margin:0; padding:0; border:0; }
+  .card header img.mark { height:64px; width:auto; max-width:calc(100% - 80px); }
+  .card header svg { width:64px; height:64px; }
+  .card header > div { flex-basis:100%; }
+  .card h1 { font-size:1.2rem; }
+  .open { position:relative; cursor:pointer; border-radius:8px; padding-right:28px; }
+  .open:focus-visible { outline:2px solid var(--yellow); outline-offset:4px; }
+  .open::after { content:"›"; position:absolute; right:4px; top:50%; transform:translateY(-50%); font-size:2rem; line-height:1; color:var(--muted); }
+  .card.active .open::after { color:var(--yellow); }
+  .panel { grid-column:2; grid-row:1 / 5; min-width:0; max-width:720px; }
+  .cardtop { display:flex; align-items:center; justify-content:space-between; gap:8px; margin:0 0 8px; }
+  .cardtop .pick { margin:0; }
+  .guide { color:var(--link); font-weight:600; }
+  .soon { color:var(--yellow); font-weight:700; letter-spacing:.06em; text-transform:uppercase; font-size:.85rem; }
+  .off .open, .panel.off { opacity:.35; filter:grayscale(1); }
+  .panel.off { pointer-events:none; user-select:none; }
+  .btn:disabled { opacity:.5; cursor:not-allowed; }
+  @media (max-width:900px) {
+    .layout { grid-template-columns:minmax(0, 1fr); grid-template-rows:none; }
+    .suite img.icon { width:64px; height:64px; }
+    .suite img.mark { height:64px; max-width:calc(100% - 80px); }
+    .card, .panel { grid-column:1; grid-row:auto; }
+    .open::after { transform:translateY(-50%) rotate(90deg); }
+  }
+  header { display:flex; align-items:center; gap:16px; margin:0 0 24px; padding-bottom:20px; border-bottom:2px dashed var(--yellow); }
+  header svg { width:72px; height:72px; flex:none; }
+  h1 { font-size:1.5rem; margin:0 0 4px; }
+  .sub { color:var(--muted); margin:0; }
+  .step { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:18px; margin-bottom:16px; }
+  .step h2 { display:flex; align-items:center; gap:12px; font-size:1.05rem; margin:0 0 10px; }
+  .step h2 svg { width:40px; height:40px; flex:none; }
+  .step.done { background:transparent; border-style:dashed; }
+  .step p { margin:0 0 12px; color:var(--muted); }
+  .btn { display:inline-block; padding:12px 20px; background:linear-gradient(var(--accent),var(--accent-dark)); color:var(--text); text-decoration:none;
+         border:0; border-radius:8px; font-family:inherit; font-size:1rem; line-height:1.5; font-weight:600; cursor:pointer; }
+  .btn.secondary { background:transparent; color:var(--link); border:1px solid var(--line); }
+  .btn:disabled { opacity:.5; cursor:wait; }
+  .btn:hover { filter:brightness(1.15); }
+  .btn:focus-visible, summary:focus-visible { outline:2px solid var(--yellow); outline-offset:2px; }
+  .row { display:flex; flex-wrap:wrap; gap:8px; }
+  code { background:var(--bg); border:1px solid var(--line); border-radius:6px; padding:2px 6px; word-break:break-all; font-size:.85rem; }
+  details { margin-top:12px; color:var(--muted); }
+  summary { cursor:pointer; color:var(--text); }
+  .note { border-left:4px solid var(--yellow); padding:8px 12px; background:var(--bg); margin-top:12px; border-radius:0 8px 8px 0; }
+  [id$="-detected"] { font-weight:600; color:var(--text); }
+  .support { display:flex; align-items:center; gap:16px; margin:16px 0 0; padding-top:16px; border-top:2px dashed var(--yellow); }
+  .support img.badge { width:88px; height:88px; flex:none; border-radius:50%; object-fit:cover; }
+  .support p { margin:0 0 10px; color:var(--muted); }
+  .support svg.dn { width:32px; height:32px; vertical-align:middle; margin-right:8px; }
+  .support a.pp img { display:block; width:220px; max-width:100%; height:auto; }
+  @media (max-width:420px) { .support { flex-direction:column; align-items:flex-start; } }
+</style>
+</head>
+<body>
+<main>
+  <header class="suite">
+    <img class="icon" src="brand/TarmacXP_icon.svg" alt="">
+    <img class="mark" src="brand/TarmacXP_wordmark_dark.svg" alt="TarmacXP">
+  </header>
+  <div class="layout">
+  <div class="card" id="card-view">
+  <div class="cardtop"><a class="guide" href="https://vpilotmcwillem.github.io/TarmacView/Scripts/TarmacView/TarmacView_Guide.pdf" target="_blank" rel="noopener">Guide (PDF)</a><label class="pick"><input type="checkbox" checked> Install</label></div>
+  <div class="open" role="button" tabindex="0" aria-controls="panel-view" aria-expanded="false">
+  <header>
+<!-- icon:view --><svg aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512"><defs><linearGradient id="view-i1-bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#16243F"/><stop offset="1" stop-color="#0A0F1C"/></linearGradient><linearGradient id="view-i1-rt" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stop-color="#0FB5E8"/><stop offset="1" stop-color="#3D8BFF"/></linearGradient><filter id="view-i1-gl" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="8"/><feComponentTransfer result="b"><feFuncA type="linear" slope="1.7" intercept="-.5"/></feComponentTransfer><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter><clipPath id="view-i1-c"><rect width="512" height="512" rx="112"/></clipPath><radialGradient id="view-i1-fd" cx="256" cy="256" r="256" gradientUnits="userSpaceOnUse"><stop offset=".75" stop-color="#fff"/><stop offset=".97" stop-color="#000"/></radialGradient><filter id="view-i1-ko" x="-20%" y="-20%" width="140%" height="140%"><feMorphology in="SourceAlpha" operator="dilate" radius="8"/></filter><filter id="view-i1-sf"><feGaussianBlur stdDeviation=".6"/></filter><mask id="view-i1-m" maskUnits="userSpaceOnUse" x="0" y="0" width="512" height="512"><rect width="512" height="512" fill="url(#view-i1-fd)"/><g filter="url(#view-i1-ko)"><g filter="url(#view-i1-gl)"><path d="M150 150 A 150 110 0 0 1 362 150" fill="none" stroke="#FFB323" stroke-width="22" stroke-linecap="round"/><path d="M342 112 L 392 158 L 328 176 Z" fill="#FFB323" stroke="#FFB323" stroke-width="10" stroke-linejoin="round"/><path d="M86 300 Q 256 150 426 300 Q 256 450 86 300 Z" fill="none" stroke="#EDFAFF" stroke-width="28" stroke-linejoin="round"/><circle cx="256" cy="300" r="64" fill="url(#view-i1-rt)"/><circle cx="256" cy="300" r="26" fill="#0A0F1C"/></g></g></mask></defs><g clip-path="url(#view-i1-c)"><rect width="512" height="512" fill="url(#view-i1-bg)"/><g mask="url(#view-i1-m)" opacity=".9"><g filter="url(#view-i1-sf)"><path d="M0 560 C 140 288, 265 145, 560 110" fill="none" stroke="#FFB323" stroke-width="12"/><path d="M140 560 C 140 372, 335 285, 560 250" fill="none" stroke="#FFB323" stroke-width="12"/></g></g><g filter="url(#view-i1-gl)"><path d="M150 150 A 150 110 0 0 1 362 150" fill="none" stroke="#FFB323" stroke-width="22" stroke-linecap="round"/><path d="M342 112 L 392 158 L 328 176 Z" fill="#FFB323" stroke="#FFB323" stroke-width="10" stroke-linejoin="round"/><path d="M86 300 Q 256 150 426 300 Q 256 450 86 300 Z" fill="none" stroke="#EDFAFF" stroke-width="28" stroke-linejoin="round"/><circle cx="256" cy="300" r="64" fill="url(#view-i1-rt)"/><circle cx="256" cy="300" r="26" fill="#0A0F1C"/></g></g></svg><!-- /icon --><img class="mark" src="https://vpilotmcwillem.github.io/TarmacView/brand/TarmacView_wordmark_dark.svg" alt="TarmacView">
+  <div>
+  <h1>TarmacView for X-Plane 12</h1>
+  <p class="sub">Your cockpit view turns into the turn while you taxi. Four steps, one time, about two minutes.</p>
+  </div>
+  </header>
+  </div>
+  </div>
+  <div class="panel" id="panel-view" hidden>
+
+
+  <section class="step">
+    <h2><!-- icon:flywithlua --><svg aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512"><defs><linearGradient id="view-i2-bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#16243F"/><stop offset="1" stop-color="#0A0F1C"/></linearGradient><linearGradient id="view-i2-rt" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stop-color="#0FB5E8"/><stop offset="1" stop-color="#3D8BFF"/></linearGradient><filter id="view-i2-gl" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="7" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter><clipPath id="view-i2-c"><rect width="512" height="512" rx="112"/></clipPath></defs><g clip-path="url(#view-i2-c)"><rect width="512" height="512" fill="url(#view-i2-bg)"/><path d="M104 190 L190 190 A46 46 0 1 1 270 190 L356 190 L356 270 A46 46 0 1 1 356 350 L356 430 L104 430 Z" fill="none" stroke="#EDFAFF" stroke-width="26" stroke-linecap="round" stroke-linejoin="round" filter="url(#view-i2-gl)"/><path d="M172 318 L214 360 L292 272" fill="none" stroke="url(#view-i2-rt)" stroke-width="26" stroke-linecap="round" stroke-linejoin="round" filter="url(#view-i2-gl)"/></g><rect x="1.5" y="1.5" width="509" height="509" rx="110" fill="none" stroke="#2C4170" stroke-width="3"/></svg><!-- /icon -->Step 1 · Get FlyWithLua NG</h2>
+    <p>The free X-Plane 12 plugin that runs TarmacView. Already installed? Go to step 2.</p>
+    <div class="row">
+      <a class="btn" href="https://forums.x-plane.org/index.php?/files/file/82888-flywithlua-ng-next-generation-plus-edition-for-x-plane-12-win-lin-mac/" target="_blank" rel="noopener">Get FlyWithLua NG</a>
+    </div>
+    <div class="note">
+      Install it as its download page says (it goes into the <strong>Resources → plugins</strong> folder of X-Plane 12), then start X-Plane 12 once, so that it can set itself up.
+      TarmacView needs <strong>X-Plane 12</strong> and <strong>FlyWithLua NG</strong>; it does not work with X-Plane 11.
+    </div>
+  </section>
+
+  <section class="step">
+    <h2><!-- icon:view --><svg aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512"><defs><linearGradient id="view-i3-bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#16243F"/><stop offset="1" stop-color="#0A0F1C"/></linearGradient><linearGradient id="view-i3-rt" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stop-color="#0FB5E8"/><stop offset="1" stop-color="#3D8BFF"/></linearGradient><filter id="view-i3-gl" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="8"/><feComponentTransfer result="b"><feFuncA type="linear" slope="1.7" intercept="-.5"/></feComponentTransfer><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter><clipPath id="view-i3-c"><rect width="512" height="512" rx="112"/></clipPath><radialGradient id="view-i3-fd" cx="256" cy="256" r="256" gradientUnits="userSpaceOnUse"><stop offset=".75" stop-color="#fff"/><stop offset=".97" stop-color="#000"/></radialGradient><filter id="view-i3-ko" x="-20%" y="-20%" width="140%" height="140%"><feMorphology in="SourceAlpha" operator="dilate" radius="8"/></filter><filter id="view-i3-sf"><feGaussianBlur stdDeviation=".6"/></filter><mask id="view-i3-m" maskUnits="userSpaceOnUse" x="0" y="0" width="512" height="512"><rect width="512" height="512" fill="url(#view-i3-fd)"/><g filter="url(#view-i3-ko)"><g filter="url(#view-i3-gl)"><path d="M150 150 A 150 110 0 0 1 362 150" fill="none" stroke="#FFB323" stroke-width="22" stroke-linecap="round"/><path d="M342 112 L 392 158 L 328 176 Z" fill="#FFB323" stroke="#FFB323" stroke-width="10" stroke-linejoin="round"/><path d="M86 300 Q 256 150 426 300 Q 256 450 86 300 Z" fill="none" stroke="#EDFAFF" stroke-width="28" stroke-linejoin="round"/><circle cx="256" cy="300" r="64" fill="url(#view-i3-rt)"/><circle cx="256" cy="300" r="26" fill="#0A0F1C"/></g></g></mask></defs><g clip-path="url(#view-i3-c)"><rect width="512" height="512" fill="url(#view-i3-bg)"/><g mask="url(#view-i3-m)" opacity=".9"><g filter="url(#view-i3-sf)"><path d="M0 560 C 140 288, 265 145, 560 110" fill="none" stroke="#FFB323" stroke-width="12"/><path d="M140 560 C 140 372, 335 285, 560 250" fill="none" stroke="#FFB323" stroke-width="12"/></g></g><g filter="url(#view-i3-gl)"><path d="M150 150 A 150 110 0 0 1 362 150" fill="none" stroke="#FFB323" stroke-width="22" stroke-linecap="round"/><path d="M342 112 L 392 158 L 328 176 Z" fill="#FFB323" stroke="#FFB323" stroke-width="10" stroke-linejoin="round"/><path d="M86 300 Q 256 150 426 300 Q 256 450 86 300 Z" fill="none" stroke="#EDFAFF" stroke-width="28" stroke-linejoin="round"/><circle cx="256" cy="300" r="64" fill="url(#view-i3-rt)"/><circle cx="256" cy="300" r="26" fill="#0A0F1C"/></g></g></svg><!-- /icon -->Step 2 · Install TarmacView</h2>
+    <div id="view-xp-pick" hidden>
+      <p>Close X-Plane, click the button and choose your <strong>X-Plane 12</strong> folder, the one with the X-Plane app in it.
+         Your browser asks for permission. The page checks that it is X-Plane 12 with FlyWithLua NG, and only then
+         writes TarmacView's own files into <code>Resources/plugins/FlyWithLua/Scripts</code>.
+         An existing <code>TarmacView.ini</code> (your settings) is never overwritten.</p>
+      <div class="row"><button class="btn" id="view-xp-choose" type="button">Choose X-Plane folder</button></div>
+      <div class="note" id="view-xp-status" role="status" hidden></div>
+    </div>
+    <div class="note" id="view-xp-nopicker" hidden>
+      <span class="np-brave" hidden><strong>Using Brave?</strong> Switch the button on once: type <code>brave://flags/#file-system-access-api</code> in the address bar, set it to <strong>Enabled</strong> and restart Brave.</span>
+      <span class="np-other">No button in this browser? Use the zip below.</span>
+    </div>
+    <details id="view-xp-manual">
+      <summary>Install with a zip file</summary>
+      <p style="margin-top:8px">Works in every browser. Unpack the zip in your X-Plane 12 folder, the one with the X-Plane app in it, and let it merge with the folders there.
+         Every file lands in <code>Resources/plugins/FlyWithLua/Scripts</code>. When you update by hand, keep your own <code>TarmacView.ini</code> and <code>TarmacView_debug.log</code>.</p>
+      <div class="row"><a class="btn secondary" href="https://vpilotmcwillem.github.io/TarmacView/TarmacView_XPlane.zip" download>Download the zip</a></div>
+    </details>
+  </section>
+
+  <section class="step">
+    <h2><!-- icon:aircraft --><svg aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512"><defs><linearGradient id="view-i4-bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#16243F"/><stop offset="1" stop-color="#0A0F1C"/></linearGradient><linearGradient id="view-i4-rt" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stop-color="#0FB5E8"/><stop offset="1" stop-color="#3D8BFF"/></linearGradient><filter id="view-i4-gl" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="7" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter><clipPath id="view-i4-c"><rect width="512" height="512" rx="112"/></clipPath></defs><g clip-path="url(#view-i4-c)"><rect width="512" height="512" fill="url(#view-i4-bg)"/><g transform="translate(230 260) rotate(0) scale(2.1)" fill="#EDFAFF" filter="url(#view-i4-gl)"><path d="M0 -62 C 7 -62 9 -52 9 -42 L 9 -14 L 62 14 L 62 26 L 9 12 L 8 40 L 24 52 L 24 61 L 0 55 L -24 61 L -24 52 L -8 40 L -9 12 L -62 26 L -62 14 L -9 -14 L -9 -42 C -9 -52 -7 -62 0 -62 Z"/></g><path d="M318 382 L356 420 L436 330" fill="none" stroke="url(#view-i4-rt)" stroke-width="26" stroke-linecap="round" stroke-linejoin="round" filter="url(#view-i4-gl)"/></g><rect x="1.5" y="1.5" width="509" height="509" rx="110" fill="none" stroke="#2C4170" stroke-width="3"/></svg><!-- /icon -->Step 3 · Start X-Plane</h2>
+    <p>Start X-Plane 12. Is it running already? Choose <strong>Plugins → FlyWithLua → Reload all Lua script files</strong>.
+       TarmacView works at once: no setup, any controls. It works with the most common aircraft.</p>
+  </section>
+
+  <section class="step">
+    <h2><!-- icon:controls --><svg aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512"><defs><linearGradient id="view-i5-bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#16243F"/><stop offset="1" stop-color="#0A0F1C"/></linearGradient><linearGradient id="view-i5-rt" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stop-color="#0FB5E8"/><stop offset="1" stop-color="#3D8BFF"/></linearGradient><filter id="view-i5-gl" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="7" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter><clipPath id="view-i5-c"><rect width="512" height="512" rx="112"/></clipPath></defs><g clip-path="url(#view-i5-c)"><rect width="512" height="512" fill="url(#view-i5-bg)"/><rect x="110" y="180" width="100" height="190" rx="26" fill="none" stroke="#EDFAFF" stroke-width="26" stroke-linecap="round" stroke-linejoin="round" filter="url(#view-i5-gl)"/><rect x="302" y="180" width="100" height="190" rx="26" fill="none" stroke="#EDFAFF" stroke-width="26" stroke-linecap="round" stroke-linejoin="round" filter="url(#view-i5-gl)"/><path d="M150 120 C 210 80, 300 80, 362 120" fill="none" stroke="url(#view-i5-rt)" stroke-width="26" stroke-linecap="round" stroke-linejoin="round" filter="url(#view-i5-gl)"/><path d="M330 92 L364 122 L322 140" fill="none" stroke="url(#view-i5-rt)" stroke-width="26" stroke-linecap="round" stroke-linejoin="round" filter="url(#view-i5-gl)"/><path d="M182 92 L148 122 L190 140" fill="none" stroke="url(#view-i5-rt)" stroke-width="26" stroke-linecap="round" stroke-linejoin="round" filter="url(#view-i5-gl)"/></g><rect x="1.5" y="1.5" width="509" height="509" rx="110" fill="none" stroke="#2C4170" stroke-width="3"/></svg><!-- /icon -->Step 4 · Open the settings (optional)</h2>
+    <p>Choose <strong>Plugins → FlyWithLua → FlyWithLua Macros → "TarmacView: settings"</strong>.
+       The defaults suit most people. You can also bind a key or button to the command
+       <code>FlyWithLua/TarmacView/toggle_settings</code>.</p>
+  </section>
+
+  <section class="step done">
+    <h2><!-- icon:turn --><svg aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512"><defs><linearGradient id="view-i6-bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#16243F"/><stop offset="1" stop-color="#0A0F1C"/></linearGradient><linearGradient id="view-i6-rt" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stop-color="#0FB5E8"/><stop offset="1" stop-color="#3D8BFF"/></linearGradient><filter id="view-i6-gl" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="7" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter><clipPath id="view-i6-c"><rect width="512" height="512" rx="112"/></clipPath></defs><g clip-path="url(#view-i6-c)"><rect width="512" height="512" fill="url(#view-i6-bg)"/><path d="M96 150 L416 150 L380 380 L132 380 Z" fill="none" stroke="#EDFAFF" stroke-width="26" stroke-linecap="round" stroke-linejoin="round" filter="url(#view-i6-gl)"/><path d="M200 380 C 220 300, 270 250, 360 230" fill="none" stroke="#FFB323" stroke-width="14" stroke-linecap="round" stroke-dasharray="30 22"/><path d="M190 108 C 260 80, 330 88, 380 118" fill="none" stroke="url(#view-i6-rt)" stroke-width="26" stroke-linecap="round" stroke-linejoin="round" filter="url(#view-i6-gl)"/><path d="M352 86 L384 120 L340 132" fill="none" stroke="url(#view-i6-rt)" stroke-width="26" stroke-linecap="round" stroke-linejoin="round" filter="url(#view-i6-gl)"/></g><rect x="1.5" y="1.5" width="509" height="509" rx="110" fill="none" stroke="#2C4170" stroke-width="3"/></svg><!-- /icon -->Ready</h2>
+    <p>Taxi, and look into the turn.</p>
+  </section>
+
+  </div>
+  <div class="card" id="card-sync">
+  <div class="cardtop"><a class="guide" href="https://vpilotmcwillem.github.io/TarmacSync/Documentation/TarmacSync_Guide.pdf" target="_blank" rel="noopener">Guide (PDF)</a><label class="pick"><input type="checkbox" checked> Install</label></div>
+  <div class="open" role="button" tabindex="0" aria-controls="panel-sync" aria-expanded="false">
+  <header>
+<!-- icon:sync --><svg aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512"><defs><linearGradient id="sync-i1-bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#16243F"/><stop offset="1" stop-color="#0A0F1C"/></linearGradient><linearGradient id="sync-i1-rt" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stop-color="#0FB5E8"/><stop offset="1" stop-color="#3D8BFF"/></linearGradient><filter id="sync-i1-gl" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="8"/><feComponentTransfer result="b"><feFuncA type="linear" slope="1.7" intercept="-.5"/></feComponentTransfer><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter><clipPath id="sync-i1-c"><rect width="512" height="512" rx="112"/></clipPath><radialGradient id="sync-i1-fd" cx="256" cy="256" r="256" gradientUnits="userSpaceOnUse"><stop offset=".75" stop-color="#fff"/><stop offset=".97" stop-color="#000"/></radialGradient><filter id="sync-i1-ko" x="-20%" y="-20%" width="140%" height="140%"><feMorphology in="SourceAlpha" operator="dilate" radius="8"/></filter><filter id="sync-i1-sf"><feGaussianBlur stdDeviation=".6"/></filter><mask id="sync-i1-m" maskUnits="userSpaceOnUse" x="0" y="0" width="512" height="512"><rect width="512" height="512" fill="url(#sync-i1-fd)"/><g filter="url(#sync-i1-ko)"><g filter="url(#sync-i1-gl)"><rect x="140" y="100" width="232" height="330" rx="30" fill="none" stroke="#EDFAFF" stroke-width="26"/><rect x="196" y="74" width="120" height="56" rx="18" fill="#EDFAFF"/><polyline points="200,370 236,286 296,250 312,170" fill="none" stroke="url(#sync-i1-rt)" stroke-width="18" stroke-linecap="round" stroke-linejoin="round"/><circle cx="200" cy="370" r="17" fill="#FFB323"/><circle cx="236" cy="286" r="12" fill="#EDFAFF"/><circle cx="296" cy="250" r="12" fill="#EDFAFF"/><circle cx="312" cy="170" r="17" fill="#FFB323"/></g></g></mask></defs><g clip-path="url(#sync-i1-c)"><rect width="512" height="512" fill="url(#sync-i1-bg)"/><g mask="url(#sync-i1-m)" opacity=".9"><g filter="url(#sync-i1-sf)"><path d="M0 560 C 140 288, 265 145, 560 110" fill="none" stroke="#FFB323" stroke-width="12"/><path d="M140 560 C 140 372, 335 285, 560 250" fill="none" stroke="#FFB323" stroke-width="12"/></g></g><g filter="url(#sync-i1-gl)"><rect x="140" y="100" width="232" height="330" rx="30" fill="none" stroke="#EDFAFF" stroke-width="26"/><rect x="196" y="74" width="120" height="56" rx="18" fill="#EDFAFF"/><polyline points="200,370 236,286 296,250 312,170" fill="none" stroke="url(#sync-i1-rt)" stroke-width="18" stroke-linecap="round" stroke-linejoin="round"/><circle cx="200" cy="370" r="17" fill="#FFB323"/><circle cx="236" cy="286" r="12" fill="#EDFAFF"/><circle cx="296" cy="250" r="12" fill="#EDFAFF"/><circle cx="312" cy="170" r="17" fill="#FFB323"/></g></g></svg><!-- /icon --><img class="mark" src="https://vpilotmcwillem.github.io/TarmacSync/brand/TarmacSync_wordmark_dark.svg" alt="TarmacSync">
+  <div>
+  <h1>TarmacSync for SimBrief</h1>
+  <p class="sub">Fills real flight numbers, gate, terminal and baggage in SimBrief. Four steps, one time, about two minutes.</p>
+  </div>
+  </header>
+  </div>
+  </div>
+  <div class="panel" id="panel-sync" hidden>
+
+
+  <section class="step">
+    <h2><!-- icon:extension --><svg aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512"><defs><linearGradient id="sync-i2-bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#16243F"/><stop offset="1" stop-color="#0A0F1C"/></linearGradient><linearGradient id="sync-i2-rt" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stop-color="#0FB5E8"/><stop offset="1" stop-color="#3D8BFF"/></linearGradient><filter id="sync-i2-gl" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="7" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter><clipPath id="sync-i2-c"><rect width="512" height="512" rx="112"/></clipPath></defs><g clip-path="url(#sync-i2-c)"><rect width="512" height="512" fill="url(#sync-i2-bg)"/><path d="M104 190 L190 190 A46 46 0 1 1 270 190 L356 190 L356 270 A46 46 0 1 1 356 350 L356 430 L104 430 Z" fill="none" stroke="#EDFAFF" stroke-width="26" stroke-linecap="round" stroke-linejoin="round" filter="url(#sync-i2-gl)"/><path d="M172 318 L214 360 L292 272" fill="none" stroke="url(#sync-i2-rt)" stroke-width="26" stroke-linecap="round" stroke-linejoin="round" filter="url(#sync-i2-gl)"/></g><rect x="1.5" y="1.5" width="509" height="509" rx="110" fill="none" stroke="#2C4170" stroke-width="3"/></svg><!-- /icon -->Step 1 · Get Tampermonkey</h2>
+    <p>The free extension that runs the script. Detected browser: <span id="sync-detected">…</span></p>
+    <div class="row">
+      <a id="sync-tm-main" class="btn" href="https://www.tampermonkey.net/" target="_blank" rel="noopener">Get Tampermonkey</a>
+    </div>
+    <details>
+      <summary>Other browsers</summary>
+      <p class="row" style="margin-top:8px">
+        <a class="btn secondary" target="_blank" rel="noopener" href="https://chromewebstore.google.com/detail/tampermonkey/dhdgffkkebhmkfjojejmpbldmpobfkfo">Chrome</a>
+        <a class="btn secondary" target="_blank" rel="noopener" href="https://microsoftedge.microsoft.com/addons/detail/tampermonkey/iikmkjmpaadaobahmlepeloendndfphd">Edge</a>
+        <a class="btn secondary" target="_blank" rel="noopener" href="https://addons.mozilla.org/firefox/addon/tampermonkey/">Firefox</a>
+        <a class="btn secondary" target="_blank" rel="noopener" href="https://chromewebstore.google.com/search/Tampermonkey%20Legacy">Opera (see note)</a>
+      </p>
+    </details>
+    <div class="note" id="sync-opera-note" hidden>
+      <strong>Opera:</strong> regular Tampermonkey needs Chromium 120+ and fails silently on older Opera builds.
+      Install <strong>Tampermonkey Legacy</strong> from the Chrome Web Store instead, enable
+      "Allow access to search engine results" on its extension page, then continue with step 2.
+    </div>
+  </section>
+
+  <section class="step">
+    <h2><!-- icon:sync --><svg aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512"><defs><linearGradient id="sync-i3-bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#16243F"/><stop offset="1" stop-color="#0A0F1C"/></linearGradient><linearGradient id="sync-i3-rt" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stop-color="#0FB5E8"/><stop offset="1" stop-color="#3D8BFF"/></linearGradient><filter id="sync-i3-gl" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="8"/><feComponentTransfer result="b"><feFuncA type="linear" slope="1.7" intercept="-.5"/></feComponentTransfer><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter><clipPath id="sync-i3-c"><rect width="512" height="512" rx="112"/></clipPath><radialGradient id="sync-i3-fd" cx="256" cy="256" r="256" gradientUnits="userSpaceOnUse"><stop offset=".75" stop-color="#fff"/><stop offset=".97" stop-color="#000"/></radialGradient><filter id="sync-i3-ko" x="-20%" y="-20%" width="140%" height="140%"><feMorphology in="SourceAlpha" operator="dilate" radius="8"/></filter><filter id="sync-i3-sf"><feGaussianBlur stdDeviation=".6"/></filter><mask id="sync-i3-m" maskUnits="userSpaceOnUse" x="0" y="0" width="512" height="512"><rect width="512" height="512" fill="url(#sync-i3-fd)"/><g filter="url(#sync-i3-ko)"><g filter="url(#sync-i3-gl)"><rect x="140" y="100" width="232" height="330" rx="30" fill="none" stroke="#EDFAFF" stroke-width="26"/><rect x="196" y="74" width="120" height="56" rx="18" fill="#EDFAFF"/><polyline points="200,370 236,286 296,250 312,170" fill="none" stroke="url(#sync-i3-rt)" stroke-width="18" stroke-linecap="round" stroke-linejoin="round"/><circle cx="200" cy="370" r="17" fill="#FFB323"/><circle cx="236" cy="286" r="12" fill="#EDFAFF"/><circle cx="296" cy="250" r="12" fill="#EDFAFF"/><circle cx="312" cy="170" r="17" fill="#FFB323"/></g></g></mask></defs><g clip-path="url(#sync-i3-c)"><rect width="512" height="512" fill="url(#sync-i3-bg)"/><g mask="url(#sync-i3-m)" opacity=".9"><g filter="url(#sync-i3-sf)"><path d="M0 560 C 140 288, 265 145, 560 110" fill="none" stroke="#FFB323" stroke-width="12"/><path d="M140 560 C 140 372, 335 285, 560 250" fill="none" stroke="#FFB323" stroke-width="12"/></g></g><g filter="url(#sync-i3-gl)"><rect x="140" y="100" width="232" height="330" rx="30" fill="none" stroke="#EDFAFF" stroke-width="26"/><rect x="196" y="74" width="120" height="56" rx="18" fill="#EDFAFF"/><polyline points="200,370 236,286 296,250 312,170" fill="none" stroke="url(#sync-i3-rt)" stroke-width="18" stroke-linecap="round" stroke-linejoin="round"/><circle cx="200" cy="370" r="17" fill="#FFB323"/><circle cx="236" cy="286" r="12" fill="#EDFAFF"/><circle cx="296" cy="250" r="12" fill="#EDFAFF"/><circle cx="312" cy="170" r="17" fill="#FFB323"/></g></g></svg><!-- /icon -->Step 2 · Install TarmacSync</h2>
+    <p>Click the button. Tampermonkey opens a page – press <strong>Install</strong>.</p>
+    <div class="row">
+      <a id="sync-install" class="btn" href="https://raw.githubusercontent.com/vPilotMcWillem/TarmacSync/main/TarmacSync.user.js">Install TarmacSync</a>
+    </div>
+    <details>
+      <summary>Button does nothing?</summary>
+      <p style="margin-top:8px">Open the Tampermonkey icon → <em>Utilities</em> → <em>Install from URL</em> and paste:</p>
+      <p><code id="sync-url">https://raw.githubusercontent.com/vPilotMcWillem/TarmacSync/main/TarmacSync.user.js</code></p>
+      <button class="btn secondary" id="sync-copy" type="button">Copy link</button>
+      <p style="margin-top:12px">Also make sure Developer Mode / "Allow User Scripts" is on in your browser's extension page (Chrome, Edge, Opera).</p>
+    </details>
+  </section>
+
+  <section class="step">
+    <h2><!-- icon:key --><svg aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512"><defs><linearGradient id="sync-i4-bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#16243F"/><stop offset="1" stop-color="#0A0F1C"/></linearGradient><linearGradient id="sync-i4-rt" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stop-color="#0FB5E8"/><stop offset="1" stop-color="#3D8BFF"/></linearGradient><filter id="sync-i4-gl" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="7" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter><clipPath id="sync-i4-c"><rect width="512" height="512" rx="112"/></clipPath></defs><g clip-path="url(#sync-i4-c)"><rect width="512" height="512" fill="url(#sync-i4-bg)"/><circle cx="176" cy="336" r="84" fill="none" stroke="#EDFAFF" stroke-width="26" stroke-linecap="round" stroke-linejoin="round" filter="url(#sync-i4-gl)"/><path d="M238 274 L410 102 M338 174 L392 228 M396 116 L436 156" fill="none" stroke="url(#sync-i4-rt)" stroke-width="26" stroke-linecap="round" stroke-linejoin="round" filter="url(#sync-i4-gl)"/></g><rect x="1.5" y="1.5" width="509" height="509" rx="110" fill="none" stroke="#2C4170" stroke-width="3"/></svg><!-- /icon -->Step 3 · Load your key</h2>
+    <p>Get a free API key at <a href="https://airlabs.co/" target="_blank" rel="noopener" style="color:var(--link)">airlabs.co</a> and save it in a text file.
+       Open <a href="https://dispatch.simbrief.com/" target="_blank" rel="noopener" style="color:var(--link)">dispatch.simbrief.com</a>,
+       click <strong>Load key</strong> in the toolbar at the bottom right and pick that file. You do this once.</p>
+  </section>
+
+  <section class="step">
+    <h2><!-- icon:taxibar --><svg aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512"><defs><linearGradient id="sync-i5-bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#16243F"/><stop offset="1" stop-color="#0A0F1C"/></linearGradient><linearGradient id="sync-i5-rt" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stop-color="#0FB5E8"/><stop offset="1" stop-color="#3D8BFF"/></linearGradient><filter id="sync-i5-gl" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="7" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter><clipPath id="sync-i5-c"><rect width="512" height="512" rx="112"/></clipPath></defs><g clip-path="url(#sync-i5-c)"><rect width="512" height="512" fill="url(#sync-i5-bg)"/><rect x="60" y="196" width="392" height="120" rx="36" fill="none" stroke="#EDFAFF" stroke-width="26" stroke-linecap="round" stroke-linejoin="round" filter="url(#sync-i5-gl)"/><path d="M110 256 L402 256" fill="none" stroke="#FFB323" stroke-width="14" stroke-linecap="round" stroke-dasharray="30 22"/><path d="M110 256 L250 256" fill="none" stroke="url(#sync-i5-rt)" stroke-width="26" stroke-linecap="round" stroke-linejoin="round" filter="url(#sync-i5-gl)"/></g><rect x="1.5" y="1.5" width="509" height="509" rx="110" fill="none" stroke="#2C4170" stroke-width="3"/></svg><!-- /icon -->Step 4 · Install the taxi bar</h2>
+    <p>The TarmacSync plugin shows your taxi route and flight in X-Plane. It needs the free
+       <a href="https://xppython3.readthedocs.io/" target="_blank" rel="noopener" style="color:var(--link)">XPPython3</a> plugin. It works with the most common aircraft.</p>
+    <div class="note">Works together with TarmacPilot: switch the taxi bar and the flight bar from the TarmacPilot settings (Integrations).</div>
+    <div id="sync-xp-pick" hidden>
+      <p>Close X-Plane, click the button and choose your <strong>X-Plane 12</strong> folder, the one with the X-Plane app in it.
+         Your browser asks for permission; only TarmacSync's own files are written.</p>
+      <div class="row"><button class="btn" id="sync-xp-choose" type="button">Choose X-Plane folder</button></div>
+      <div class="note" id="sync-xp-status" role="status" hidden></div>
+    </div>
+    <div class="note" id="sync-xp-nopicker" hidden>
+      <span class="np-brave" hidden><strong>Using Brave?</strong> Switch the button on once: type <code>brave://flags/#file-system-access-api</code> in the address bar, set it to <strong>Enabled</strong> and restart Brave.</span>
+      <span class="np-other">No button in this browser? Use the zip below.</span>
+    </div>
+    <details id="sync-xp-manual">
+      <summary>Install with a zip file</summary>
+      <p style="margin-top:8px">Unpack the zip in your X-Plane 12 folder, the one with the X-Plane app in it, and let it merge with the folders there.
+         Every file lands in the right place.</p>
+      <div class="row"><a class="btn secondary" href="https://vpilotmcwillem.github.io/TarmacSync/TarmacSync_XPlane.zip" download>Download the zip</a></div>
+    </details>
+  </section>
+
+  <section class="step done">
+    <h2><!-- icon:flight --><svg aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512"><defs><linearGradient id="sync-i6-bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#16243F"/><stop offset="1" stop-color="#0A0F1C"/></linearGradient><linearGradient id="sync-i6-rt" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stop-color="#0FB5E8"/><stop offset="1" stop-color="#3D8BFF"/></linearGradient><filter id="sync-i6-gl" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="7" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter><clipPath id="sync-i6-c"><rect width="512" height="512" rx="112"/></clipPath></defs><g clip-path="url(#sync-i6-c)"><rect width="512" height="512" fill="url(#sync-i6-bg)"/><path d="M130 70 L320 70 L392 142 L392 442 L130 442 Z" fill="none" stroke="#EDFAFF" stroke-width="26" stroke-linecap="round" stroke-linejoin="round" filter="url(#sync-i6-gl)"/><path d="M180 180 L330 180 M180 250 L330 250 M180 320 L280 320" fill="none" stroke="#EDFAFF" stroke-width="16" stroke-linecap="round" opacity=".6"/><path d="M300 360 L340 400 L430 300" fill="none" stroke="url(#sync-i6-rt)" stroke-width="26" stroke-linecap="round" stroke-linejoin="round" filter="url(#sync-i6-gl)"/></g><rect x="1.5" y="1.5" width="509" height="509" rx="110" fill="none" stroke="#2C4170" stroke-width="3"/></svg><!-- /icon -->Ready</h2>
+    <p>Fill in your flight on SimBrief and click <strong>Real Flights</strong>.</p>
+  </section>
+
+  </div>
+  <div class="card off" id="card-pilot">
+  <div class="cardtop"><span class="soon">Coming soon</span></div>
+  <div class="open" role="button" tabindex="0" aria-controls="panel-pilot" aria-expanded="false">
+  <header>
+<!-- icon:pilot --><svg aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512"><defs><linearGradient id="pilot-i1-bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#16243F"/><stop offset="1" stop-color="#0A0F1C"/></linearGradient><linearGradient id="pilot-i1-rt" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stop-color="#0FB5E8"/><stop offset="1" stop-color="#3D8BFF"/></linearGradient><filter id="pilot-i1-gl" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="8"/><feComponentTransfer result="b"><feFuncA type="linear" slope="1.7" intercept="-.5"/></feComponentTransfer><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter><clipPath id="pilot-i1-c"><rect width="512" height="512" rx="112"/></clipPath><radialGradient id="pilot-i1-fd" cx="256" cy="256" r="256" gradientUnits="userSpaceOnUse"><stop offset=".75" stop-color="#fff"/><stop offset=".97" stop-color="#000"/></radialGradient><filter id="pilot-i1-ko" x="-20%" y="-20%" width="140%" height="140%"><feMorphology in="SourceAlpha" operator="dilate" radius="8"/></filter><filter id="pilot-i1-sf"><feGaussianBlur stdDeviation=".6"/></filter><mask id="pilot-i1-m" maskUnits="userSpaceOnUse" x="0" y="0" width="512" height="512"><rect width="512" height="512" fill="url(#pilot-i1-fd)"/><g filter="url(#pilot-i1-ko)"><path d="M70 560 C 140 330, 300 215, 560 180" fill="none" stroke="#FFB323" stroke-width="12" stroke-dasharray="30 20" stroke-linecap="round"/><path d="M70 560 C 140 330, 300 215, 560 180" fill="none" stroke="url(#pilot-i1-rt)" stroke-width="26" stroke-linecap="round" stroke-dasharray="0 390 3000" filter="url(#pilot-i1-gl)"/><g transform="translate(253.6 289.6) rotate(54.2) scale(1.15)" fill="#EDFAFF" filter="url(#pilot-i1-gl)"><path d="M0 -62 C 7 -62 9 -52 9 -42 L 9 -14 L 62 14 L 62 26 L 9 12 L 8 40 L 24 52 L 24 61 L 0 55 L -24 61 L -24 52 L -8 40 L -9 12 L -62 26 L -62 14 L -9 -14 L -9 -42 C -9 -52 -7 -62 0 -62 Z"/></g></g></mask></defs><g clip-path="url(#pilot-i1-c)"><rect width="512" height="512" fill="url(#pilot-i1-bg)"/><g mask="url(#pilot-i1-m)" opacity=".9"><g filter="url(#pilot-i1-sf)"><path d="M0 560 C 140 288, 265 145, 560 110" fill="none" stroke="#FFB323" stroke-width="12"/><path d="M140 560 C 140 372, 335 285, 560 250" fill="none" stroke="#FFB323" stroke-width="12"/></g></g><path d="M70 560 C 140 330, 300 215, 560 180" fill="none" stroke="#FFB323" stroke-width="12" stroke-dasharray="30 20" stroke-linecap="round"/><path d="M70 560 C 140 330, 300 215, 560 180" fill="none" stroke="url(#pilot-i1-rt)" stroke-width="26" stroke-linecap="round" stroke-dasharray="0 390 3000" filter="url(#pilot-i1-gl)"/><g transform="translate(253.6 289.6) rotate(54.2) scale(1.15)" fill="#EDFAFF" filter="url(#pilot-i1-gl)"><path d="M0 -62 C 7 -62 9 -52 9 -42 L 9 -14 L 62 14 L 62 26 L 9 12 L 8 40 L 24 52 L 24 61 L 0 55 L -24 61 L -24 52 L -8 40 L -9 12 L -62 26 L -62 14 L -9 -14 L -9 -42 C -9 -52 -7 -62 0 -62 Z"/></g></g></svg><!-- /icon --><img class="mark" src="https://vpilotmcwillem.github.io/TarmacPilot/brand/TarmacPilot_wordmark_dark.svg" alt="TarmacPilot">
+  <div>
+  <h1>TarmacPilot for X-Plane 12</h1>
+  <p class="sub">Your aircraft taxis by itself, from stand to runway and back. Four steps, one time, about two minutes.</p>
+  </div>
+  </header>
+  </div>
+  </div>
+  <div class="panel off" id="panel-pilot" hidden inert>
+
+
+  <section class="step">
+    <h2><!-- icon:xppython --><svg aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512"><defs><linearGradient id="pilot-i2-bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#16243F"/><stop offset="1" stop-color="#0A0F1C"/></linearGradient><linearGradient id="pilot-i2-rt" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stop-color="#0FB5E8"/><stop offset="1" stop-color="#3D8BFF"/></linearGradient><filter id="pilot-i2-gl" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="7" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter><clipPath id="pilot-i2-c"><rect width="512" height="512" rx="112"/></clipPath></defs><g clip-path="url(#pilot-i2-c)"><rect width="512" height="512" fill="url(#pilot-i2-bg)"/><path d="M104 190 L190 190 A46 46 0 1 1 270 190 L356 190 L356 270 A46 46 0 1 1 356 350 L356 430 L104 430 Z" fill="none" stroke="#EDFAFF" stroke-width="26" stroke-linecap="round" stroke-linejoin="round" filter="url(#pilot-i2-gl)"/><path d="M172 318 L214 360 L292 272" fill="none" stroke="url(#pilot-i2-rt)" stroke-width="26" stroke-linecap="round" stroke-linejoin="round" filter="url(#pilot-i2-gl)"/></g><rect x="1.5" y="1.5" width="509" height="509" rx="110" fill="none" stroke="#2C4170" stroke-width="3"/></svg><!-- /icon -->Step 1 · Get XPPython3</h2>
+    <p>The free Python plugin for X-Plane that runs TarmacPilot. Already installed? Go to step 2.</p>
+    <div class="row">
+      <a class="btn" href="https://xppython3.readthedocs.io/" target="_blank" rel="noopener">Get XPPython3</a>
+    </div>
+    <div class="note">
+      TarmacPilot needs <strong>X-Plane 12</strong>, <strong>XPPython3</strong> and one of the <strong>most common aircraft</strong> (for example a ToLiss Airbus aircraft or the Zibo Boeing 737-800).
+      Optional: <strong>openSAM</strong> for docking guidance at the gate.
+    </div>
+  </section>
+
+  <section class="step">
+    <h2><!-- icon:pilot --><svg aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512"><defs><linearGradient id="pilot-i3-bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#16243F"/><stop offset="1" stop-color="#0A0F1C"/></linearGradient><linearGradient id="pilot-i3-rt" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stop-color="#0FB5E8"/><stop offset="1" stop-color="#3D8BFF"/></linearGradient><filter id="pilot-i3-gl" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="8"/><feComponentTransfer result="b"><feFuncA type="linear" slope="1.7" intercept="-.5"/></feComponentTransfer><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter><clipPath id="pilot-i3-c"><rect width="512" height="512" rx="112"/></clipPath><radialGradient id="pilot-i3-fd" cx="256" cy="256" r="256" gradientUnits="userSpaceOnUse"><stop offset=".75" stop-color="#fff"/><stop offset=".97" stop-color="#000"/></radialGradient><filter id="pilot-i3-ko" x="-20%" y="-20%" width="140%" height="140%"><feMorphology in="SourceAlpha" operator="dilate" radius="8"/></filter><filter id="pilot-i3-sf"><feGaussianBlur stdDeviation=".6"/></filter><mask id="pilot-i3-m" maskUnits="userSpaceOnUse" x="0" y="0" width="512" height="512"><rect width="512" height="512" fill="url(#pilot-i3-fd)"/><g filter="url(#pilot-i3-ko)"><path d="M70 560 C 140 330, 300 215, 560 180" fill="none" stroke="#FFB323" stroke-width="12" stroke-dasharray="30 20" stroke-linecap="round"/><path d="M70 560 C 140 330, 300 215, 560 180" fill="none" stroke="url(#pilot-i3-rt)" stroke-width="26" stroke-linecap="round" stroke-dasharray="0 390 3000" filter="url(#pilot-i3-gl)"/><g transform="translate(253.6 289.6) rotate(54.2) scale(1.15)" fill="#EDFAFF" filter="url(#pilot-i3-gl)"><path d="M0 -62 C 7 -62 9 -52 9 -42 L 9 -14 L 62 14 L 62 26 L 9 12 L 8 40 L 24 52 L 24 61 L 0 55 L -24 61 L -24 52 L -8 40 L -9 12 L -62 26 L -62 14 L -9 -14 L -9 -42 C -9 -52 -7 -62 0 -62 Z"/></g></g></mask></defs><g clip-path="url(#pilot-i3-c)"><rect width="512" height="512" fill="url(#pilot-i3-bg)"/><g mask="url(#pilot-i3-m)" opacity=".9"><g filter="url(#pilot-i3-sf)"><path d="M0 560 C 140 288, 265 145, 560 110" fill="none" stroke="#FFB323" stroke-width="12"/><path d="M140 560 C 140 372, 335 285, 560 250" fill="none" stroke="#FFB323" stroke-width="12"/></g></g><path d="M70 560 C 140 330, 300 215, 560 180" fill="none" stroke="#FFB323" stroke-width="12" stroke-dasharray="30 20" stroke-linecap="round"/><path d="M70 560 C 140 330, 300 215, 560 180" fill="none" stroke="url(#pilot-i3-rt)" stroke-width="26" stroke-linecap="round" stroke-dasharray="0 390 3000" filter="url(#pilot-i3-gl)"/><g transform="translate(253.6 289.6) rotate(54.2) scale(1.15)" fill="#EDFAFF" filter="url(#pilot-i3-gl)"><path d="M0 -62 C 7 -62 9 -52 9 -42 L 9 -14 L 62 14 L 62 26 L 9 12 L 8 40 L 24 52 L 24 61 L 0 55 L -24 61 L -24 52 L -8 40 L -9 12 L -62 26 L -62 14 L -9 -14 L -9 -42 C -9 -52 -7 -62 0 -62 Z"/></g></g></svg><!-- /icon -->Step 2 · Install TarmacPilot</h2>
+    <div id="pilot-xp-pick" hidden>
+      <p>Close X-Plane, click the button and choose your <strong>X-Plane 12</strong> folder, the one with the X-Plane app in it.
+         Your browser asks for permission. The page checks that it is X-Plane 12 with XPPython3, and only then
+         writes TarmacPilot's own files into <code>Resources/plugins/PythonPlugins</code>.
+         Updating works the same way; your settings are kept.</p>
+      <div class="row"><button class="btn" id="pilot-xp-choose" type="button">Choose X-Plane folder</button></div>
+      <div class="note" id="pilot-xp-status" role="status" hidden></div>
+    </div>
+    <div class="note" id="pilot-xp-nopicker" hidden>
+      <span class="np-brave" hidden><strong>Using Brave?</strong> Switch the button on once: type <code>brave://flags/#file-system-access-api</code> in the address bar, set it to <strong>Enabled</strong> and restart Brave.</span>
+      <span class="np-other">No button in this browser? Use the zip below.</span>
+    </div>
+    <details id="pilot-xp-manual">
+      <summary>Install with a zip file</summary>
+      <p style="margin-top:8px">Works in every browser. Close X-Plane, download the zip and unzip it. Copy the two items inside, <code>PI_TarmacPilot.py</code> and the folder <code>TarmacPilot</code>
+         (keep it complete), into <code>X-Plane 12/Resources/plugins/PythonPlugins/</code>. Overwrite when asked.
+         Updating works the same way; your settings are kept.</p>
+      <div class="row"><a class="btn secondary" href="https://vpilotmcwillem.github.io/TarmacPilot/download/TarmacPilot_INSTALL.zip" download>Download the zip</a></div>
+    </details>
+    <div class="note">Upgrading from ACTaxi? Remove the old <code>PI_ACTaxi.py</code> from PythonPlugins, or both would steer at the same time.</div>
+  </section>
+
+  <section class="step">
+    <h2><!-- icon:stand --><svg aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512"><defs><linearGradient id="pilot-i4-bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#16243F"/><stop offset="1" stop-color="#0A0F1C"/></linearGradient><linearGradient id="pilot-i4-rt" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stop-color="#0FB5E8"/><stop offset="1" stop-color="#3D8BFF"/></linearGradient><filter id="pilot-i4-gl" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="7" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter><clipPath id="pilot-i4-c"><rect width="512" height="512" rx="112"/></clipPath></defs><g clip-path="url(#pilot-i4-c)"><rect width="512" height="512" fill="url(#pilot-i4-bg)"/><path d="M256 470 L256 250" fill="none" stroke="#FFB323" stroke-width="14" stroke-linecap="round" stroke-dasharray="30 22"/><path d="M176 220 L336 220" fill="none" stroke="#FFB323" stroke-width="22" stroke-linecap="round"/><path d="M150 100 L362 100 L362 140 L150 140 Z" fill="none" stroke="#EDFAFF" stroke-width="26" stroke-linecap="round" stroke-linejoin="round" filter="url(#pilot-i4-gl)"/><g transform="translate(256 330) rotate(0) scale(1.1)" fill="#EDFAFF" filter="url(#pilot-i4-gl)"><path d="M0 -62 C 7 -62 9 -52 9 -42 L 9 -14 L 62 14 L 62 26 L 9 12 L 8 40 L 24 52 L 24 61 L 0 55 L -24 61 L -24 52 L -8 40 L -9 12 L -62 26 L -62 14 L -9 -14 L -9 -42 C -9 -52 -7 -62 0 -62 Z"/></g></g><rect x="1.5" y="1.5" width="509" height="509" rx="110" fill="none" stroke="#2C4170" stroke-width="3"/></svg><!-- /icon -->Step 3 · Start X-Plane</h2>
+    <p>Start X-Plane 12. <strong>Plugins → TarmacPilot</strong> is now in the menu. Load your aircraft at a gate, with the engines running.</p>
+  </section>
+
+  <section class="step">
+    <h2><!-- icon:way --><svg aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512"><defs><linearGradient id="pilot-i5-bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#16243F"/><stop offset="1" stop-color="#0A0F1C"/></linearGradient><linearGradient id="pilot-i5-rt" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stop-color="#0FB5E8"/><stop offset="1" stop-color="#3D8BFF"/></linearGradient><filter id="pilot-i5-gl" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="7" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter><clipPath id="pilot-i5-c"><rect width="512" height="512" rx="112"/></clipPath></defs><g clip-path="url(#pilot-i5-c)"><rect width="512" height="512" fill="url(#pilot-i5-bg)"/><path d="M60 470 C 150 380, 250 360, 460 330" fill="none" stroke="#FFB323" stroke-width="14" stroke-linecap="round" stroke-dasharray="30 22"/><path d="M256 100 C 196 100, 160 144, 160 196 C 160 262, 256 350, 256 350 C 256 350, 352 262, 352 196 C 352 144, 316 100, 256 100 Z" fill="none" stroke="url(#pilot-i5-rt)" stroke-width="26" stroke-linecap="round" stroke-linejoin="round" filter="url(#pilot-i5-gl)"/><circle cx="256" cy="200" r="34" fill="none" stroke="#EDFAFF" stroke-width="26" stroke-linecap="round" stroke-linejoin="round" filter="url(#pilot-i5-gl)"/></g><rect x="1.5" y="1.5" width="509" height="509" rx="110" fill="none" stroke="#2C4170" stroke-width="3"/></svg><!-- /icon -->Step 4 · Your first taxi</h2>
+    <p>The first time, type your <strong>SimBrief Pilot ID</strong> (numbers only) and press Enter, or press Esc to skip.
+       Choose where to go: your runway comes from SimBrief, or click the top left of the wayfinder. Check the blue line,
+       release the parking brake and watch. At a runway TarmacPilot stops and waits: click <strong>CLEARANCE</strong> when ATC clears you.</p>
+  </section>
+
+  <section class="step done">
+    <h2><!-- icon:takeover --><svg aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512"><defs><linearGradient id="pilot-i6-bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#16243F"/><stop offset="1" stop-color="#0A0F1C"/></linearGradient><linearGradient id="pilot-i6-rt" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stop-color="#0FB5E8"/><stop offset="1" stop-color="#3D8BFF"/></linearGradient><filter id="pilot-i6-gl" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="7" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter><clipPath id="pilot-i6-c"><rect width="512" height="512" rx="112"/></clipPath></defs><g clip-path="url(#pilot-i6-c)"><rect width="512" height="512" fill="url(#pilot-i6-bg)"/><path d="M110 200 L110 300 C 110 380, 180 420, 256 420 C 332 420, 402 380, 402 300 L402 200" fill="none" stroke="#EDFAFF" stroke-width="26" stroke-linecap="round" stroke-linejoin="round" filter="url(#pilot-i6-gl)"/><path d="M110 200 L190 200 M322 200 L402 200" fill="none" stroke="#EDFAFF" stroke-width="26" stroke-linecap="round" stroke-linejoin="round" filter="url(#pilot-i6-gl)"/><path d="M190 200 C 190 260, 322 260, 322 200" fill="none" stroke="#EDFAFF" stroke-width="26" stroke-linecap="round" stroke-linejoin="round" filter="url(#pilot-i6-gl)"/><path d="M256 260 L256 420" fill="none" stroke="#EDFAFF" stroke-width="26" stroke-linecap="round" stroke-linejoin="round" filter="url(#pilot-i6-gl)"/><circle cx="256" cy="120" r="30" fill="url(#pilot-i6-rt)" filter="url(#pilot-i6-gl)"/></g><rect x="1.5" y="1.5" width="509" height="509" rx="110" fill="none" stroke="#2C4170" stroke-width="3"/></svg><!-- /icon -->Ready</h2>
+    <p>You can always take over: steer, brake or move the throttle and TarmacPilot lets go.</p>
+  </section>
+
+  </div>
+  </div>
+
+  <footer class="support">
+    <img class="badge" src="https://vpilotmcwillem.github.io/TarmacSync/docs/Willem_badge.jpg" width="88" height="88" alt="Dutch Virtual Pilot McWillem, EHAM: the maker's own badge">
+    <div>
+      <p><svg class="dn" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512"><defs><linearGradient id="sup-dn-bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#16243F"/><stop offset="1" stop-color="#0A0F1C"/></linearGradient><filter id="sup-dn-gl" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="7" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter><clipPath id="sup-dn-c"><rect width="512" height="512" rx="112"/></clipPath></defs><g clip-path="url(#sup-dn-c)"><rect width="512" height="512" fill="url(#sup-dn-bg)"/><path d="M256 402 C 140 326, 96 266, 96 200 C 96 146, 138 108, 186 108 C 218 108, 242 126, 256 154 C 270 126, 294 108, 326 108 C 374 108, 416 146, 416 200 C 416 266, 372 326, 256 402 Z" fill="none" stroke="#EDFAFF" stroke-width="26" stroke-linecap="round" stroke-linejoin="round" filter="url(#sup-dn-gl)"/><circle cx="256" cy="238" r="34" fill="#FFB323" filter="url(#sup-dn-gl)"/></g><rect x="1.5" y="1.5" width="509" height="509" rx="110" fill="none" stroke="#2C4170" stroke-width="3"/></svg>TarmacXP is free, and I make it in my own time. If it helps you, would you consider a small donation? It is much appreciated, and it keeps the Tarmac tools going. Thank you!</p>
+      <a class="pp" href="https://paypal.me/WillemvandenBerg" target="_blank" rel="noopener"><img src="https://vpilotmcwillem.github.io/TarmacSync/docs/TarmacSync_donate.png" alt="Donate with PayPal"></a>
+    </div>
+  </footer>
+
+  <p class="sub" style="text-align:center">TarmacPilot, TarmacSync and TarmacView are open source under the <a href="https://www.mozilla.org/MPL/2.0/" target="_blank" rel="noopener" style="color:var(--link)">Mozilla Public License 2.0</a>.</p>
+  <p class="sub" style="text-align:center">TarmacView, TarmacSync and TarmacPilot are in the SkunkCrafts Updater, which keeps them up to date.</p>
+</main>
+<script>
+// Install: uitgevinkt = kolom grijs
+// Uitgevinkt: kolom grijs en niets in de kolom is nog aan te klikken (alleen het vakje zelf).
+if (navigator.brave) document.querySelectorAll(".np-brave, .np-other").forEach(function (e) { e.hidden = e.classList.contains("np-other"); });
+window.TXupdate = function () {
+  document.querySelectorAll(".card").forEach(function (card) {
+    var b = card.querySelector(".pick input"), panel = document.getElementById(card.id.replace("card-", "panel-"));
+    if (!b) return;   // Coming soon
+    card.classList.toggle("off", !b.checked);
+    panel.classList.toggle("off", !b.checked);
+    panel.inert = !b.checked;
+  });
+};
+// Klik op een product: zijn stappen klappen rechts uit (op een telefoon eronder).
+window.TXshow = function (p) {
+  document.querySelectorAll(".card").forEach(function (card) {
+    var me = card.id === "card-" + p, panel = document.getElementById(card.id.replace("card-", "panel-"));
+    card.classList.toggle("active", me);
+    card.querySelector(".open").setAttribute("aria-expanded", me ? "true" : "false");
+    panel.hidden = !me;
+  });
+};
+document.querySelectorAll(".open").forEach(function (o) {
+  var p = o.closest(".card").id.replace("card-", "");
+  o.addEventListener("click", function () { window.TXshow(p); });
+  o.addEventListener("keydown", function (e) { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); window.TXshow(p); } });
+});
+var start = new URLSearchParams(location.search).get("p");
+window.TXshow(document.getElementById("card-" + start) ? start : "view");
+document.querySelectorAll(".pick input").forEach(function (b) { b.addEventListener("change", window.TXupdate); });
+// ---- TarmacView ----
+(function () {
+
+// Step 2: put TarmacView in the X-Plane folder the user picks (File System Access API: Chrome, Edge, Opera).
+// Firefox and Safari have no folder picker: they get the zip, which holds the same files.
+(function () {
+  var ZIP = "https://vpilotmcwillem.github.io/TarmacView/TarmacView_XPlane.zip", PREFIX = "Resources/plugins/FlyWithLua/Scripts/";
+  var KEEP = ["Resources/plugins/FlyWithLua/Scripts/TarmacView/TarmacView.ini",          // the user's settings
+              "Resources/plugins/FlyWithLua/Scripts/TarmacView/TarmacView_debug.log"];   // and their log: never overwritten
+  var status = document.getElementById("view-xp-status"), button = document.getElementById("view-xp-choose");
+  if (!window.showDirectoryPicker) { document.getElementById("view-xp-nopicker").hidden = false; document.getElementById("view-xp-manual").open = true; return; }
+  document.getElementById("view-xp-pick").hidden = false;
+  var manual = document.getElementById("view-xp-manual");
+  manual.hidden = true;   // with a folder picker the zip only shows after something went wrong
+
+  function say(text) { status.hidden = false; status.textContent = text; }
+  function fail(text) { var e = new Error(text); e.forUser = true; return e; }
+
+  async function has(dir, name, kind) {
+    try { await (kind === "file" ? dir.getFileHandle(name) : dir.getDirectoryHandle(name)); return true; }
+    catch (e) { if (e.name === "NotFoundError" || e.name === "TypeMismatchError") return false; throw e; }
+  }
+
+  // Looks only. Throws a message for the user when this is not X-Plane 12 with FlyWithLua NG. Nothing is written.
+  async function check(root) {
+    var app = await has(root, "X-Plane.exe", "file") || await has(root, "X-Plane.app", "dir") || await has(root, "X-Plane-x86_64", "file");
+    if (!app || !await has(root, "Resources", "dir")) throw fail("“" + root.name + "” is not the X-Plane folder. Choose the folder with the X-Plane app in it.");
+    if (await has(root, "Log.txt", "file")) {
+      var head = await (await (await root.getFileHandle("Log.txt")).getFile()).slice(0, 400).text(), m = /X-Plane (\d+)\./.exec(head);
+      if (m && Number(m[1]) < 12) throw fail("This is X-Plane " + m[1] + ". TarmacView needs X-Plane 12.");
+    }
+    var resources = await root.getDirectoryHandle("Resources");
+    if (!await has(resources, "plugins", "dir")) throw fail("The folder Resources/plugins is missing in “" + root.name + "”.");
+    var plugins = await resources.getDirectoryHandle("plugins");
+    if (!await has(plugins, "FlyWithLua", "dir") || !await has(await plugins.getDirectoryHandle("FlyWithLua"), "Scripts", "dir"))
+      throw fail("FlyWithLua NG is not installed yet. Install it first (step 1), then choose the folder again. Nothing has been changed.");
+  }
+
+  // Reads the zip with the browser's own inflate; every path must stay inside FlyWithLua/Scripts.
+  async function unzip(buffer) {
+    var v = new DataView(buffer), end = buffer.byteLength - 22, files = [];
+    while (end >= 0 && v.getUint32(end, true) !== 0x06054b50) end--;
+    if (end < 0) throw new Error("bad zip");
+    for (var i = 0, p = v.getUint32(end + 16, true), n = v.getUint16(end + 10, true); i < n; i++) {
+      var method = v.getUint16(p + 10, true), packed = v.getUint32(p + 20, true), size = v.getUint32(p + 24, true);
+      var nameLen = v.getUint16(p + 28, true), at = v.getUint32(p + 42, true);
+      var name = new TextDecoder().decode(new Uint8Array(buffer, p + 46, nameLen));
+      p += 46 + nameLen + v.getUint16(p + 30, true) + v.getUint16(p + 32, true);
+      if (name.endsWith("/")) continue;
+      if (name.indexOf(PREFIX) !== 0 || name.split("/").indexOf("..") >= 0) throw new Error("unexpected path " + name);
+      var start = at + 30 + v.getUint16(at + 26, true) + v.getUint16(at + 28, true);
+      var data = new Blob([new Uint8Array(buffer, start, packed)]);
+      if (method === 8) data = await new Response(data.stream().pipeThrough(new DecompressionStream("deflate-raw"))).blob();
+      if (data.size !== size) throw new Error("damaged file " + name);
+      files.push({ path: name, data: data });
+    }
+    return files;
+  }
+
+  // Writes one file. A file in KEEP that already exists is left alone; returns false then.
+  async function write(root, file) {
+    var parts = file.path.split("/"), name = parts.pop(), dir = root;
+    for (var part of parts) dir = await dir.getDirectoryHandle(part, { create: true });
+    if (KEEP.indexOf(file.path) >= 0 && await has(dir, name, "file")) return false;
+    var out = await (await dir.getFileHandle(name, { create: true })).createWritable();
+    await out.write(file.data);
+    await out.close();
+    return true;
+  }
+
+  button.addEventListener("click", async function () {
+    var root;
+    try { root = await window.showDirectoryPicker({ id: "xplane", mode: "readwrite" }); }
+    catch (e) { if (e.name !== "AbortError") { manual.hidden = false; say("The browser could not open that folder. Use the zip file below."); } return; }
+    button.disabled = true;
+    try {
+      say("Checking the folder…");
+      await check(root);
+      say("Downloading TarmacView…");
+      var r = await fetch(ZIP, { cache: "no-cache" });
+      if (!r.ok) throw fail("TarmacView could not be downloaded. Try again later. Nothing has been changed.");
+      var files = await unzip(await r.arrayBuffer()), kept = 0;
+      for (var i = 0; i < files.length; i++) { say("Installing " + (i + 1) + " of " + files.length + "…"); if (!await write(root, files[i])) kept++; }
+      say("Done ✓ TarmacView is installed." + (kept ? " Your own settings and log were kept." : "") +
+          " Start X-Plane 12, or choose Plugins → FlyWithLua → Reload all Lua script files.");
+    } catch (e) {
+      console.error(e);
+      manual.hidden = false;
+      say(e.forUser ? e.message : "Installing did not finish (" + e.message + "). Close X-Plane and try again, or use the zip file below.");
+    } finally { button.disabled = false; }
+  });
+})();
+
+})();
+// ---- TarmacSync ----
+(function () {
+
+(function () {
+  var ua = navigator.userAgent, name = "your browser", url = "https://www.tampermonkey.net/", opera = false;
+  if (/OPR\//.test(ua))          { name = "Opera";   opera = true; url = "https://chromewebstore.google.com/search/Tampermonkey%20Legacy"; }
+  else if (/Edg\//.test(ua))     { name = "Edge";    url = "https://microsoftedge.microsoft.com/addons/detail/tampermonkey/iikmkjmpaadaobahmlepeloendndfphd"; }
+  else if (/Firefox\//.test(ua)) { name = "Firefox"; url = "https://addons.mozilla.org/firefox/addon/tampermonkey/"; }
+  else if (/Chrome\//.test(ua))  { name = "Chrome";  url = "https://chromewebstore.google.com/detail/tampermonkey/dhdgffkkebhmkfjojejmpbldmpobfkfo"; }
+  document.getElementById("sync-detected").textContent = name;
+  document.getElementById("sync-tm-main").href = url;
+  if (opera) {
+    document.getElementById("sync-opera-note").hidden = false;
+    document.getElementById("sync-tm-main").textContent = "Get Tampermonkey Legacy";
+  }
+  document.getElementById("sync-copy").addEventListener("click", function () {
+    var t = document.getElementById("sync-url").textContent, b = this;
+    function done() { b.textContent = "Copied ✓"; setTimeout(function () { b.textContent = "Copy link"; }, 2000); }
+    if (navigator.clipboard) navigator.clipboard.writeText(t).then(done, function () {});
+  });
+})();
+
+})();
+// ---- TarmacSync ----
+(function () {
+
+// Step 4: put the plugin in the X-Plane folder the user picks (File System Access API: Chrome, Edge, Opera).
+// Firefox and Safari have no folder picker: they get the zip, which holds the same files.
+(function () {
+  var ZIP = "https://vpilotmcwillem.github.io/TarmacSync/TarmacSync_XPlane.zip", PREFIX = "Resources/plugins/PythonPlugins/";
+  var status = document.getElementById("sync-xp-status"), button = document.getElementById("sync-xp-choose");
+  if (!window.showDirectoryPicker) { document.getElementById("sync-xp-nopicker").hidden = false; document.getElementById("sync-xp-manual").open = true; return; }
+  document.getElementById("sync-xp-pick").hidden = false;
+  var manual = document.getElementById("sync-xp-manual");
+  manual.hidden = true;   // with a folder picker the zip only shows after something went wrong
+
+  function say(text) { status.hidden = false; status.textContent = text; }
+  function fail(text) { var e = new Error(text); e.forUser = true; return e; }
+
+  async function has(dir, name, kind) {
+    try { await (kind === "file" ? dir.getFileHandle(name) : dir.getDirectoryHandle(name)); return true; }
+    catch (e) { if (e.name === "NotFoundError" || e.name === "TypeMismatchError") return false; throw e; }
+  }
+
+  async function check(root) {
+    var app = await has(root, "X-Plane.exe", "file") || await has(root, "X-Plane.app", "dir") || await has(root, "X-Plane-x86_64", "file");
+    if (!app || !await has(root, "Resources", "dir")) throw fail("“" + root.name + "” is not the X-Plane folder. Choose the folder with the X-Plane app in it.");
+    if (await has(root, "Log.txt", "file")) {
+      var head = await (await (await root.getFileHandle("Log.txt")).getFile()).slice(0, 400).text(), m = /X-Plane (\d+)\./.exec(head);
+      if (m && Number(m[1]) < 12) throw fail("This is X-Plane " + m[1] + ". TarmacSync needs X-Plane 12.");
+    }
+    var resources = await root.getDirectoryHandle("Resources");
+    if (!await has(resources, "plugins", "dir")) throw fail("The folder Resources/plugins is missing in “" + root.name + "”.");
+    if (!await has(await resources.getDirectoryHandle("plugins"), "XPPython3", "dir")) throw fail("XPPython3 is not installed yet. Install it first (link above), then choose the folder again. Nothing has been changed.");
+  }
+
+  // Reads the zip with the browser's own inflate; every path must stay inside PythonPlugins.
+  async function unzip(buffer) {
+    var v = new DataView(buffer), end = buffer.byteLength - 22, files = [];
+    while (end >= 0 && v.getUint32(end, true) !== 0x06054b50) end--;
+    if (end < 0) throw new Error("bad zip");
+    for (var i = 0, p = v.getUint32(end + 16, true), n = v.getUint16(end + 10, true); i < n; i++) {
+      var method = v.getUint16(p + 10, true), packed = v.getUint32(p + 20, true), size = v.getUint32(p + 24, true);
+      var nameLen = v.getUint16(p + 28, true), at = v.getUint32(p + 42, true);
+      var name = new TextDecoder().decode(new Uint8Array(buffer, p + 46, nameLen));
+      p += 46 + nameLen + v.getUint16(p + 30, true) + v.getUint16(p + 32, true);
+      if (name.endsWith("/")) continue;
+      if (name.indexOf(PREFIX) !== 0 || name.split("/").indexOf("..") >= 0) throw new Error("unexpected path " + name);
+      var start = at + 30 + v.getUint16(at + 26, true) + v.getUint16(at + 28, true);
+      var data = new Blob([new Uint8Array(buffer, start, packed)]);
+      if (method === 8) data = await new Response(data.stream().pipeThrough(new DecompressionStream("deflate-raw"))).blob();
+      if (data.size !== size) throw new Error("damaged file " + name);
+      files.push({ path: name, data: data });
+    }
+    return files;
+  }
+
+  async function write(root, file) {
+    var parts = file.path.split("/"), name = parts.pop(), dir = root;
+    for (var part of parts) dir = await dir.getDirectoryHandle(part, { create: true });
+    var out = await (await dir.getFileHandle(name, { create: true })).createWritable();
+    await out.write(file.data);
+    await out.close();
+  }
+
+  button.addEventListener("click", async function () {
+    var root;
+    try { root = await window.showDirectoryPicker({ id: "xplane", mode: "readwrite" }); }
+    catch (e) { if (e.name !== "AbortError") { manual.hidden = false; say("The browser could not open that folder. Use the zip file below."); } return; }
+    button.disabled = true;
+    try {
+      say("Checking the folder…");
+      await check(root);
+      say("Downloading TarmacSync…");
+      var r = await fetch(ZIP, { cache: "no-cache" });
+      if (!r.ok) throw fail("The plugin could not be downloaded. Try again later. Nothing has been changed.");
+      var files = await unzip(await r.arrayBuffer());
+      for (var i = 0; i < files.length; i++) { say("Installing " + (i + 1) + " of " + files.length + "…"); await write(root, files[i]); }
+      say("Done ✓ TarmacSync is installed. Start X-Plane and open Plugins → TarmacSync → Settings.");
+    } catch (e) {
+      console.error(e);
+      manual.hidden = false;
+      say(e.forUser ? e.message : "Installing did not finish (" + e.message + "). Close X-Plane and try again, or use the zip file below.");
+    } finally { button.disabled = false; }
+  });
+})();
+
+})();
+// ---- TarmacPilot ----
+(function () {
+
+// Step 2: put TarmacPilot in the X-Plane folder the user picks (File System Access API: Chrome, Edge, Opera).
+// Firefox and Safari have no folder picker: they get the zip, which holds the same files.
+(function () {
+  var ZIP = "https://vpilotmcwillem.github.io/TarmacPilot/download/TarmacPilot_INSTALL.zip", TARGET = "Resources/plugins/PythonPlugins/";
+  var status = document.getElementById("pilot-xp-status"), button = document.getElementById("pilot-xp-choose");
+  if (!window.showDirectoryPicker) { document.getElementById("pilot-xp-nopicker").hidden = false; document.getElementById("pilot-xp-manual").open = true; return; }
+  document.getElementById("pilot-xp-pick").hidden = false;
+  var manual = document.getElementById("pilot-xp-manual");
+  manual.hidden = true;   // with a folder picker the zip only shows after something went wrong
+
+  function say(text) { status.hidden = false; status.textContent = text; }
+  function fail(text) { var e = new Error(text); e.forUser = true; return e; }
+
+  async function has(dir, name, kind) {
+    try { await (kind === "file" ? dir.getFileHandle(name) : dir.getDirectoryHandle(name)); return true; }
+    catch (e) { if (e.name === "NotFoundError" || e.name === "TypeMismatchError") return false; throw e; }
+  }
+
+  // Looks only. Throws a message for the user when this is not X-Plane 12 with XPPython3. Nothing is written.
+  async function check(root) {
+    var app = await has(root, "X-Plane.exe", "file") || await has(root, "X-Plane.app", "dir") || await has(root, "X-Plane-x86_64", "file");
+    if (!app || !await has(root, "Resources", "dir")) throw fail("“" + root.name + "” is not the X-Plane folder. Choose the folder with the X-Plane app in it.");
+    if (await has(root, "Log.txt", "file")) {
+      var head = await (await (await root.getFileHandle("Log.txt")).getFile()).slice(0, 400).text(), m = /X-Plane (\d+)\./.exec(head);
+      if (m && Number(m[1]) < 12) throw fail("This is X-Plane " + m[1] + ". TarmacPilot needs X-Plane 12.");
+    }
+    var resources = await root.getDirectoryHandle("Resources");
+    if (!await has(resources, "plugins", "dir")) throw fail("The folder Resources/plugins is missing in “" + root.name + "”.");
+    if (!await has(await resources.getDirectoryHandle("plugins"), "XPPython3", "dir")) throw fail("XPPython3 is not installed yet. Install it first (step 1), then choose the folder again. Nothing has been changed.");
+  }
+
+  // Reads the zip with the browser's own inflate; only PI_TarmacPilot.py and the TarmacPilot folder are accepted.
+  async function unzip(buffer) {
+    var v = new DataView(buffer), end = buffer.byteLength - 22, files = [];
+    while (end >= 0 && v.getUint32(end, true) !== 0x06054b50) end--;
+    if (end < 0) throw new Error("bad zip");
+    for (var i = 0, p = v.getUint32(end + 16, true), n = v.getUint16(end + 10, true); i < n; i++) {
+      var method = v.getUint16(p + 10, true), packed = v.getUint32(p + 20, true), size = v.getUint32(p + 24, true);
+      var nameLen = v.getUint16(p + 28, true), at = v.getUint32(p + 42, true);
+      var name = new TextDecoder().decode(new Uint8Array(buffer, p + 46, nameLen));
+      p += 46 + nameLen + v.getUint16(p + 30, true) + v.getUint16(p + 32, true);
+      if (name.endsWith("/")) continue;
+      if ((name !== "PI_TarmacPilot.py" && name.indexOf("TarmacPilot/") !== 0) || name.split("/").indexOf("..") >= 0) throw new Error("unexpected path " + name);
+      var start = at + 30 + v.getUint16(at + 26, true) + v.getUint16(at + 28, true);
+      var data = new Blob([new Uint8Array(buffer, start, packed)]);
+      if (method === 8) data = await new Response(data.stream().pipeThrough(new DecompressionStream("deflate-raw"))).blob();
+      if (data.size !== size) throw new Error("damaged file " + name);
+      files.push({ path: TARGET + name, data: data });
+    }
+    return files;
+  }
+
+  // Writes one file.
+  async function write(root, file) {
+    var parts = file.path.split("/"), name = parts.pop(), dir = root;
+    for (var part of parts) dir = await dir.getDirectoryHandle(part, { create: true });
+    var out = await (await dir.getFileHandle(name, { create: true })).createWritable();
+    await out.write(file.data);
+    await out.close();
+  }
+
+  button.addEventListener("click", async function () {
+    var root;
+    try { root = await window.showDirectoryPicker({ id: "xplane", mode: "readwrite" }); }
+    catch (e) { if (e.name !== "AbortError") { manual.hidden = false; say("The browser could not open that folder. Use the zip file below."); } return; }
+    button.disabled = true;
+    try {
+      say("Checking the folder…");
+      await check(root);
+      say("Downloading TarmacPilot…");
+      var r = await fetch(ZIP, { cache: "no-cache" });
+      if (!r.ok) throw fail("TarmacPilot could not be downloaded. Try again later. Nothing has been changed.");
+      var files = await unzip(await r.arrayBuffer());
+      for (var i = 0; i < files.length; i++) { say("Installing " + (i + 1) + " of " + files.length + "…"); await write(root, files[i]); }
+      var old = false, dir = root;
+      for (var part of TARGET.split("/").filter(Boolean)) dir = await dir.getDirectoryHandle(part);
+      old = await has(dir, "PI_ACTaxi.py", "file");
+      say("Done ✓ TarmacPilot is installed. Start X-Plane 12, then choose Plugins → TarmacPilot." +
+          (old ? " Remove the old PI_ACTaxi.py from PythonPlugins first, or both plugins would steer at the same time." : ""));
+    } catch (e) {
+      console.error(e);
+      manual.hidden = false;
+      say(e.forUser ? e.message : "Installing did not finish (" + e.message + "). Close X-Plane and try again, or use the zip file below.");
+    } finally { button.disabled = false; }
+  });
+})();
+
+})();
+</script>
+</body>
+</html>
