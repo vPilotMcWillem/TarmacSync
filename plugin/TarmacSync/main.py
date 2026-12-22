@@ -187,7 +187,7 @@ BAR_FONT = 130                      # text size in percent of the bar (settings:
 BAR_FONT_MIN, BAR_FONT_MAX = 50, 200
 BAR_GRIP_PX = 16                    # the bottom right corner resizes the bar (as TarmacPilot's wayfinder)
 BAR_BTN_PX = 16                     # the x and - buttons are at least this big (a very small bar: as big as fits)
-BAR_TILE = 64                       # the minimised bar: a square with the icon, the same size for both bars
+BAR_TILE = 60                       # the minimised bar: a square with the icon, the same size for both bars
 BAR_CLICK_PX = 4                    # the mouse may move this much and it is still a click on the square
 BAR_OPACITY = 92                    # background, percent (settings: Taxi bar opacity)
 
