@@ -33,7 +33,7 @@ except ImportError:                                 # outside X-Plane (tests)
 
 from .TarmacSync_lib import aptdata, standalone, settings_ui
 
-VERSION = "1.2.5"
+VERSION = "1.2.6"
 NAME = "TarmacSync"
 HOST = "127.0.0.1"
 PORT = 8737
@@ -47,7 +47,7 @@ RETRY_S = 5.0                                       # a broken SimBrief download
 TP_PLUGIN = next((p for p in (os.path.join(os.path.dirname(HERE), *d, "PI_TarmacPilot.py") for d in ((), ("PythonPlugins",))) if os.path.isfile(p)),
                  os.path.join(os.path.dirname(HERE), "PI_TarmacPilot.py"))     # next to this folder, or in PythonPlugins
 OWN_KEYS = ("simbrief_id", "port", "host", "sim_bar", "tarmacpilot", "bar_opacity", "bar_geo", "bar_font",
-            "flight_bar", "fbar_opacity", "fbar_geo", "fbar_font")
+            "flight_bar", "fbar_opacity", "fbar_geo", "fbar_font", "bar_min", "fbar_min")
 
 
 # ---------------------------------------------------------------- flight plan (SimBrief OFP)
@@ -186,6 +186,9 @@ BAR_MIN_W, BAR_MIN_H = 100, int(round(BAR_H * BAR_MIN_SCALE))
 BAR_FONT = 130                      # text size in percent of the bar (settings: Taxi bar text size); scales with the bar
 BAR_FONT_MIN, BAR_FONT_MAX = 50, 200
 BAR_GRIP_PX = 16                    # the bottom right corner resizes the bar (as TarmacPilot's wayfinder)
+BAR_BTN_PX = 16                     # the x and - buttons are at least this big (a very small bar: as big as fits)
+BAR_TILE_MIN, BAR_TILE_MAX = 40, 64  # the minimised bar: a square with the icon
+BAR_CLICK_PX = 4                    # the mouse may move this much and it is still a click on the square
 BAR_OPACITY = 92                    # background, percent (settings: Taxi bar opacity)
 
 
@@ -238,6 +241,57 @@ def draw_xp_icon(dl, c, ix, iy, size):
 def on_bar_grip(mouse, geo):
     """Is the mouse (x, y) on the resize corner (bottom right) of the bar (left, top, right, bottom)?"""
     return geo[2] - BAR_GRIP_PX <= mouse[0] <= geo[2] + 2 and geo[3] - 2 <= mouse[1] <= geo[3] + BAR_GRIP_PX
+
+
+def bar_controls(h):
+    """The left column of a bar of height h, from its top left corner (y down): the boxes (x0, y0, x1, y1) of the
+    close and minimise button, and below them the icon (x, y, size). Drawing and clicking both use this."""
+    col, pad = h * 0.78, h * 0.11
+    size = min(max(BAR_BTN_PX, h * 0.2), col * 0.46)
+    gap, top = col * 0.08, h * 0.09
+    x2 = pad + size + gap
+    iy = top + size + gap
+    isz = h - iy - h * 0.09
+    return {"close": (pad, top, pad + size, top + size), "min": (x2, top, x2 + size, top + size),
+            "icon": (pad + (col - isz) / 2.0, iy, isz)}
+
+
+def on_bar_button(mouse, geo):
+    """"close", "min" or None: the button under the mouse (both in X-Plane coordinates, y up)."""
+    x, y = mouse[0] - geo[0], geo[1] - mouse[1]
+    boxes = bar_controls(geo[1] - geo[3])
+    return next((k for k in ("close", "min") if boxes[k][0] <= x <= boxes[k][2] and boxes[k][1] <= y <= boxes[k][3]), None)
+
+
+def draw_bar_buttons(imgui, wid):
+    """The x and - at the top left of a bar; the one under the mouse lights up."""
+    dl, c = imgui.get_window_draw_list(), imgui.get_color_u32_rgba
+    wx, wy = imgui.get_window_position()
+    boxes = bar_controls(imgui.get_window_size()[1])
+    over = on_bar_button(xp.getMouseLocationGlobal(), xp.getWindowGeometry(wid)) if imgui.is_window_hovered() else None
+    for name in ("close", "min"):
+        x0, y0, x1, y1 = boxes[name]
+        x0, y0, x1, y1 = wx + x0, wy + y0, wx + x1, wy + y1
+        size, hot = x1 - x0, name == over
+        dl.add_rect_filled(x0, y0, x1, y1, c(*(BAR_SLATE if hot else BAR_DARK)), size * 0.25)
+        dl.add_rect(x0, y0, x1, y1, c(*(BAR_BLUE if hot else BAR_SLATE)), size * 0.25, 0, 1.0)
+        col, th, m = c(*(BAR_INK if hot else BAR_GREY)), max(1.5, size * 0.1), size * 0.3
+        if name == "close":
+            dl.add_line(x0 + m, y0 + m, x1 - m, y1 - m, col, th)
+            dl.add_line(x0 + m, y1 - m, x1 - m, y0 + m, col, th)
+        else:
+            dl.add_line(x0 + m, (y0 + y1) / 2.0, x1 - m, (y0 + y1) / 2.0, col, th)
+
+
+def draw_bar_tile(imgui, opacity=BAR_OPACITY):
+    """The minimised bar: a small square with the TarmacSync icon."""
+    dl, c = imgui.get_window_draw_list(), imgui.get_color_u32_rgba
+    wx, wy = imgui.get_window_position()
+    size = min(imgui.get_window_size())
+    dl.add_rect_filled(wx, wy, wx + size, wy + size, c(*(BAR_NAVY[:3] + (max(0.0, min(1.0, opacity / 100.0)),))), size * 0.2)
+    pad = size * 0.1
+    draw_sync_icon(dl, c, wx + pad, wy + pad, size - 2 * pad)
+    dl.add_rect(wx, wy, wx + size, wy + size, c(*(BAR_BLUE if imgui.is_window_hovered() else BAR_EDGE)), size * 0.2, 0, 1.5)
 
 
 def draw_bar_grip(imgui):
@@ -320,7 +374,8 @@ def bar_frame(imgui, opacity, font):
 
     isz = h * 0.78                                  # TarmacSync on the left; right bottom a small "by TarmacXP"
     ipad = (h - isz) / 2.0
-    draw_sync_icon(dl, c, wx + ipad, wy + ipad, isz)
+    kx, ky, ksz = bar_controls(h)["icon"]           # below the x and - buttons
+    draw_sync_icon(dl, c, wx + kx, wy + ky, ksz)
     by = "by TarmacXP"                              # small, vertical along the right edge, turned clockwise
     th = imgui.calc_text_size("A")[1] * fs           # one text size for all text in the bars: fs
     if not text_cw(imgui, dl, wx + w - ipad - th / 2.0, wy + h / 2.0, by, c(*BAR_GREY), fs):
@@ -351,6 +406,23 @@ def bar_geo_parse(text, bounds):
     if r - l < BAR_MIN_W or t - b < BAR_MIN_H or r <= left + 40 or l >= right - 40 or t <= bottom + 20 or b >= top - 20:
         return None
     return l, t, r, b
+
+
+def bar_on_screen(geo, bounds):
+    """The same size, moved just far enough to be on the screen."""
+    l, t, r, b = geo
+    left, top, right, bottom = bounds
+    w, h = r - l, t - b
+    l = max(left, min(l, right - w))
+    t = min(top, max(t, bottom + h))
+    return l, t, l + w, t - h
+
+
+def bar_tile_geo(geo, bounds):
+    """The minimised bar: a square with its top left corner where that of the bar is."""
+    l, t, r, b = geo
+    size = max(BAR_TILE_MIN, min(BAR_TILE_MAX, t - b))
+    return bar_on_screen((l, t, l + size, t - size), bounds)
 
 
 def flight_fraction(togo_nm, total_nm):
@@ -433,26 +505,32 @@ def draw_flight_bar(imgui, d, opacity=BAR_OPACITY, font=BAR_FONT):
     dl.add_triangle_filled(px + 14 * s, ly, px - 9 * s, ly - 10 * s, px - 9 * s, ly + 10 * s, c(*BAR_INK))     # the aircraft
 
 
-def drag_step(imgui, wid, grab):
+def bar_mouse(imgui, wid, grab, tile=False):
     """As TarmacPilot's wayfinder: grab the bar anywhere to move it; the bottom right corner resizes it (everything
-    inside, the letters too, grows along). grab = state between frames (None, or mouse, geometry, corner); returns it."""
+    inside, the letters too, grows along). A button works when the mouse is pressed and released on it, and never drags.
+    The minimised bar (tile) is dragged too; a click on it opens the bar again.
+    grab = state between frames (None, or mouse, geometry, what). Returns grab, action ("close", "min", "open" or None)."""
     if grab is None:
         if imgui.is_mouse_clicked(0) and imgui.is_window_hovered():
             mouse, geo = tuple(xp.getMouseLocationGlobal()), tuple(xp.getWindowGeometry(wid))
-            return (mouse, geo, on_bar_grip(mouse, geo))
-        return None
-    if not imgui.is_mouse_down(0):
-        return None
-    (mx, my), (l, t, r, b), corner = grab
+            what = "tile" if tile else on_bar_button(mouse, geo) or ("corner" if on_bar_grip(mouse, geo) else "move")
+            return (mouse, geo, what), None
+        return None, None
+    (mx, my), (l, t, r, b), what = grab
     nx, ny = xp.getMouseLocationGlobal()
     dx, dy = nx - mx, ny - my
-    if corner:                                      # left and top stay, right and bottom follow the mouse
+    click = max(abs(dx), abs(dy)) <= BAR_CLICK_PX
+    if not imgui.is_mouse_down(0):
+        if what == "tile":
+            return None, "open" if click and tuple(xp.getWindowGeometry(wid)) == (l, t, r, b) else None
+        return None, what if what in ("close", "min") and on_bar_button((nx, ny), (l, t, r, b)) == what else None
+    if what == "corner":                            # left and top stay, right and bottom follow the mouse
         w = max(BAR_MIN_W, (r - l) + dx)
         h = max(BAR_MIN_H, (t - b) - dy)
         xp.setWindowGeometry(wid, l, t, l + w, t - h)
-    elif dx or dy:
+    elif (what == "move" and (dx or dy)) or (what == "tile" and not click):
         xp.setWindowGeometry(wid, l + dx, t + dy, r + dx, b + dy)
-    return grab
+    return grab, None
 
 
 def make_bar_window(draw, geo, what):
@@ -722,7 +800,8 @@ class PythonInterface:
                     "bar_font": _int(own.get("bar_font"), BAR_FONT, BAR_FONT_MIN, BAR_FONT_MAX),
                     "flight_bar": own.get("flight_bar", "0") == "1",
                     "fbar_opacity": _int(own.get("fbar_opacity"), BAR_OPACITY, 10, 100), "fbar_geo": own.get("fbar_geo", ""),
-                    "fbar_font": _int(own.get("fbar_font"), BAR_FONT, BAR_FONT_MIN, BAR_FONT_MAX)}
+                    "fbar_font": _int(own.get("fbar_font"), BAR_FONT, BAR_FONT_MIN, BAR_FONT_MAX),
+                    "bar_min": own.get("bar_min", "0") == "1", "fbar_min": own.get("fbar_min", "0") == "1"}
 
     def save_cfg(self, **values):
         try:
@@ -928,56 +1007,90 @@ class PythonInterface:
         """First start: half the screen wide, in the middle at the bottom."""
         return bar_geo_default(xp.getScreenBoundsGlobal())
 
-    def bar_geo_saved(self):
-        """The size and place the pilot gave it, as long as it is still on the screen."""
-        return bar_geo_parse(self.cfg.get("bar_geo"), xp.getScreenBoundsGlobal())
+    # -- both bars: p = "bar" (taxi bar) or "fbar" (flight bar), the first part of their names and settings
+    def bar_geo_full(self, p):
+        """The size and place the pilot gave the bar, as long as it is still on the screen; else the default."""
+        return bar_geo_parse(self.cfg.get(p + "_geo"), xp.getScreenBoundsGlobal()) or getattr(self, p + "_geo_default")()
 
-    def bar_make(self):
-        l, t, r, b = self.bar_geo_saved() or self.bar_geo_default()
-        self.bar_win = make_bar_window(self.bar_draw, (l, t, r, b), "taxi bar")
-        self.bar_geo_now = "%d %d %d %d" % (l, t, r, b)
+    def bar_geo_show(self, p):
+        """Where the window goes: the bar, or the small square when it is minimised."""
+        geo = self.bar_geo_full(p)
+        return bar_tile_geo(geo, xp.getScreenBoundsGlobal()) if self.cfg.get(p + "_min") else geo
 
-    def bar_drag(self, imgui):
-        self.bar_grab = drag_step(imgui, self.bar_win.windowID, self.bar_grab)
+    def bar_place(self, p):
+        geo = self.bar_geo_show(p)
+        xp.setWindowGeometry(getattr(self, p + "_win").windowID, *geo)
+        setattr(self, p + "_geo_now", "%d %d %d %d" % tuple(geo))
 
-    def bar_remember(self):
-        """Once a second: a new size or place is saved, so the next flight starts with it."""
+    def bar_remember(self, p):
+        """Once a second: a new size or place is saved, so the next flight starts with it. Of a minimised bar only the
+        place is new: the size of the square never replaces the size of the bar."""
         try:
-            geo = "%d %d %d %d" % tuple(xp.getWindowGeometry(self.bar_win.windowID))
+            geo = tuple(xp.getWindowGeometry(getattr(self, p + "_win").windowID))
         except Exception:                           # noqa
             return
-        if geo != self.bar_geo_now and self.bar_grab is None:
-            self.bar_geo_now = self.cfg["bar_geo"] = geo
-            self.save_cfg(bar_geo=geo)
+        now = "%d %d %d %d" % geo
+        if now == getattr(self, p + "_geo_now") or getattr(self, p + "_grab") is not None:
+            return
+        setattr(self, p + "_geo_now", now)
+        if self.cfg.get(p + "_min"):
+            l, t, r, b = self.bar_geo_full(p)
+            geo = (geo[0], geo[1], geo[0] + r - l, geo[1] - (t - b))
+        self.bar_geo_save(p, geo)
+
+    def bar_geo_save(self, p, geo):
+        self.cfg[p + "_geo"] = "%d %d %d %d" % tuple(geo)
+        self.save_cfg(**{p + "_geo": self.cfg[p + "_geo"]})
+
+    def bar_minimise(self, p, on):
+        self.bar_remember(p)                        # a move or resize of less than a second ago counts too
+        if not on:
+            self.bar_geo_save(p, bar_on_screen(self.bar_geo_full(p), xp.getScreenBoundsGlobal()))
+        self.cfg[p + "_min"] = on
+        self.save_cfg(**{p + "_min": "1" if on else "0"})
+        self.bar_place(p)
+
+    def bar_controls_draw(self, p, imgui):
+        """Mouse and buttons, after the bar itself is drawn. The x only switches the setting: the loop hides the window
+        (never do that inside its own draw callback)."""
+        win, tile = getattr(self, p + "_win"), bool(self.cfg.get(p + "_min"))
+        if not tile:
+            draw_bar_buttons(imgui, win.windowID)
+            draw_bar_grip(imgui)
+        grab, action = bar_mouse(imgui, win.windowID, getattr(self, p + "_grab"), tile)
+        setattr(self, p + "_grab", grab)
+        if action == "close":
+            self.bar_remember(p)
+            self.settings_act("sim_bar" if p == "bar" else "flight_bar", False)
+        elif action:
+            self.bar_minimise(p, action == "min")
+
+    def bar_make(self):
+        geo = self.bar_geo_show("bar")
+        self.bar_win = make_bar_window(self.bar_draw, geo, "taxi bar")
+        self.bar_geo_now = "%d %d %d %d" % tuple(geo)
 
     # -- flight bar (the sibling of the taxi bar: progress origin > destination; own settings, own place)
     def fbar_geo_default(self):
         """First start: at the top in the middle, so it does not cover the taxi bar at the bottom."""
         return bar_geo_default(xp.getScreenBoundsGlobal(), at_top=True)
 
-    def fbar_geo_saved(self):
-        return bar_geo_parse(self.cfg.get("fbar_geo"), xp.getScreenBoundsGlobal())
-
     def fbar_make(self):
-        l, t, r, b = self.fbar_geo_saved() or self.fbar_geo_default()
-        self.fbar_win = make_bar_window(self.fbar_draw, (l, t, r, b), "flight bar")
-        self.fbar_geo_now = "%d %d %d %d" % (l, t, r, b)
-
-    def fbar_remember(self):
-        try:
-            geo = "%d %d %d %d" % tuple(xp.getWindowGeometry(self.fbar_win.windowID))
-        except Exception:                           # noqa
-            return
-        if geo != self.fbar_geo_now and self.fbar_grab is None:
-            self.fbar_geo_now = self.cfg["fbar_geo"] = geo
-            self.save_cfg(fbar_geo=geo)
+        geo = self.bar_geo_show("fbar")
+        self.fbar_win = make_bar_window(self.fbar_draw, geo, "flight bar")
+        self.fbar_geo_now = "%d %d %d %d" % tuple(geo)
 
     def fbar_draw(self, windowID, refCon):
+        if not self.cfg.get("flight_bar"):          # just closed: nothing to see until the loop hides the window
+            return
         try:
             import imgui
-            draw_flight_bar(imgui, self.fbar_data, self.cfg.get("fbar_opacity", BAR_OPACITY), self.cfg.get("fbar_font", BAR_FONT))
-            self.fbar_grab = drag_step(imgui, self.fbar_win.windowID, self.fbar_grab)
-            draw_bar_grip(imgui)
+            opacity = self.cfg.get("fbar_opacity", BAR_OPACITY)
+            if self.cfg.get("fbar_min"):
+                draw_bar_tile(imgui, opacity)
+            else:
+                draw_flight_bar(imgui, self.fbar_data, opacity, self.cfg.get("fbar_font", BAR_FONT))
+            self.bar_controls_draw("fbar", imgui)
         except Exception as exc:                    # noqa - never break X-Plane over a picture
             print("TarmacSync: flight bar:", exc)
             self.cfg["flight_bar"] = False
@@ -1004,23 +1117,26 @@ class PythonInterface:
                 self.cfg["flight_bar"] = False
                 return
         if self.fbar_win is not None and self.fbar_shown:
-            self.fbar_remember()
+            self.bar_remember("fbar")
         if self.fbar_win is not None and show != self.fbar_shown:
             xp.setWindowIsVisible(self.fbar_win.windowID, 1 if show else 0)
             self.fbar_shown = show
 
     def bar_draw(self, windowID, refCon):
         t = self.bar_taxi
-        if not t:
+        if not t or not self.bar_wanted():
             return
         try:
             import imgui
+            if self.cfg.get("bar_min"):
+                draw_bar_tile(imgui, self.cfg.get("bar_opacity", BAR_OPACITY))
+                self.bar_controls_draw("bar", imgui)
+                return
             gs_ms = max(0.0, xp.getDataf(self.refs["gs"]))     # every frame: the bar moves with the aircraft
             extra = 0.0 if t.get("here") else min(30.0, gs_ms * max(0.0, time.time() - float(t.get("t", 0))))
             draw_taxi_bar(imgui, t, round(gs_ms * 3600 / NM), extra, self.cfg.get("bar_opacity", BAR_OPACITY),
                           self.cfg.get("bar_font", BAR_FONT))
-            self.bar_drag(imgui)
-            draw_bar_grip(imgui)
+            self.bar_controls_draw("bar", imgui)
         except Exception as exc:                    # noqa - never break X-Plane over a picture
             print("TarmacSync: taxi bar:", exc)
             self.bar_taxi = None
@@ -1078,7 +1194,7 @@ class PythonInterface:
                 self.cfg["sim_bar"] = False
                 return
         if self.bar_win is not None and self.bar_shown:
-            self.bar_remember()
+            self.bar_remember("bar")
         if self.bar_win is not None and show != self.bar_shown:
             xp.setWindowIsVisible(self.bar_win.windowID, 1 if show else 0)
             self.bar_shown = show
@@ -1169,12 +1285,10 @@ class PythonInterface:
         elif name == "bar_font_save":
             self.save_cfg(bar_font=str(self.cfg.get("bar_font", BAR_FONT)))
         elif name == "bar_reset":
-            self.cfg["bar_geo"] = ""
-            self.save_cfg(bar_geo="")
+            self.cfg.update(bar_geo="", bar_min=False)
+            self.save_cfg(bar_geo="", bar_min="0")
             if self.bar_win is not None:
-                l, t, r, b = self.bar_geo_default()
-                xp.setWindowGeometry(self.bar_win.windowID, l, t, r, b)
-                self.bar_geo_now = "%d %d %d %d" % (l, t, r, b)
+                self.bar_place("bar")
         elif name == "flight_bar":
             self.cfg["flight_bar"] = bool(value)
             self.save_cfg(flight_bar="1" if value else "0")
@@ -1188,12 +1302,10 @@ class PythonInterface:
         elif name == "fbar_font_save":
             self.save_cfg(fbar_font=str(self.cfg.get("fbar_font", BAR_FONT)))
         elif name == "fbar_reset":
-            self.cfg["fbar_geo"] = ""
-            self.save_cfg(fbar_geo="")
+            self.cfg.update(fbar_geo="", fbar_min=False)
+            self.save_cfg(fbar_geo="", fbar_min="0")
             if self.fbar_win is not None:
-                l, t, r, b = self.fbar_geo_default()
-                xp.setWindowGeometry(self.fbar_win.windowID, l, t, r, b)
-                self.fbar_geo_now = "%d %d %d %d" % (l, t, r, b)
+                self.bar_place("fbar")
         elif "." in name:
             side, field = name.split(".", 1)
             if side in ("dep", "arr"):

@@ -56,6 +56,9 @@
   .state:empty { display:none; }
   .state.ok { color:var(--text); } .state.need { color:var(--yellow); }
   #tx-step1 h2 { font-size:1.05rem; margin:0 0 10px; }
+  .suite { flex-wrap:wrap; }
+  .suite #tx-step1 { flex:1 1 460px; margin:0 0 0 24px; }
+  @media (max-width:900px) { .suite #tx-step1 { margin:8px 0 0; } }
   .pprow { display:flex; flex-wrap:wrap; align-items:center; gap:12px 24px; }
   .support .legal p { margin:0; color:var(--muted); }
   .support .legal p + p { margin-top:4px; }
@@ -104,7 +107,6 @@
   <header class="suite">
     <img class="icon" src="brand/TarmacXP_icon.svg" alt="">
     <img class="mark" src="brand/TarmacXP_wordmark_dark.svg" alt="TarmacXP">
-  </header>
   <section class="step" id="tx-step1" hidden>
     <h2>Step 1 · Choose your X-Plane 12 folder</h2>
     <p>Close X-Plane, click the button and choose your <strong>X-Plane 12</strong> folder, the one with the X-Plane app in it. Your browser asks for permission.
@@ -112,6 +114,7 @@
     <div class="row"><button class="btn" id="tx-choose" type="button">Choose X-Plane folder</button></div>
     <div class="note" id="tx-status" role="status" hidden></div>
   </section>
+  </header>
   <div class="layout">
   <div class="card" id="card-view">
   <div class="cardtop"><a class="guide" href="https://vpilotmcwillem.github.io/TarmacView/Scripts/TarmacView/TarmacView_Guide.pdf" target="_blank" rel="noopener"><img src="brand/guide_icon.svg" alt="">Guide (PDF)</a><label class="pick"><input type="checkbox" checked> Install</label></div>
