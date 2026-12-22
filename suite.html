@@ -43,6 +43,8 @@
   .intro .with span { border:1px solid var(--line); border-radius:999px; padding:2px 10px; font-size:.85rem; color:var(--muted); }
   .intro.off { opacity:.35; filter:grayscale(1); }
   .intro li.have, .step.have { opacity:.5; }
+  .intro .replaces { border-left:3px solid var(--yellow); padding:6px 10px; color:var(--text); background:var(--bg); border-radius:0 8px 8px 0; }
+  .intro .replaces a { color:var(--link); }
   .intro li.have::after, .step.have h2::after { content:" ✓ already installed"; color:var(--text); font-weight:600; }
   .cardtop { display:flex; align-items:center; justify-content:space-between; gap:8px; margin:0 0 8px; }
   .cardtop .pick { margin:0; }
@@ -202,6 +204,7 @@
   <aside class="intro" id="intro-sync" hidden>
     <h2>Your guide to real-world SimBrief data</h2>
     <p>Real flight numbers, gates and terminals from live AirLabs data, straight into your SimBrief plan.</p>
+    <p class="replaces">TarmacSync replaces <a href="https://forums.x-plane.org/files/file/100618-realflight-dispatcher-v210-rfd-for-simbrief/" target="_blank" rel="noopener">RFD – RealFlight Dispatcher for SimBrief</a>. It works the same.</p>
     <ul><li>What it fills in: Flight number, Arrival gate, Airline, Arrival terminal, Departure gate, Arrival stand (openSAM), Departure terminal, Baggage claim, Status &amp; delay</li><li>openSAM: docked at your real gate</li><li>Taxi bar and flight bar, live in X-Plane 12</li></ul>
     <h3>Needs</h3>
     <ul class="needs"><li data-need="xp12">X-Plane 12</li><li data-need="xpp">XPPython3 (for the taxi bar and the flight bar, step 4)</li></ul>
