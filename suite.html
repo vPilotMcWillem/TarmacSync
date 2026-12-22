@@ -149,8 +149,7 @@
   <section class="step">
     <h2><!-- icon:view --><svg aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512"><defs><linearGradient id="view-i3-bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#16243F"/><stop offset="1" stop-color="#0A0F1C"/></linearGradient><linearGradient id="view-i3-rt" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stop-color="#0FB5E8"/><stop offset="1" stop-color="#3D8BFF"/></linearGradient><filter id="view-i3-gl" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="8"/><feComponentTransfer result="b"><feFuncA type="linear" slope="1.7" intercept="-.5"/></feComponentTransfer><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter><clipPath id="view-i3-c"><rect width="512" height="512" rx="112"/></clipPath><radialGradient id="view-i3-fd" cx="256" cy="256" r="256" gradientUnits="userSpaceOnUse"><stop offset=".75" stop-color="#fff"/><stop offset=".97" stop-color="#000"/></radialGradient><filter id="view-i3-ko" x="-20%" y="-20%" width="140%" height="140%"><feMorphology in="SourceAlpha" operator="dilate" radius="8"/></filter><filter id="view-i3-sf"><feGaussianBlur stdDeviation=".6"/></filter><mask id="view-i3-m" maskUnits="userSpaceOnUse" x="0" y="0" width="512" height="512"><rect width="512" height="512" fill="url(#view-i3-fd)"/><g filter="url(#view-i3-ko)"><g filter="url(#view-i3-gl)"><path d="M150 150 A 150 110 0 0 1 362 150" fill="none" stroke="#FFB323" stroke-width="22" stroke-linecap="round"/><path d="M342 112 L 392 158 L 328 176 Z" fill="#FFB323" stroke="#FFB323" stroke-width="10" stroke-linejoin="round"/><path d="M86 300 Q 256 150 426 300 Q 256 450 86 300 Z" fill="none" stroke="#EDFAFF" stroke-width="28" stroke-linejoin="round"/><circle cx="256" cy="300" r="64" fill="url(#view-i3-rt)"/><circle cx="256" cy="300" r="26" fill="#0A0F1C"/></g></g></mask></defs><g clip-path="url(#view-i3-c)"><rect width="512" height="512" fill="url(#view-i3-bg)"/><g mask="url(#view-i3-m)" opacity=".9"><g filter="url(#view-i3-sf)"><path d="M0 560 C 140 288, 265 145, 560 110" fill="none" stroke="#FFB323" stroke-width="12"/><path d="M140 560 C 140 372, 335 285, 560 250" fill="none" stroke="#FFB323" stroke-width="12"/></g></g><g filter="url(#view-i3-gl)"><path d="M150 150 A 150 110 0 0 1 362 150" fill="none" stroke="#FFB323" stroke-width="22" stroke-linecap="round"/><path d="M342 112 L 392 158 L 328 176 Z" fill="#FFB323" stroke="#FFB323" stroke-width="10" stroke-linejoin="round"/><path d="M86 300 Q 256 150 426 300 Q 256 450 86 300 Z" fill="none" stroke="#EDFAFF" stroke-width="28" stroke-linejoin="round"/><circle cx="256" cy="300" r="64" fill="url(#view-i3-rt)"/><circle cx="256" cy="300" r="26" fill="#0A0F1C"/></g></g></svg><!-- /icon -->Step 2 · Install TarmacView</h2>
     <div id="view-xp-pick" hidden>
-      <p>Close X-Plane, click the button and choose your <strong>X-Plane 12</strong> folder, the one with the X-Plane app in it.
-         Your browser asks for permission. The page checks that it is X-Plane 12 with FlyWithLua NG, and only then
+      <p>Close X-Plane first. The button installs into the X-Plane 12 folder you chose in step 1. The page checks that it is X-Plane 12 with FlyWithLua NG, and only then
          writes TarmacView's own files into <code>Resources/plugins/FlyWithLua/Scripts</code>.
          An existing <code>TarmacView.ini</code> (your settings) is never overwritten.</p>
       <div class="row"><button class="btn" id="view-xp-choose" type="button">Choose X-Plane folder</button></div>
@@ -260,8 +259,7 @@
        <a href="https://xppython3.readthedocs.io/" target="_blank" rel="noopener" style="color:var(--link)">XPPython3</a> plugin. It works with the most common aircraft.</p>
     <div class="note">Works together with TarmacPilot: switch the taxi bar and the flight bar from the TarmacPilot settings (Integrations).</div>
     <div id="sync-xp-pick" hidden>
-      <p>Close X-Plane, click the button and choose your <strong>X-Plane 12</strong> folder, the one with the X-Plane app in it.
-         Your browser asks for permission; only TarmacSync's own files are written.</p>
+      <p>Close X-Plane first. The button installs into the X-Plane 12 folder you chose in step 1. Only TarmacSync's own files are written.</p>
       <div class="row"><button class="btn" id="sync-xp-choose" type="button">Choose X-Plane folder</button></div>
       <div class="note" id="sync-xp-status" role="status" hidden></div>
     </div>
@@ -323,8 +321,7 @@
   <section class="step">
     <h2><!-- icon:pilot --><svg aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512"><defs><linearGradient id="pilot-i3-bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#16243F"/><stop offset="1" stop-color="#0A0F1C"/></linearGradient><linearGradient id="pilot-i3-rt" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stop-color="#0FB5E8"/><stop offset="1" stop-color="#3D8BFF"/></linearGradient><filter id="pilot-i3-gl" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="8"/><feComponentTransfer result="b"><feFuncA type="linear" slope="1.7" intercept="-.5"/></feComponentTransfer><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter><clipPath id="pilot-i3-c"><rect width="512" height="512" rx="112"/></clipPath><radialGradient id="pilot-i3-fd" cx="256" cy="256" r="256" gradientUnits="userSpaceOnUse"><stop offset=".75" stop-color="#fff"/><stop offset=".97" stop-color="#000"/></radialGradient><filter id="pilot-i3-ko" x="-20%" y="-20%" width="140%" height="140%"><feMorphology in="SourceAlpha" operator="dilate" radius="8"/></filter><filter id="pilot-i3-sf"><feGaussianBlur stdDeviation=".6"/></filter><mask id="pilot-i3-m" maskUnits="userSpaceOnUse" x="0" y="0" width="512" height="512"><rect width="512" height="512" fill="url(#pilot-i3-fd)"/><g filter="url(#pilot-i3-ko)"><path d="M70 560 C 140 330, 300 215, 560 180" fill="none" stroke="#FFB323" stroke-width="12" stroke-dasharray="30 20" stroke-linecap="round"/><path d="M70 560 C 140 330, 300 215, 560 180" fill="none" stroke="url(#pilot-i3-rt)" stroke-width="26" stroke-linecap="round" stroke-dasharray="0 390 3000" filter="url(#pilot-i3-gl)"/><g transform="translate(253.6 289.6) rotate(54.2) scale(1.15)" fill="#EDFAFF" filter="url(#pilot-i3-gl)"><path d="M0 -62 C 7 -62 9 -52 9 -42 L 9 -14 L 62 14 L 62 26 L 9 12 L 8 40 L 24 52 L 24 61 L 0 55 L -24 61 L -24 52 L -8 40 L -9 12 L -62 26 L -62 14 L -9 -14 L -9 -42 C -9 -52 -7 -62 0 -62 Z"/></g></g></mask></defs><g clip-path="url(#pilot-i3-c)"><rect width="512" height="512" fill="url(#pilot-i3-bg)"/><g mask="url(#pilot-i3-m)" opacity=".9"><g filter="url(#pilot-i3-sf)"><path d="M0 560 C 140 288, 265 145, 560 110" fill="none" stroke="#FFB323" stroke-width="12"/><path d="M140 560 C 140 372, 335 285, 560 250" fill="none" stroke="#FFB323" stroke-width="12"/></g></g><path d="M70 560 C 140 330, 300 215, 560 180" fill="none" stroke="#FFB323" stroke-width="12" stroke-dasharray="30 20" stroke-linecap="round"/><path d="M70 560 C 140 330, 300 215, 560 180" fill="none" stroke="url(#pilot-i3-rt)" stroke-width="26" stroke-linecap="round" stroke-dasharray="0 390 3000" filter="url(#pilot-i3-gl)"/><g transform="translate(253.6 289.6) rotate(54.2) scale(1.15)" fill="#EDFAFF" filter="url(#pilot-i3-gl)"><path d="M0 -62 C 7 -62 9 -52 9 -42 L 9 -14 L 62 14 L 62 26 L 9 12 L 8 40 L 24 52 L 24 61 L 0 55 L -24 61 L -24 52 L -8 40 L -9 12 L -62 26 L -62 14 L -9 -14 L -9 -42 C -9 -52 -7 -62 0 -62 Z"/></g></g></svg><!-- /icon -->Step 2 · Install TarmacPilot</h2>
     <div id="pilot-xp-pick" hidden>
-      <p>Close X-Plane, click the button and choose your <strong>X-Plane 12</strong> folder, the one with the X-Plane app in it.
-         Your browser asks for permission. The page checks that it is X-Plane 12 with XPPython3, and only then
+      <p>Close X-Plane first. The button installs into the X-Plane 12 folder you chose in step 1. The page checks that it is X-Plane 12 with XPPython3, and only then
          writes TarmacPilot's own files into <code>Resources/plugins/PythonPlugins</code>.
          Updating works the same way; your settings are kept.</p>
       <div class="row"><button class="btn" id="pilot-xp-choose" type="button">Choose X-Plane folder</button></div>
@@ -378,6 +375,13 @@
   var button = document.getElementById("tx-choose"), status = document.getElementById("tx-status");
   if (!window.showDirectoryPicker) return;
   document.getElementById("tx-step1").hidden = false;
+  // De map kies je alleen in stap 1; de knop per product installeert in die map.
+  var NAMES = { view: "TarmacView", sync: "TarmacSync", pilot: "TarmacPilot" };
+  var installs = document.querySelectorAll('[id$="-xp-choose"]');
+  installs.forEach(function (b) {
+    b.textContent = "Install " + NAMES[b.id.split("-")[0]];
+    b.disabled = true; b.title = "Choose your X-Plane folder in step 1 first";
+  });
   function say(t) { status.hidden = false; status.textContent = t; }
   async function dir(d, name) { try { return await d.getDirectoryHandle(name); } catch (e) { return null; } }
   async function file(d, name) { try { await d.getFileHandle(name); return true; } catch (e) { return false; } }
@@ -412,7 +416,7 @@
     window.TXroot = root;
     await window.TXscan();
     say("✓ " + root.name + " chosen. Each tool below shows what is installed. The install buttons now use this folder.");
-    document.querySelectorAll('[id$="-xp-choose"]').forEach(function (b) { b.textContent = "Install into " + root.name; });
+    installs.forEach(function (b) { b.disabled = false; b.title = ""; });
   });
 })();
 // Install: uitgevinkt = kolom grijs
