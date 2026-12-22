@@ -19,7 +19,7 @@
   .pick { display:flex; justify-content:flex-end; align-items:center; gap:8px; margin:0 0 8px; color:var(--muted); font-weight:600; cursor:pointer; user-select:none; }
   .pick input { width:20px; height:20px; accent-color:var(--accent); cursor:pointer; }
   .pick input:focus-visible { outline:2px solid var(--yellow); outline-offset:2px; }
-  .layout { display:grid; grid-template-columns:minmax(320px, 440px) minmax(0, 1fr); grid-template-rows:auto auto auto 1fr; gap:16px 28px; align-items:start; }
+  .layout { display:grid; grid-template-columns:minmax(300px, 400px) minmax(0, 1fr) minmax(240px, 320px); grid-template-rows:auto auto auto 1fr; gap:16px 28px; align-items:start; }
   .card { min-width:0; grid-column:1; background:var(--card); border:1px solid var(--line); border-radius:12px; padding:14px 16px 16px; }
   .card.active { border-color:var(--yellow); }
   .card header { flex-wrap:wrap; margin:0; padding:0; border:0; }
@@ -31,7 +31,17 @@
   .open:focus-visible { outline:2px solid var(--yellow); outline-offset:4px; }
   .open::after { content:"›"; position:absolute; right:4px; top:50%; transform:translateY(-50%); font-size:2rem; line-height:1; color:var(--muted); }
   .card.active .open::after { color:var(--yellow); }
-  .panel { grid-column:2; grid-row:1 / 5; min-width:0; max-width:720px; }
+  .panel { grid-column:2; grid-row:1 / 5; min-width:0; }
+  .intro { grid-column:3; grid-row:1 / 5; min-width:0; background:var(--card); border:1px solid var(--line); border-radius:12px; padding:18px; }
+  .intro h2 { font-size:1.15rem; margin:0 0 6px; }
+  .intro > p { margin:0 0 12px; color:var(--muted); }
+  .intro ul { margin:0 0 14px; padding-left:20px; }
+  .intro li { padding:3px 0; }
+  .intro li::marker { color:var(--yellow); }
+  .intro h3 { font-size:.8rem; letter-spacing:.06em; text-transform:uppercase; color:var(--muted); margin:0 0 8px; }
+  .intro .with { display:flex; flex-wrap:wrap; gap:6px; }
+  .intro .with span { border:1px solid var(--line); border-radius:999px; padding:2px 10px; font-size:.85rem; color:var(--muted); }
+  .intro.off { opacity:.35; filter:grayscale(1); }
   .cardtop { display:flex; align-items:center; justify-content:space-between; gap:8px; margin:0 0 8px; }
   .cardtop .pick { margin:0; }
   .guide { color:var(--link); font-weight:600; }
@@ -46,7 +56,7 @@
     .layout { grid-template-columns:minmax(0, 1fr); grid-template-rows:none; }
     .suite img.icon { width:64px; height:64px; }
     .suite img.mark { height:64px; max-width:calc(100% - 80px); }
-    .card, .panel { grid-column:1; grid-row:auto; }
+    .card, .panel, .intro { grid-column:1; grid-row:auto; }
     .open::after { transform:translateY(-50%) rotate(90deg); }
   }
   header { display:flex; align-items:center; gap:16px; margin:0 0 24px; padding-bottom:20px; border-bottom:2px dashed var(--yellow); }
@@ -97,6 +107,13 @@
   </header>
   </div>
   </div>
+  <aside class="intro" id="intro-view" hidden>
+    <h2>Look into the turn, wherever you taxi</h2>
+    <p>Your cockpit view follows every turn on the ground. The most common aircraft, any controls, no setup.</p>
+    <ul><li>What it follows: Yaw axis (pedals, twist stick), Tiller axis, Nosewheel angle, Actual turn rate (automatic)</li><li>Looks into the turn</li><li>Straight on the runway</li><li>Friendly to head tracking</li><li>Common aircraft</li></ul>
+    <h3>Works with</h3>
+    <div class="with"><span>FlyWithLua NG</span><span>X-Plane 12</span><span>X-Camera</span><span>Head tracking</span></div>
+  </aside>
   <div class="panel" id="panel-view" hidden>
 
 
@@ -165,6 +182,13 @@
   </header>
   </div>
   </div>
+  <aside class="intro" id="intro-sync" hidden>
+    <h2>Your guide to real-world SimBrief data</h2>
+    <p>Real flight numbers, gates and terminals from live AirLabs data, straight into your SimBrief plan.</p>
+    <ul><li>What it fills in: Flight number, Arrival gate, Airline, Arrival terminal, Departure gate, Arrival stand (openSAM), Departure terminal, Baggage claim, Status &amp; delay</li><li>openSAM: docked at your real gate</li><li>Taxi bar and flight bar, live in X-Plane 12</li></ul>
+    <h3>Works with</h3>
+    <div class="with"><span>AirLabs API</span><span>SimBrief</span><span>openSAM</span><span>X-Plane 12</span></div>
+  </aside>
   <div class="panel" id="panel-sync" hidden>
 
 
@@ -253,6 +277,13 @@
   </header>
   </div>
   </div>
+  <aside class="intro off" id="intro-pilot" hidden>
+    <h2>Autonomous Taxi Drive · #ATD</h2>
+    <p>An ATD plans the route, shows the blue line, steers and keeps the taxi speed: from your stand to the runway and back. You stay the captain.</p>
+    <ul><li>Finds the way</li><li>Blue line on the ground</li><li>Steers and keeps speed</li><li>Stops before a runway</li><li>Follows traffic</li><li>Watches the apron</li><li>Brings you to your stand</li><li>Always yours to take over</li></ul>
+    <h3>Works with</h3>
+    <div class="with"><span>X-Plane 12</span><span>XPPython3</span><span>Most common aircraft</span><span>SimBrief</span><span>openSAM</span></div>
+  </aside>
   <div class="panel off" id="panel-pilot" hidden inert>
 
 
@@ -316,7 +347,7 @@
     <img class="badge" src="https://vpilotmcwillem.github.io/TarmacSync/docs/Willem_badge.jpg" width="88" height="88" alt="Dutch Virtual Pilot McWillem, EHAM: the maker's own badge">
     <div>
       <p><svg class="dn" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512"><defs><linearGradient id="sup-dn-bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#16243F"/><stop offset="1" stop-color="#0A0F1C"/></linearGradient><filter id="sup-dn-gl" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="7" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter><clipPath id="sup-dn-c"><rect width="512" height="512" rx="112"/></clipPath></defs><g clip-path="url(#sup-dn-c)"><rect width="512" height="512" fill="url(#sup-dn-bg)"/><path d="M256 402 C 140 326, 96 266, 96 200 C 96 146, 138 108, 186 108 C 218 108, 242 126, 256 154 C 270 126, 294 108, 326 108 C 374 108, 416 146, 416 200 C 416 266, 372 326, 256 402 Z" fill="none" stroke="#EDFAFF" stroke-width="26" stroke-linecap="round" stroke-linejoin="round" filter="url(#sup-dn-gl)"/><circle cx="256" cy="238" r="34" fill="#FFB323" filter="url(#sup-dn-gl)"/></g><rect x="1.5" y="1.5" width="509" height="509" rx="110" fill="none" stroke="#2C4170" stroke-width="3"/></svg>TarmacXP is free, and I make it in my own time. If it helps you, would you consider a small donation? It is much appreciated, and it keeps the Tarmac tools going. Thank you!</p>
-      <div class="pprow"><a class="pp" href="https://paypal.me/WillemvandenBerg" target="_blank" rel="noopener"><img src="https://vpilotmcwillem.github.io/TarmacSync/docs/TarmacSync_donate.png" alt="Donate with PayPal"></a><div class="legal"><p>TarmacPilot, TarmacSync and TarmacView are open source under the <a href="https://www.mozilla.org/MPL/2.0/" target="_blank" rel="noopener" style="color:var(--link)">Mozilla Public License 2.0</a>.</p><p>TarmacView, TarmacSync and TarmacPilot are in the SkunkCrafts Updater, which keeps them up to date.</p><p>TarmacPilot and TarmacSync work with SimBrief and openSAM: openSAM gives docking guidance at the gate, TarmacSync fills in your arrival stand for it.</p></div></div>
+      <div class="pprow"><a class="pp" href="https://paypal.me/WillemvandenBerg" target="_blank" rel="noopener"><img src="https://vpilotmcwillem.github.io/TarmacSync/docs/TarmacSync_donate.png" alt="Donate with PayPal"></a><div class="legal"><p>TarmacPilot, TarmacSync and TarmacView are open source under the <a href="https://www.mozilla.org/MPL/2.0/" target="_blank" rel="noopener" style="color:var(--link)">Mozilla Public License 2.0</a>.</p><p>TarmacView, TarmacSync and TarmacPilot are in the SkunkCrafts Updater, which keeps them up to date.</p></div></div>
     </div>
   </footer>
 </main>
@@ -331,6 +362,7 @@ window.TXupdate = function () {
     card.classList.toggle("off", !b.checked);
     panel.classList.toggle("off", !b.checked);
     panel.inert = !b.checked;
+    document.getElementById(card.id.replace("card-", "intro-")).classList.toggle("off", !b.checked);
   });
 };
 // Klik op een product: zijn stappen klappen rechts uit (op een telefoon eronder).
@@ -340,6 +372,7 @@ window.TXshow = function (p) {
     card.classList.toggle("active", me);
     card.querySelector(".open").setAttribute("aria-expanded", me ? "true" : "false");
     panel.hidden = !me;
+    document.getElementById(card.id.replace("card-", "intro-")).hidden = !me;
   });
 };
 document.querySelectorAll(".open").forEach(function (o) {
