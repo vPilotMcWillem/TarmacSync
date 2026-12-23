@@ -111,7 +111,7 @@ def main(brand):
     icons = dict(ICONS, **EXTRA)
     page = re.sub(r"\{\{icon:(\w+)\}\}", lambda m: uri(os.path.join(brand, icons[m.group(1)])) if m.group(1) in icons else m.group(0), page)
     page = page.replace("{{wordmark}}", uri(os.path.join(brand, WORDMARK)))
-    chrome(page, "--window-size=1680,1254", "--force-device-scale-factor=2", "--screenshot=" + os.path.join(SHOT, "TarmacSync_Infographic.png"))
+    chrome(page, "--window-size=1680,1400", "--force-device-scale-factor=2", "--screenshot=" + os.path.join(SHOT, "TarmacSync_Infographic.png"))
 
     with open(os.path.join(DOC, "TarmacSync_MANUAL.md"), encoding="utf-8") as fh:
         md = markdown.Markdown(extensions=["tables", "fenced_code", "toc", "sane_lists"], extension_configs={"toc": {"toc_depth": "2-3"}}, tab_length=3)
