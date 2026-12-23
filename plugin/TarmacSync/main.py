@@ -33,7 +33,7 @@ except ImportError:                                 # outside X-Plane (tests)
 
 from .TarmacSync_lib import airmap, aptdata, standalone, settings_ui
 
-VERSION = "1.2.9"
+VERSION = "1.2.10"
 NAME = "TarmacSync"
 HOST = "127.0.0.1"
 PORT = 8737
@@ -260,10 +260,7 @@ def draw_xp_icon(dl, c, ix, iy, size):
     dl.add_line(*(P(284, 140) + P(228, 372)), c(*BAR_BLUE), th)
 
 
-# the aircraft of the house style (TarmacXP view_any_aircraft.svg), nose up, the right half mirrored; convex pieces
-_BODY = ((0, -62), (6, -58), (9, -42), (9, 12), (8, 40), (0, 55), (-8, 40), (-9, 12), (-9, -42), (-6, -58))
-_WING, _TAIL = ((9, -14), (62, 14), (62, 26), (9, 12)), ((8, 40), (24, 52), (24, 61), (0, 55))
-AIRCRAFT = (_BODY, _WING, tuple((-x, y) for x, y in _WING), _TAIL, tuple((-x, y) for x, y in _TAIL))
+AIRCRAFT = airmap.AIRCRAFT           # one shape for the bars and the map
 AIRCRAFT_R = 17                     # half its length on the bar (BAR_H = 1:1)
 PLANE = -1                          # the number of the aircraft among the things to click; taxiways count from 0
 
@@ -1328,6 +1325,11 @@ class PythonInterface:
     def map_geo(self):
         return airmap.window_geo(tuple(xp.getWindowGeometry(self.bar_win.windowID)), xp.getScreenBoundsGlobal())
 
+    def map_size(self):
+        """The letters on the map grow with the bar and with its text setting."""
+        l, t, r, b = xp.getWindowGeometry(self.bar_win.windowID)
+        return (t - b) / 68.0 * self.cfg.get("bar_font", BAR_FONT) / float(BAR_FONT)
+
     def map_here(self):
         r = self.refs
         return xp.getDatad(r["lat"]), xp.getDatad(r["lon"]), xp.getDataf(r["hdg"])
@@ -1380,7 +1382,7 @@ class PythonInterface:
             return
         if self.map_win is None:
             self.map_win = airmap.MapWindow(self.map_geo(), self.map_here, self.map_zoomed, self.cfg.get("map_zoom") or None,
-                                            lambda: self.cfg.get("bar_opacity", BAR_OPACITY))
+                                            lambda: self.cfg.get("bar_opacity", BAR_OPACITY), self.map_size)
         self.map_win.place(self.map_geo())
         data = self.airport_map((t.get("icao") or "").strip().upper())
         self.map_win.text = "Reading the airport..." if data == "loading" else "No map of this airport"

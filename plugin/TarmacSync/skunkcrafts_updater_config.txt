@@ -1,5 +1,5 @@
 name|TarmacSync
 module|https://raw.githubusercontent.com/vPilotMcWillem/TarmacSync/main/depot-tarmacsync
-version|1.2.9
+version|1.2.10
 locked|false
 zone|custom

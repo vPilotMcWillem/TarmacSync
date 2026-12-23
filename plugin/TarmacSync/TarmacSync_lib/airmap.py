@@ -15,7 +15,7 @@ from array import array
 from ctypes import c_float
 from itertools import chain as joined
 
-from . import aptdata
+from . import aptdata, letters
 
 try:
     import xp
@@ -33,7 +33,9 @@ NEAR_M = 30.0                                       # a taxiway this close to th
 NAME_APART_PX, STAND_FROM = 220, 0.45               # the same name again after this far; stand numbers from this scale (pixels per metre)
 LOD_M = (0.0, 3.0, 8.0, 20.0, 60.0, 150.0)          # point spacing of the prepared detail levels
 POINT_PX, SAME_PX, CLICK_PX = 3.0, 2.0, 5
-HEAD_PX, FOOT_PX, SIDE_PX = 26, 25, 8
+HEAD_PX, FOOT_PX, SIDE_PX = 26, 25, 8               # head and foot grow with the letters
+LETTER_PX, LETTER_MIN, LETTER_MAX = 8.5, 0.8, 3.0  # height of a capital at size 1; the size follows the bar and its text setting
+ZOOM_FROM_M, ZOOM_MAX = 600.0, 1.7                  # zoomed in closer than this the names grow too
 
 _hex = lambda t: tuple(int(t[i:i + 2], 16) / 255.0 for i in (1, 3, 5))
 ASPHALT, UNPAVED = _hex("#6C757D") + (1.0,), _hex("#343A40") + (0.95,)
@@ -282,30 +284,38 @@ def route_names(data, lines, names, runway, options=()):
     return ends + [q[1:] for q in sorted(own)] + [q[1:] for q in sorted(other)]
 
 
-def place_names(view, names, stands, width, aircraft):
-    """[(text, x, y, half width, kind)] that fit in the view without covering each other or the aircraft."""
-    out, boxes, at = [], [(aircraft[0] - 18, aircraft[1] - 22, aircraft[0] + 18, aircraft[1] + 18)], {}
+def sign_half(high):
+    return 0.9 * high
+
+
+def place_names(view, names, stands, width, aircraft, high=LETTER_PX):
+    """[(text, x, y, half width, kind)] that fit in the view without covering each other or the aircraft; high = of a capital."""
+    tall = sign_half(high)
+    r = aircraft[2] if len(aircraft) > 2 else 20.0
+    out, boxes, at = [], [(aircraft[0] - r, aircraft[1] - r, aircraft[0] + r, aircraft[1] + r)], {}
     b = view.bounds
 
     def put(text, x, y, kind):
-        w = width(text) / 2.0 + 4
-        box = (x - w, y - 7, x + w, y + 8)
+        w = width(text) / 2.0 + 0.5 * high
+        box = (x - w, y - tall, x + w, y + tall)
         if box[0] < b[0] or box[1] < b[1] or box[2] > b[2] or box[3] > b[3]:
-            return
+            return False
         if any(box[0] < q[2] and q[0] < box[2] and box[1] < q[3] and q[1] < box[3] for q in boxes):
-            return
+            return False
         boxes.append(box)
         out.append((text, x, y, w, kind))
         at.setdefault(text, []).append((x, y))
+        return True
     for text, p, kind in names:
         x, y = view.point(p)
         if view.inside((x, y)) and all(math.hypot(x - i, y - j) > NAME_APART_PX for i, j in at.get(text, ())):
-            put(text, x, y, kind)
+            if not put(text, x, y, kind) and math.hypot(x - aircraft[0], y - aircraft[1]) < 2.0 * r:
+                put(text, aircraft[0] + r + width(text) / 2.0 + 0.5 * high + 2, y, kind)       # beside the aircraft that stands on it
     if view.scale >= STAND_FROM:
         for text, p in stands:
             x, y = view.point(p)
             if len(out) < 120 and view.inside((x, y)):
-                put(text, x, y + 11, "stand")
+                put(text, x, y + tall + 3, "stand")
     return out
 
 
@@ -492,10 +502,22 @@ def pavement(layers, view):
     return out
 
 
-def aircraft_marks(x, y, scale):
-    """The aircraft on the map, as on an Airbus: wings, fuselage and tail (x0, y0, x1, y1)."""
-    u = 0.44 * max(0.75, min(1.8, scale * 620.0 / 169.0))
-    return ((x - 25 * u, y, x + 25 * u, y), (x, y + 15.5 * u, x, y - 33.5 * u), (x - 10 * u, y - 28 * u, x + 10 * u, y - 28 * u))
+# the aircraft of the house style (TarmacXP view_any_aircraft.svg), nose up, the right half mirrored; convex pieces
+_BODY = ((0, -62), (6, -58), (9, -42), (9, 12), (8, 40), (0, 55), (-8, 40), (-9, 12), (-9, -42), (-6, -58))
+_WING, _TAIL = ((9, -14), (62, 14), (62, 26), (9, 12)), ((8, 40), (24, 52), (24, 61), (0, 55))
+AIRCRAFT = (_BODY, _WING, tuple((-x, y) for x, y in _WING), _TAIL, tuple((-x, y) for x, y in _TAIL))
+AIRCRAFT_HALF_M = 22.0               # half the length of an airliner; on the map never smaller than AIRCRAFT_PX
+AIRCRAFT_PX = 15.0
+
+
+def aircraft_marks(x, y, r, bounds):
+    """Corners of triangles: the aircraft of the bar with its nose up, r = half its length; only what lies inside bounds."""
+    k, out = r / 62.0, []
+    for part in AIRCRAFT:
+        pts = clip_poly([(x + px * k, y - py * k) for px, py in part], bounds)
+        for a, b in zip(pts[1:], pts[2:]):
+            out += [pts[0], a, b]
+    return out
 
 
 def window_geo(bar, bounds):
@@ -523,14 +545,14 @@ def _draw(GL, mode, packed):
 class MapWindow:
     """The window under the taxi bar.  data = read(); here() -> (lat, lon, heading); remember(half_m) saves the zoom."""
 
-    def __init__(self, geo, here, remember, half_m=None, opacity=lambda: 92):
-        self.here, self.remember, self.opacity = here, remember, opacity
+    def __init__(self, geo, here, remember, half_m=None, opacity=lambda: 92, size=lambda: 1.0):
+        self.here, self.remember, self.opacity, self.size = here, remember, opacity, size
         self.half, self.auto = half_m or START_M, half_m is None
         self.data, self.text = None, "Reading the airport..."
         self.route, self.route_lines, self.route_end = None, [], None
         self.moved, self.drag, self.now = (0.0, 0.0), None, (1.0, 0.0)
         self.key, self.ready, self.failed = None, None, False
-        self.names, self.widths, self.current = [], {}, ""
+        self.names, self.current = [], ""
         self.id = xp.createWindowEx(*geo, 1, self.draw, self.click, None, lambda *a: xp.CursorArrow, self.wheel, None,
                                     xp.WindowDecorationNone, xp.WindowLayerFlightOverlay, None)     # as the bar: the list lies on top
 
@@ -559,17 +581,18 @@ class MapWindow:
             if pts and self.auto and not again:
                 l, t, r, b = xp.getWindowGeometry(self.id)
                 lat, lon, hdg = self.here()
-                self.half = fit(pts, data["proj"](lat, lon), hdg, r - l - 2 * SIDE_PX, t - b - HEAD_PX - FOOT_PX)
+                self.half = fit(pts, data["proj"](lat, lon), hdg, r - l - 2 * SIDE_PX, t - b - (HEAD_PX + FOOT_PX) * self.grown())
 
-    def width(self, text):
-        got = self.widths.get(text)
-        if got is None:
-            try:
-                got = float(xp.measureString(xp.Font_Proportional, text))
-            except Exception:                       # noqa - only the size of a box
-                got = 7.0 * len(text)
-            self.widths[text] = got
-        return got
+    def grown(self):
+        """The size of the letters: 1 at a bar of 68 pixels with the standard text size."""
+        return max(LETTER_MIN, min(LETTER_MAX, self.size()))
+
+    def aircraft_size(self, scale):
+        return self.grown() * max(AIRCRAFT_PX, min(22.0, AIRCRAFT_HALF_M * scale))
+
+    def name_high(self):
+        """Height of the names on the map: with the bar, and with zooming in."""
+        return LETTER_PX * self.grown() * max(1.0, min(ZOOM_MAX, (ZOOM_FROM_M / self.half) ** 0.35))
 
     def signs(self):
         """The names, the taxiway that is yellow in the taxi bar first: it always gets its place."""
@@ -579,7 +602,7 @@ class MapWindow:
     # -- drawing
     def prepare(self, view, aircraft):
         """All corners on the screen: computed again only when the picture moves 2 pixels or turns 1 degree."""
-        d = self.data
+        d, high = self.data, self.name_high()
         stands = [q for q in (view.point(p) for p in d["stands"]) if view.inside(q, 3)] if self.half <= 1500 else []
         out = {"pavement": [(c, _packed(v)) for c, v in pavement(d["layers"]["fine" if self.half <= COARSE_FROM_M else "coarse"], view)]}
         out["runways"] = [(max(3.0, min(60.0, w * view.scale)), clip_line(*(view.point(a) + view.point(b) + tuple(view.bounds))))
@@ -588,15 +611,22 @@ class MapWindow:
         out["lines"] = _packed(d["lines"].screen(view, SAME_PX))
         out["route"] = _packed(self.route_lines.screen(view)) if self.route_lines else None
         out["stands"] = _packed(stands[:MAX_STANDS])
-        out["names"] = place_names(view, self.signs(), zip(d["stand_names"], d["stands"]) if view.scale >= STAND_FROM else (), self.width, aircraft)
+        out["names"] = place_names(view, self.signs(), zip(d["stand_names"], d["stands"]) if view.scale >= STAND_FROM else (), lambda t: letters.width(t, high), aircraft, high)
         out["signs"] = []
         for color, kinds in ((SIGN, ("route", "side", "runway")), (SIGN_NOW, ("now",))):
             verts = []
             for _, x, y, w, kind in out["names"]:
                 if kind in kinds:
-                    l, r, lo, hi = x - w, x + w, y - 7, y + 8
+                    l, r, lo, hi = x - w, x + w, y - sign_half(high), y + sign_half(high)
                     verts += [(l, lo), (r, lo), (r, hi), (l, lo), (r, hi), (l, hi)]
             out["signs"].append((color, _packed(verts)))
+        out["letters"], out["high"] = [], high
+        for color, kinds in ((YELLOW, ("route", "side", "runway")), (LETTERS_NOW, ("now",)), (WHITE, ("stand",))):
+            verts = []
+            for text, x, y, w, kind in out["names"]:
+                if kind in kinds:
+                    verts += letters.lines(text, x - w + 0.5 * high, y - high / 2.0, high)
+            out["letters"].append((color, _packed(verts)))
         return out
 
     def draw(self, wid, ref):
@@ -611,6 +641,7 @@ class MapWindow:
     def paint(self, wid):
         from OpenGL import GL
         left, top, right, bottom = xp.getWindowGeometry(wid)
+        k = self.grown()
         xp.setGraphicsState(0, 0, 0, 0, 1, 0, 0)
         culled = bool(GL.glIsEnabled(GL.GL_CULL_FACE))      # X-Plane leaves it on: filled areas would not show
         if culled:
@@ -622,29 +653,39 @@ class MapWindow:
             back = _packed([(left, bottom), (right, bottom), (right, top), (left, bottom), (right, top), (left, top)])
             _draw(GL, GL.GL_TRIANGLES, back)
             if self.data is not None:
-                self.paint_map(GL, (left + SIDE_PX, bottom + FOOT_PX, right - SIDE_PX, top - HEAD_PX))
+                self.paint_map(GL, (left + SIDE_PX, bottom + FOOT_PX * k, right - SIDE_PX, top - HEAD_PX * k))
+            self.paint_frame(GL, left, top, right, bottom, k)
         finally:
             GL.glDisableClientState(GL.GL_VERTEX_ARRAY)
             if culled:
                 GL.glEnable(GL.GL_CULL_FACE)
             GL.glLineWidth(1.0)
-        head = self.data["icao"] if self.data is not None else self.text
-        xp.drawString(GREY, left + 10, top - 16, head, None, xp.Font_Proportional)
+
+    def write(self, GL, verts, color, high):
+        """Letters: smooth lines, thicker when they are higher."""
+        GL.glEnable(GL.GL_LINE_SMOOTH)
+        GL.glColor4f(*(color + (1.0,)))
+        GL.glLineWidth(max(1.3, 0.17 * high))
+        _draw(GL, GL.GL_LINES, verts)
+        GL.glDisable(GL.GL_LINE_SMOOTH)
+
+    def paint_frame(self, GL, left, top, right, bottom, k):
+        """The airport at the top, [+] [-] and the scale."""
+        high = LETTER_PX * k
+        self.write(GL, _packed(letters.lines(self.data["icao"] if self.data is not None else self.text, left + 10, top - 8 * k - high, high)), GREY, high)
         if self.data is not None:
-            for text, x, y, w, kind in self.ready["names"]:
-                xp.drawString({"stand": WHITE, "now": LETTERS_NOW}.get(kind, YELLOW), int(x - w + 4), int(y - 4), text, None, xp.Font_Proportional)
-            xp.drawString(WHITE, right - 51, top - 16, "[+]", None, xp.Font_Basic)
-            xp.drawString(WHITE, right - 27, top - 16, "[-]", None, xp.Font_Basic)
-            xp.drawString(WHITE, left + 10, bottom + 8, "%d m" % int(self.half), None, xp.Font_Basic)
+            y = top - 8 * k - high
+            self.write(GL, _packed(letters.lines("[+]", right - 60 * k, y, high) + letters.lines("[-]", right - 30 * k, y, high)
+                                   + letters.lines("%d m" % int(self.half), left + 10, bottom + 8 * k, high)), WHITE, high)
 
     def paint_map(self, GL, bounds):
         lat, lon, heading = self.here()
         x, y = self.data["proj"](lat, lon)
         view = View((x + self.moved[0], y + self.moved[1]), heading, self.half, bounds)
         self.now = (view.scale, heading)
-        key = (round(view.at[0] * view.scale / 2.0), round(view.at[1] * view.scale / 2.0), round(heading), self.half, bounds)
+        key = (round(view.at[0] * view.scale / 2.0), round(view.at[1] * view.scale / 2.0), round(heading), self.half, bounds, self.grown())
         if key != self.key:
-            self.ready, self.key = self.prepare(view, view.point((x, y))), key
+            self.ready, self.key = self.prepare(view, view.point((x, y)) + (self.aircraft_size(view.scale),)), key
         got = self.ready
         for color, verts in got["pavement"]:
             GL.glColor4f(*color)
@@ -671,9 +712,11 @@ class MapWindow:
         for color, verts in got["signs"]:
             GL.glColor4f(*color)
             _draw(GL, GL.GL_TRIANGLES, verts)
+        for color, verts in got["letters"]:
+            self.write(GL, verts, color, got["high"])
         at = view.point((x, y))
-        pieces = [clip_line(*(m + tuple(bounds))) for m in aircraft_marks(at[0], at[1], view.scale)]
-        lines(_packed([q for m in pieces if m for q in (m[:2], m[2:])]), WHITE + (1.0,), 3.5)
+        GL.glColor4f(*(WHITE + (1.0,)))
+        _draw(GL, GL.GL_TRIANGLES, _packed(aircraft_marks(at[0], at[1], self.aircraft_size(view.scale), bounds)))
 
     # -- mouse: wheel or [+] [-] = zoom, drag = move, a click = the aircraft in the middle again
     def zoom(self, steps):
@@ -688,8 +731,9 @@ class MapWindow:
     def click(self, wid, x, y, status, ref):
         if status == xp.MouseDown:
             left, top, right, bottom = xp.getWindowGeometry(wid)
-            if y >= top - 24 and x >= right - 58:
-                self.zoom(1 if x < right - 32 else -1)
+            k = self.grown()
+            if y >= top - HEAD_PX * k and x >= right - 64 * k:
+                self.zoom(1 if x < right - 33 * k else -1)
             else:
                 self.drag = (x, y, False)
         elif self.drag is not None and status == xp.MouseDrag:

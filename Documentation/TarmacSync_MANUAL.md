@@ -188,6 +188,7 @@ close the map. With no room under the bar it unfolds upwards.
 - **Signs:** the taxiways of your route, the ways that join it, and your runway: yellow on dark grey. The taxiway you are on
   is dark on yellow, the same one as in the bar; when you have passed it, the next one turns yellow.
 - **Stand numbers** show when you zoom in. A name that would cover another one is left out; zoom in to see it.
+- **The text grows along** with the size of the bar, with **text size** under Taxi bar in the settings, and when you zoom in.
 - **Mouse wheel** or **[+]** and **[-]** = zoom, **drag** = move, **click** = your aircraft in the middle again.
 
 The map moves with the bar and closes with it: also when the bar is minimised, and in the air. Everything comes from the
@@ -298,6 +299,7 @@ Please include:
 - **Script 2.3:** the SimBrief toolbar, the flight picker and the install page use the Tarmac colours and the TarmacXP icons. New install step for the X-Plane plugin. The search itself is unchanged.
 - **Script 2.2:** no gate in AirLabs? A real gate of that airport is taken from OpenStreetMap and goes into the remarks and into `ARRIVAL_STAND` for openSAM.
 - **Script 2.1:** one-click install page, automatic updates, openSAM support through `ARRIVAL_STAND=<stand>;`, and GitHub issue forms.
+- **Plugin 1.2.10:** the text on the map grows along with the taxi bar, its text size setting and zooming in. The aircraft on the map is the one of the bar.
 - **Plugin 1.2.9:** click the aircraft in the taxi bar and the map of the airport unfolds, as wide as the bar, with your route, the names of its taxiways, the runway and the stand numbers. The top row of the bar keeps the letter size of the other rows. (chapter 10)
 - **Plugin 1.2.8:** the settings window explains how to minimise a bar: click the icon.
 - **Plugin 1.2.7:** with TarmacPilot you can click a taxiway in the taxi bar and take another one, for when ATC gives another way online; the rest of the route is planned again by itself (chapter 10). And click the TarmacSync icon in the taxi bar or the flight bar to minimise it, and click the small square to open it again. The - button is gone; the x (close) stays. Dragging works on the icon too.

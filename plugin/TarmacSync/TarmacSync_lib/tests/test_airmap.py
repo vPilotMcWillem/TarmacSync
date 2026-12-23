@@ -237,11 +237,11 @@ def test_drawing_uses_every_layer(tmp_path, monkeypatch):
     fake.GL = GLFake("OpenGL.GL")
     monkeypatch.setitem(sys.modules, "OpenGL", fake)
     x.setGraphicsState = lambda *a: None
-    x.drawString = lambda color, px, py, text, *a: texts.append(text)
-    x.Font_Proportional = x.Font_Basic = 0
+    real = A.letters.lines
+    monkeypatch.setattr(A.letters, "lines", lambda text, *a: (texts.append(text), real(text, *a))[1])
     p.map_win.draw(7, None)
-    assert not p.map_win.failed and texts[-3:] == ["[+]", "[-]", "%d m" % int(p.map_win.half)] and texts[0] == "TEST"
-    assert "A" in texts[1:-3] and "36" not in texts                  # the taxiway on the bar; the runway is out of view
+    assert not p.map_win.failed and texts[-4:] == ["TEST", "[+]", "[-]", "%d m" % int(p.map_win.half)]
+    assert "A" in texts[:-4] and "36" not in texts                  # the taxiway on the bar; the runway is out of view
     drawn = [a[0] for name, a in calls if name == "glDrawArrays"]
     assert drawn.count("GL_TRIANGLES") >= 2 and drawn.count("GL_LINES") >= 2
 
@@ -260,7 +260,7 @@ def test_names_never_cover_each_other_or_the_aircraft():
     names = [("A", (100.0, 0.0), "route"), ("B", (104.0, 2.0), "side"), ("A", (150.0, 0.0), "route"), ("C", (0.0, 5.0), "side"),
              ("D", (5000.0, 0.0), "side")]
     got = A.place_names(v, names, [("7", (-100.0, 0.0)), ("8", (-99.0, 0.0))], lambda t: 7.0 * len(t), (450.0, 200.0))
-    assert [q[0] for q in got] == ["A", "7"]
+    assert [q[0] for q in got] == ["A", "C", "7"] and got[1][1] - got[1][3] > 470.0      # C lies under the aircraft: beside it
     far = A.place_names(A.View((0.0, 0.0), 0.0, 900.0, (0, 0, 900, 400)), [], [("7", (-100.0, 0.0))], len, (450.0, 200.0))
     assert far == []                                                             # zoomed out: no stand numbers
 
@@ -285,3 +285,41 @@ def test_the_yellow_sign_is_the_yellow_taxiway_of_the_bar_and_moves_on(tmp_path,
 def test_house_style_no_black():
     grey = A._hex("#343A40")
     assert A.SIGN[:3] == A.UNPAVED[:3] == A.ROUTE_EDGE[:3] == grey and A.SIGN_NOW[:3] == A.YELLOW
+
+
+def test_the_letters_grow_with_the_bar_its_text_setting_and_zooming_in(tmp_path, monkeypatch):
+    p, x, frame, click = rig(tmp_path, monkeypatch, (400, 1157, 1340, 1089))      # 940 x 68: size 1
+    click()
+    ready(p)
+    m = p.map_win
+    m.half = 1000.0
+    assert abs(m.name_high() - A.LETTER_PX) < 1e-9
+    p.cfg["bar_font"] = 195
+    assert abs(m.name_high() - 1.5 * A.LETTER_PX) < 1e-9
+    p.cfg["bar_font"] = 130
+    x.setWindowGeometry(1, 400, 1157, 2280, 1021)                                 # the bar twice as big
+    assert abs(m.name_high() - 2.0 * A.LETTER_PX) < 1e-9
+    m.half = 150.0
+    assert abs(m.name_high() - 2.0 * A.LETTER_PX * 4.0 ** 0.35) < 1e-6            # zoomed in: the names grow too
+    before = m.half
+    left, top, right, bottom = x.wins[7]
+    m.click(7, right - 45 * 2, top - 20 * 2, 1, None)                             # [+] and [-] are found where they are drawn
+    assert m.half < before
+    m.click(7, right - 15 * 2, top - 20 * 2, 1, None)
+    assert abs(m.half - before) < 1e-6
+
+
+def test_every_letter_exists_and_scales():
+    for ch in "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-/.+[]m":
+        small, big = A.letters.lines(ch, 0.0, 0.0, 10.0), A.letters.lines(ch, 0.0, 0.0, 30.0)
+        assert small and len(small) % 2 == 0 and all(0 <= q[0] <= 7 and 0 <= q[1] <= 10 for q in small)
+        assert all(abs(3 * a - b) < 1e-9 for p, q in zip(small, big) for a, b in zip(p, q))
+    assert A.letters.lines("e", 0, 0, 10) == A.letters.lines("E", 0, 0, 10) and A.letters.lines(" ?", 0, 0, 10) == []
+
+
+def test_the_aircraft_on_the_map_is_the_one_of_the_bar():
+    assert TS.AIRCRAFT is A.AIRCRAFT
+    got = A.aircraft_marks(100.0, 100.0, 62.0, (0, 0, 200, 200))
+    assert len(got) % 3 == 0 and max(q[1] for q in got) == 162.0 and max(q[0] for q in got) == 162.0       # nose up, wings beside it
+    half = A.aircraft_marks(0.0, 100.0, 62.0, (0, 0, 200, 200))
+    assert half and all(0 <= q[0] <= 200 for q in half) and A.aircraft_marks(-300.0, 0.0, 62.0, (0, 0, 200, 200)) == []

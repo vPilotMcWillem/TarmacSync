@@ -1,10 +1,11 @@
 LICENSE|16727
 __init__.py|0
-changelog.txt|2695
-main.py|88178
+changelog.txt|2938
+main.py|88105
 TarmacSync_lib/__init__.py|166
-TarmacSync_lib/airmap.py|32403
+TarmacSync_lib/airmap.py|34938
 TarmacSync_lib/aptdata.py|10993
+TarmacSync_lib/letters.py|2306
 TarmacSync_lib/settings_ui.py|12377
 TarmacSync_lib/standalone.py|8145
 TarmacSync_web/TarmacPilot_icon.svg|1623
