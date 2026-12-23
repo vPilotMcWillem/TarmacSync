@@ -34,10 +34,6 @@ With an airline code filled in, here `KL`, you see only that airline:
 
 <img src="Screenshots/TarmacSync_Choose_KL.png" width="300" alt="Choose a flight with KL in the airline field: 4 flights found, all KL">
 
-In **Routes** mode you see the weekly pattern:
-
-![Choose a flight in SimBrief, mode Routes](Screenshots/TarmacSync_Choose_Routes.png)
-
 ## What it does
 
 ### <img src="Screenshots/icons/sync_real_flight_data_64.png" width="32" height="32" alt=""> What TarmacSync fills in
