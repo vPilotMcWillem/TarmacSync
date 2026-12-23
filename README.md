@@ -36,6 +36,8 @@ TarmacSync puts the arrival stand in your Dispatcher Remarks (as `ARRIVAL_STAND=
 
 The TarmacSync plugin shows your taxi route as one straight bar at the bottom of the X-Plane screen, live: the blue route still to go, the yellow dashed line already taxied, and the taxiway you are on.
 
+**Map:** click the aircraft in the bar and the map of the airport unfolds, as wide as the bar. Click it again to close it.
+
 Flying online and ATC gives another way? With TarmacPilot, click a taxiway in the bar and pick another one: everything after it is planned again by itself, to the same holding point or stand.
 
 **Install:** step 4 of the [install page](https://vpilotmcwillem.github.io/TarmacSync/install.html). You need X-Plane 12 with XPPython3. **TarmacPilot** is optional: without it you choose the runway, holding point or exit, stand and VIA yourself in the settings (the gate and stand are taken from your SimBrief remarks when they are there). Updates come through the **SkunkCrafts Updater**. On and off: **Plugins → TarmacSync → Settings...** More in [plugin/README.md](plugin/README.md).
@@ -71,7 +73,7 @@ If no real flight matches, TarmacSync falls back to a reverse-direction parity g
 
 ### In X-Plane
 
-**Plugins → TarmacSync → Settings...**: your SimBrief Pilot ID, the taxi bar and the flight bar on or off, their opacity and text size, and the runway, holding point or exit, stand and VIA you choose yourself when TarmacPilot is not on. Drag a bar to move it; its bottom right corner resizes it. At its top left, **x** closes the bar (switch it on again in the settings). Click the TarmacSync icon to make the bar a small square; click the square to open the bar again.
+**Plugins → TarmacSync → Settings...**: your SimBrief Pilot ID, the taxi bar and the flight bar on or off, their opacity and text size, and the runway, holding point or exit, stand and VIA you choose yourself when TarmacPilot is not on. Drag a bar to move it; its bottom right corner resizes it. At its top left, **x** closes the bar (switch it on again in the settings). Click the TarmacSync icon to make the bar a small square; click the square to open the bar again. Click the aircraft in the taxi bar to open or close the map.
 
 ## Updates
 
@@ -95,6 +97,7 @@ Found a bug or have an idea? [Open an issue](https://github.com/vPilotMcWillem/T
 
 ## What changed
 
+- **Plugin 1.2.9:** click the aircraft in the taxi bar and the map of the airport unfolds, as wide as the bar, with your route, the names of its taxiways, the runway and the stand numbers. The top row of the bar keeps the letter size of the other rows.
 - **Plugin 1.2.8:** the settings window explains how to minimise a bar: click the icon.
 - **Plugin 1.2.7:** with TarmacPilot you can click a taxiway in the taxi bar and take another one, for when ATC gives another way online; the rest of the route is planned again by itself. And click the TarmacSync icon in the taxi bar or the flight bar to minimise it, and click the small square to open it again. The - button is gone; the x (close) stays. Dragging works on the icon too.
 - **Plugin 1.2.6:** the taxi bar and the flight bar have an x (close) and a - (minimise) at the top left. A minimised bar is a small square with the icon; click it to open the bar again. The flight bar shows in the air, from take-off to touchdown; on the ground the taxi bar shows. They switch by themselves, a bounce on landing does not count.

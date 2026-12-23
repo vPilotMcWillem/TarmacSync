@@ -1,8 +1,9 @@
 LICENSE|872302258
 __init__.py|0
-changelog.txt|3445747630
-main.py|2271643135
+changelog.txt|33309300
+main.py|3074843351
 TarmacSync_lib/__init__.py|2355087047
+TarmacSync_lib/airmap.py|2264968545
 TarmacSync_lib/aptdata.py|1879235744
 TarmacSync_lib/settings_ui.py|2245466091
 TarmacSync_lib/standalone.py|2856542839
@@ -14,4 +15,4 @@ TarmacSync_web/brand.css|159485538
 TarmacSync_web/common.js|1268516807
 TarmacSync_web/flight.html|1067368802
 TarmacSync_web/index.html|1453600423
-TarmacSync_web/route.html|1907795980
+TarmacSync_web/route.html|1807719099

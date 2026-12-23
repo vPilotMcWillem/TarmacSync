@@ -7,8 +7,9 @@ The taxi bar sits at the bottom of the X-Plane screen: your route as one straigh
 - **Blue route:** what is still to come.
 - **Yellow dashed line:** what you have taxied.
 - The sign of the taxiway you are on is **yellow**.
-- At the top: TAXI OUT or TAXI IN, the airport, metres taxied, metres to go and your ground speed.
+- At the top: TAXI OUT or TAXI IN, the airport, metres taxied (when there is room), metres to go and your ground speed.
 - The aircraft moves along every frame, with your ground speed.
+- **Map:** click the aircraft and the map of the airport unfolds, as wide as the bar; click it again to close it.
 
 ## Install
 1. You need X-Plane 12 with **XPPython3**. **TarmacPilot** is optional: without it you choose runway, holding point or exit, stand and VIA yourself in the settings.

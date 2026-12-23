@@ -170,7 +170,7 @@ The TarmacSync plugin shows your taxi route at the bottom of the X-Plane screen 
 - **Blue route:** what is still to come.
 - **Yellow dashed line:** what you have taxied.
 - The taxiway you are on is shown in **yellow**.
-- At the top: TAXI OUT or TAXI IN, the airport, metres taxied, metres to go and your ground speed.
+- At the top: TAXI OUT or TAXI IN, the airport, metres taxied (left out when the bar has no room for it), metres to go and your ground speed.
 
 The plugin can also show a flight bar (route, aircraft, callsign, altitude, speed and distance to go). It is off by default. When it is on, it shows in the air, from take-off to touchdown; on the ground the taxi bar shows. They switch by themselves, a bounce on landing does not count.
 
@@ -178,6 +178,21 @@ Closing and minimising, the same for both bars:
 
 - The **x** at the top left closes the bar. It stays closed until you switch it on again in the settings.
 - A click on the **TarmacSync icon** makes the bar a small square with that icon. Click the square to open the bar again in its old size; drag it to move it.
+
+### The map: click the aircraft
+
+Click the **aircraft** in the taxi bar: the map of the airport unfolds under the bar, as wide as the bar. Click it again to
+close the map. With no room under the bar it unfolds upwards.
+
+- **Your route** is blue. The map turns with your nose and follows your aircraft.
+- **Signs:** the taxiways of your route, the ways that join it, and your runway: yellow on dark grey. The taxiway you are on
+  is dark on yellow, the same one as in the bar; when you have passed it, the next one turns yellow.
+- **Stand numbers** show when you zoom in. A name that would cover another one is left out; zoom in to see it.
+- **Mouse wheel** or **[+]** and **[-]** = zoom, **drag** = move, **click** = your aircraft in the middle again.
+
+The map moves with the bar and closes with it: also when the bar is minimised, and in the air. Everything comes from the
+airport data of X-Plane (`apt.dat`). An airport without painted lines in that data shows its taxi network instead. The
+blue route needs TarmacPilot (v1.0.26 or later); without it the map shows the airport without the blue line.
 
 ### Another taxiway from ATC: click it in the taxi bar
 
@@ -283,6 +298,7 @@ Please include:
 - **Script 2.3:** the SimBrief toolbar, the flight picker and the install page use the Tarmac colours and the TarmacXP icons. New install step for the X-Plane plugin. The search itself is unchanged.
 - **Script 2.2:** no gate in AirLabs? A real gate of that airport is taken from OpenStreetMap and goes into the remarks and into `ARRIVAL_STAND` for openSAM.
 - **Script 2.1:** one-click install page, automatic updates, openSAM support through `ARRIVAL_STAND=<stand>;`, and GitHub issue forms.
+- **Plugin 1.2.9:** click the aircraft in the taxi bar and the map of the airport unfolds, as wide as the bar, with your route, the names of its taxiways, the runway and the stand numbers. The top row of the bar keeps the letter size of the other rows. (chapter 10)
 - **Plugin 1.2.8:** the settings window explains how to minimise a bar: click the icon.
 - **Plugin 1.2.7:** with TarmacPilot you can click a taxiway in the taxi bar and take another one, for when ATC gives another way online; the rest of the route is planned again by itself (chapter 10). And click the TarmacSync icon in the taxi bar or the flight bar to minimise it, and click the small square to open it again. The - button is gone; the x (close) stays. Dragging works on the icon too.
 - **Plugin 1.2.6:** the taxi bar and the flight bar have an x (close) and a - (minimise) at the top left. A minimised bar is a small square with the icon; click it to open the bar again. The flight bar shows in the air, from take-off to touchdown; on the ground the taxi bar shows. They switch by themselves, a bounce on landing does not count.
@@ -308,7 +324,7 @@ Tarmac is a suite for X-Plane 12: **TarmacPilot** (taxis your aircraft), **Tarma
 
 | Product | Together with TarmacSync |
 |---|---|
-| **TarmacPilot** | The taxi bar shows TarmacPilot's route. TarmacPilot writes it to `Output/TarmacPilot/taxi_route.json` (at most once a second, while it shows a route) and TarmacSync reads it. A click on a taxiway goes back to TarmacPilot in `Output/TarmacPilot/taxi_ask.json`. This is on by default when `PI_TarmacPilot.py` is installed; switch it with **TarmacPilot** in the TarmacSync settings. Without a Pilot ID of its own, TarmacSync also uses the SimBrief Pilot ID that TarmacPilot saved. Without TarmacPilot you choose the route yourself (chapter 10). |
+| **TarmacPilot** | The taxi bar shows TarmacPilot's route. TarmacPilot writes it to `Output/TarmacPilot/taxi_route.json` (at most once a second, while it shows a route) and TarmacSync reads it. For the map it reads the route line from `Output/TarmacPilot/taxi_line.json`. A click on a taxiway goes back to TarmacPilot in `Output/TarmacPilot/taxi_ask.json`. This is on by default when `PI_TarmacPilot.py` is installed; switch it with **TarmacPilot** in the TarmacSync settings. Without a Pilot ID of its own, TarmacSync also uses the SimBrief Pilot ID that TarmacPilot saved. Without TarmacPilot you choose the route yourself (chapter 10). |
 | **SimBrief and TarmacPilot** | The script writes `ARRIVAL_STAND=<gate>;` into the Dispatcher Remarks. TarmacPilot reads the same line from your flight plan as your arrival stand, just like openSAM does (chapter 7). So click **Real Flights** before you load the plan in X-Plane. |
 | **TarmacView** | No direct link. You can use both at the same time. |
 | **TarmacXP** | OBS frames, start screens and scenes in the TarmacSync style (chapter 20). |

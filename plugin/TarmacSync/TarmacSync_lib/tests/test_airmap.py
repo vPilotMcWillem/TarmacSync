@@ -1,0 +1,287 @@
+# -*- coding: utf-8 -*-
+"""The airport map under the taxi bar: apt.dat -> shapes, the view, and a click on the aircraft through the real plugin."""
+import json
+import math
+import os
+import sys
+import time
+import types
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+
+import test_tarmacsync as T                                        # noqa: E402
+from TarmacSync import main as TS                                  # noqa: E402
+from TarmacSync.TarmacSync_lib import airmap as A, aptdata         # noqa: E402
+
+# asphalt 0.02 x 0.02 degrees with an unpaved island, a painted taxi line (1), a line that is no taxi line (3), green lights
+GROUND = """110 1 0.25 0 apron
+111 52.000 3.990
+111 52.020 3.990
+111 52.020 4.010
+113 52.000 4.010
+111 52.005 3.995
+111 52.010 3.995
+111 52.010 4.000
+113 52.005 4.000
+120 line
+111 52.002 3.992 1
+115 52.018 3.992
+120 other
+111 52.002 3.993 3
+115 52.018 3.993
+120 lights
+111 52.002 3.994 0 101
+115 52.018 3.994
+"""
+
+
+def read(tmp_path, ground=GROUND):
+    folder = tmp_path / "Global Scenery" / "Global Airports" / "Earth nav data"
+    folder.mkdir(parents=True)
+    (folder / "apt.dat").write_text("I\n1200 test\n\n" + T.APT.replace("99\n", ground + "99\n"), encoding="utf-8")
+    return A.read(str(tmp_path), aptdata.load(str(tmp_path), "TEST"))
+
+
+def area(tris):
+    return sum(abs((b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0])) / 2 for a, b, c in tris)
+
+
+def test_only_real_airport_data(tmp_path):
+    d = read(tmp_path)
+    (box, outer, holes), = d["layers"]["fine"]
+    w, h = box[2] - box[0], box[3] - box[1]
+    assert abs(area([t[4] for t in outer]) - w * h) < 1.0
+    assert abs(area([t[4] for t in holes]) - w * h / 16.0) < 1.0
+    assert len(d["lines"].all) == 2 and not d["network"].all         # the painted and the green line, not the other one
+    assert len(d["runways"]) == 1 and len(d["stands"]) == 2
+    assert len(read(tmp_path / "bare", "")["network"].all) == 3      # nothing painted: the named taxiways themselves
+
+
+def test_triangles_cover_a_ring_that_is_not_convex():
+    ring = [(0, 0), (100, 0), (100, 100), (60, 100), (60, 40), (40, 40), (40, 100), (0, 100)]
+    assert abs(area(A.triangulate(ring)) - (100 * 100 - 20 * 60)) < 1e-6
+    circle = [(50 * math.cos(k / 20.0), 50 * math.sin(k / 20.0)) for k in range(126)]
+    small = A.simplify(circle, 1.5)
+    assert len(small) < 40 and abs(area(A.triangulate(small)) - math.pi * 2500) < 250
+
+
+def test_everything_stays_inside_the_map(tmp_path):
+    d = read(tmp_path)
+    for half in (100.0, 900.0, 5000.0):
+        for heading in (0, 47, 200):
+            v = A.View((300.0, -200.0), heading, half, (8, 25, 952, 454))
+            points = [p for _, verts in A.pavement(d["layers"]["fine"], v) for p in verts] + d["lines"].screen(v)
+            assert points and all(7.99 <= x <= 952.01 and 24.99 <= y <= 454.01 for x, y in points)
+
+
+def test_the_map_turns_with_the_nose_and_follows_the_mouse():
+    v = A.View((0.0, 0.0), 90.0, 100.0, (0, 0, 200, 200))
+    x, y = v.point((50.0, 0.0))                                      # east while heading east: straight up
+    assert abs(x - 100) < 1e-9 and abs(y - 150) < 1e-9
+    for heading in (0.0, 47.0, 228.0):
+        a = A.View((0.0, 0.0), heading, 100.0, (0, 0, 200, 200))
+        b = A.View(A.pan(15.0, -8.0, a.scale, heading), heading, 100.0, (0, 0, 200, 200))
+        p, q = a.point((30.0, -12.0)), b.point((30.0, -12.0))
+        assert abs(q[0] - p[0] - 15.0) < 1e-6 and abs(q[1] - p[1] + 8.0) < 1e-6
+
+
+def test_far_away_far_fewer_points():
+    rows = A.Lines([[(-1000.0 + 2.0 * k, -1000.0 + row * 10.0) for k in range(1001)] for row in range(200)])
+    out = rows.screen(A.View((0.0, 0.0), 0.0, 2000.0, (0, 0, 220, 220)), A.SAME_PX)
+    assert 200 < len(out) < 20000                                    # was 400 000 ends of lines
+
+
+def test_as_wide_as_the_bar_below_it_or_above_it_without_room():
+    screen = (0, 1440, 2560, 0)
+    assert A.window_geo((753, 1233, 1715, 1169), screen) == (753, 1169, 1715, 688)
+    assert A.window_geo((400, 157, 1488, 41), screen) == (400, 701, 1488, 157)
+
+
+class MapXp(T.FakeXp):
+    MouseDown, MouseDrag, MouseUp = 1, 2, 3
+    CursorArrow = WindowDecorationNone = WindowLayerFlightOverlay = 0
+
+    def __init__(self, geo):
+        super().__init__(geo)
+        self.wins, self.made = {1: tuple(geo)}, []
+
+    def getWindowGeometry(self, wid): return self.wins[wid]
+    def createWindowEx(self, l, t, r, b, *a):
+        self.wins[7] = (l, t, r, b)
+        self.made.append(7)
+        return 7
+    def destroyWindow(self, wid): del self.wins[wid]
+    def getDatad(self, ref): return {"lat": 52.0105, "lon": 3.998}[ref]
+    def getDataf(self, ref): return {"hdg": 90.0}.get(ref, 0.0)
+    def setWindowGeometry(self, wid, *geo):
+        self.wins[wid] = tuple(geo)
+        if wid == 1:
+            self.geo = tuple(geo)
+
+
+def rig(tmp_path, monkeypatch, geo=(400, 1157, 1488, 1041)):
+    monkeypatch.setattr(T, "APT", T.APT.replace("99\n", GROUND + "99\n"))
+    p, _, frame, at = T.bar_rig(tmp_path, monkeypatch, "bar", geo)
+    x = MapXp(geo)
+    monkeypatch.setattr(TS, "xp", x)
+    monkeypatch.setattr(A, "xp", x)
+    im = sys.modules["imgui"]
+    im.is_window_hovered = lambda: x.wins[1][0] <= x.mouse[0] <= x.wins[1][2] and x.wins[1][3] <= x.mouse[1] <= x.wins[1][1]
+    p.root, p.bar_shown, p.refs = str(tmp_path), True, {"gs": None, "lat": "lat", "lon": "lon", "hdg": "hdg"}
+    p.bar_taxi.update(icao="TEST", source="tarmacpilot", route_id="abc", progress_m=300.0)
+
+    def frame(pos, down):
+        im.clicked, im.down, x.mouse = down and not im.down, down, pos
+        p.bar_draw(1, None)
+    frame((0, 5), False)
+
+    def click():
+        h, g = p.plane_hit, x.wins[1]
+        pos = g[0] + (h[0] + h[2]) / 2.0, g[1] - (h[1] + h[3]) / 2.0
+        frame(pos, True)
+        frame(pos, False)
+        p.map_tick()
+        return pos
+    return p, x, frame, click
+
+
+def ready(p):
+    for _ in range(200):
+        p.map_tick()
+        if p.map_win.data is not None:
+            return
+        time.sleep(0.02)
+    raise AssertionError("no map")
+
+
+def test_a_click_on_the_aircraft_unfolds_the_map_and_another_click_closes_it(tmp_path, monkeypatch):
+    p, x, frame, click = rig(tmp_path, monkeypatch)
+    p.map_tick()
+    assert p.map_win is None                                         # closed until the pilot asks
+    click()
+    assert x.wins[7] == (400, 1041, 1488, 497) and x.wins[1] == (400, 1157, 1488, 1041)
+    ready(p)
+    assert p.map_win.data["icao"] == "TEST"
+    assert "map_open 1" in open(p.prf_path("TarmacSync.prf")).read()
+    click()
+    assert p.map_win is None and 7 not in x.wins and "map_open 0" in open(p.prf_path("TarmacSync.prf")).read()
+
+
+def test_the_map_hangs_on_the_bar_and_closes_with_it(tmp_path, monkeypatch):
+    p, x, frame, click = rig(tmp_path, monkeypatch)
+    pos = click()
+    frame(pos, True)
+    frame((pos[0] + 50, pos[1] - 30), True)                          # dragging, also from the aircraft
+    assert x.wins[1] == (450, 1127, 1538, 1011) and x.wins[7][:3] == (450, 1011, 1538)
+    frame((pos[0] + 50, pos[1] - 30), False)
+    p.map_tick()
+    assert p.map_win is not None                                     # a drag is no click
+    p.cfg["bar_min"] = True
+    p.map_tick()
+    assert p.map_win is None and p.cfg["map_open"]                   # minimised: away, and back with the bar
+    p.cfg["bar_min"] = False
+    p.map_tick()
+    assert p.map_win is not None
+    p.bar_taxi = None
+    p.map_tick()
+    assert p.map_win is None
+
+
+def test_only_the_line_of_the_route_on_the_bar(tmp_path, monkeypatch):
+    p, x, frame, click = rig(tmp_path, monkeypatch)
+    (tmp_path / "Output" / "TarmacPilot").mkdir(parents=True, exist_ok=True)
+    line = {"icao": "TEST", "route_id": "abc", "lines": [[[52.01, 3.998], [52.02, 3.998]]]}
+    (tmp_path / A.LINE_FILE).write_text(json.dumps(line), encoding="utf-8")
+    click()
+    ready(p)
+    assert len(p.map_win.route_lines.all) == 1 and 500 < p.map_win.half < 700     # all of it in view: it lies across, the map is wide
+    p.bar_taxi["route_id"] = "new"
+    p.map_tick()
+    assert p.map_win.route_lines.all == []                           # another route: not the old line
+    p.bar_taxi.update(route_id="abc", source=None)
+    p.map_tick()
+    assert p.map_win.route_lines.all == []                           # our own route has no real line
+
+
+def test_zoom_move_recentre(tmp_path, monkeypatch):
+    p, x, frame, click = rig(tmp_path, monkeypatch)
+    click()
+    m = p.map_win
+    m.now = (1.0, 0.0)
+    before = m.half
+    m.wheel(7, 0, 0, 0, 1, None)
+    assert m.half < before and p.cfg["map_zoom"] == int(m.half)
+    m.click(7, 800, 700, 1, None)
+    m.click(7, 840, 700, 2, None)
+    m.click(7, 840, 700, 3, None)
+    assert m.moved == (-40.0, 0.0)
+    m.click(7, 800, 700, 1, None)
+    m.click(7, 800, 700, 3, None)
+    assert m.moved == (0.0, 0.0)
+    m.click(7, x.wins[7][2] - 15, x.wins[7][1] - 10, 1, None)        # [-]
+    assert abs(m.half - before) < 1e-6
+
+
+def test_drawing_uses_every_layer(tmp_path, monkeypatch):
+    p, x, frame, click = rig(tmp_path, monkeypatch)
+    click()
+    ready(p)
+    calls, texts = [], []
+
+    class GLFake(types.ModuleType):
+        def __getattr__(self, name):
+            if name.startswith("GL_"):
+                return name
+            return lambda *a: calls.append((name, a)) or False
+    fake = types.ModuleType("OpenGL")
+    fake.GL = GLFake("OpenGL.GL")
+    monkeypatch.setitem(sys.modules, "OpenGL", fake)
+    x.setGraphicsState = lambda *a: None
+    x.drawString = lambda color, px, py, text, *a: texts.append(text)
+    x.Font_Proportional = x.Font_Basic = 0
+    p.map_win.draw(7, None)
+    assert not p.map_win.failed and texts[-3:] == ["[+]", "[-]", "%d m" % int(p.map_win.half)] and texts[0] == "TEST"
+    assert "A" in texts[1:-3] and "36" not in texts                  # the taxiway on the bar; the runway is out of view
+    drawn = [a[0] for name, a in calls if name == "glDrawArrays"]
+    assert drawn.count("GL_TRIANGLES") >= 2 and drawn.count("GL_LINES") >= 2
+
+
+def test_names_only_of_the_route_its_side_roads_and_its_runway(tmp_path):
+    d = read(tmp_path)
+    line = [[(-137.0, y * 10.0) for y in range(-110, 60)]]                       # over taxiway A, from A1 to halfway
+    got = A.route_names(d, line, ["A"], "36")
+    assert [(n, k) for n, _, k in got] == [("36", "runway"), ("A", "route"), ("A1", "side")]       # A3 is not on this way
+    assert ("A3", "side") in [(n, k) for n, _, k in A.route_names(d, line, ["A"], "36", ["A3"])]   # but it was given as a choice
+    assert [A.stand_number(n) for n in ("International Ramp 39", "Gate D7", "12")] == ["39", "D7", "12"]
+
+
+def test_names_never_cover_each_other_or_the_aircraft():
+    v = A.View((0.0, 0.0), 0.0, 200.0, (0, 0, 900, 400))                         # 1 pixel = 1 metre
+    names = [("A", (100.0, 0.0), "route"), ("B", (104.0, 2.0), "side"), ("A", (150.0, 0.0), "route"), ("C", (0.0, 5.0), "side"),
+             ("D", (5000.0, 0.0), "side")]
+    got = A.place_names(v, names, [("7", (-100.0, 0.0)), ("8", (-99.0, 0.0))], lambda t: 7.0 * len(t), (450.0, 200.0))
+    assert [q[0] for q in got] == ["A", "7"]
+    far = A.place_names(A.View((0.0, 0.0), 0.0, 900.0, (0, 0, 900, 400)), [], [("7", (-100.0, 0.0))], len, (450.0, 200.0))
+    assert far == []                                                             # zoomed out: no stand numbers
+
+
+def test_the_yellow_sign_is_the_yellow_taxiway_of_the_bar_and_moves_on(tmp_path, monkeypatch):
+    p, x, frame, click = rig(tmp_path, monkeypatch)
+    del p.bar_taxi["here"]                                           # a route of TarmacPilot: by the distance
+    p.bar_taxi["segments"] = [{"name": "A", "from_m": 0, "to_m": 500}, {"name": "A1", "from_m": 500, "to_m": 900}]
+    click()
+    ready(p)
+    m = p.map_win
+    now = lambda: {n for n, _, kind in m.signs() if kind == "now"}
+    assert now() == {"A"} and m.signs()[0][2] == "now" and "A1" in {q[0] for q in m.signs()}
+    m.key = "drawn"
+    p.map_tick()
+    assert m.key == "drawn"                                          # nothing changed: nothing computed again
+    p.bar_taxi["progress_m"] = 500.0                                 # past A: the next one
+    p.map_tick()
+    assert now() == {"A1"} and m.key is None
+
+
+def test_house_style_no_black():
+    grey = A._hex("#343A40")
+    assert A.SIGN[:3] == A.UNPAVED[:3] == A.ROUTE_EDGE[:3] == grey and A.SIGN_NOW[:3] == A.YELLOW

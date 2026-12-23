@@ -405,7 +405,7 @@ def test_taxi_bar_rows_and_margins_line_up():
         im.size, im.rows = size, {}
         TS.draw_taxi_bar(im, t, 12, 0.0, 92, font)
         r = im.rows
-        right = next(k for k in r if k.startswith("TAXIED"))
+        right = next(k for k in r if "TO GO" in k and "km" in k or " m" in k)
         assert len({round(r[k][1], 3) for k in ("TAXI OUT - EHAM", "LIVE", "CHRONO", right)}) == 1
         assert abs(r["E4"][0] - r["TAXI OUT - EHAM"][0]) < 0.01 and abs(r["STAND"][0] - r["E4"][0]) < 0.01
         assert abs(r["RWY 24"][2] - r[right][2]) < 0.01 and abs(r["STAND"][1] - r["A"][1]) < 0.01
@@ -725,3 +725,26 @@ def test_without_tarmacpilot_nothing_can_be_clicked(tmp_path, monkeypatch):
         g.pop("change")                                                  # our own route, or an older TarmacPilot
     frame((0, 700), False)
     assert p.bar_hits == []
+
+
+def test_the_top_row_of_the_taxi_bar_keeps_the_size_of_the_other_rows():
+    """A higher bar or bigger letters: the top row grows with them; TAXIED makes room instead of smaller letters."""
+    t = {"kind": "departure", "icao": "EHAM", "total_m": 4300.0, "progress_m": 1200.0, "segments": [{"name": "A", "from_m": 0.0, "to_m": 4300.0}],
+         "times": {"chrono": "00:12:10", "ttg": "00:04:00", "eta": "12:34Z"}}
+
+    def row(w, h, font):
+        class Im(FakeImgui):
+            scale = 1.0
+            def get_window_size(self): return float(w), float(h)
+            def set_window_font_scale(self, k): self.scale = k
+            def calc_text_size(self, q): return 7.0 * len(q) * self.scale, 13.0 * self.scale
+            def text_colored(self, q, *c): self.texts.append((q, self.scale))
+        im = Im()
+        TS.draw_taxi_bar(im, t, 12, font=font)
+        size = dict(im.texts)
+        return size, next(q for q in size if "TO GO" in q and "km" in q)
+    for w, h, font in ((1088, 116, 130), (1800, 118, 130), (940, 68, 130), (940, 68, 170)):
+        size, right = row(w, h, font)
+        assert abs(size[right] - size["A"]) < 1e-9, (w, h, font)
+        assert "ARRIVAL " in size
+    assert "TAXIED" in row(1800, 118, 130)[1] and "TAXIED" not in row(1088, 116, 130)[1]

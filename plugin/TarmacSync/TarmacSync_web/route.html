@@ -18,6 +18,7 @@
   // the colours of the X-Plane bar (PI_TarmacSync BAR_*)
   const NAVY = '#16243F', EDGE = '#2C4170', YELLOW = '#FFB323', BLUE = '#3D8BFF', INK = '#EDFAFF', GREY = '#B3BCBD',
         SLATE = '#4A5568', DARK = '#0A0F1C', GREEN = '#23C16B';
+  const AIRCRAFT = 'M0 -62 C 7 -62 9 -52 9 -42 L 9 -14 L 62 14 L 62 26 L 9 12 L 8 40 L 24 52 L 24 61 L 0 55 L -24 61 L -24 52 L -8 40 L -9 12 L -62 26 L -62 14 L -9 -14 L -9 -42 C -9 -52 -7 -62 0 -62 Z';
   const BAR_H = 118, FONT = 1.3, BASE_PX = 13;              // as in X-Plane: design height, text size 130 %, ImGui font 13 px
   const FAMILY = 'Inter, "Segoe UI", Arial, sans-serif';
   const bar = document.getElementById('bar'), y = (Q.get('y') || '36') + 'px';
@@ -77,7 +78,7 @@
     o += `<circle cx="${x0}" cy="${ly}" r="${9 * sc}" fill="${YELLOW}"/><circle cx="${x1}" cy="${ly}" r="${9 * sc}" fill="${YELLOW}"/>`;
     o += text(lx, ly - 14 * sc, st.label || '', INK, 1.6) + text(lx, ly + 14 * sc, st.sub || '', GREY) +
          text(rx, ly - 14 * sc, en.label || '', INK, 1.6, 'end') + text(rx, ly + 14 * sc, en.sub || '', GREY, 1, 'end');
-    o += `<polygon points="${px + 14 * sc},${ly} ${px - 9 * sc},${ly - 10 * sc} ${px - 9 * sc},${ly + 10 * sc}" fill="${INK}"/>`;   // the aircraft
+    o += `<path transform="translate(${px} ${ly}) rotate(90) scale(${17 * sc / 62})" fill="${INK}" d="${AIRCRAFT}"/>`;   // the aircraft
     if (o !== lastSvg) { lastSvg = o; const svg = document.getElementById('svg'); svg.setAttribute('viewBox', `0 0 ${w} ${h}`); svg.innerHTML = o; }
     bar.classList.add('show');
   });

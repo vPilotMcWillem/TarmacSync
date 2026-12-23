@@ -1,3 +1,8 @@
+TarmacSync 1.2.9
+- Map: click the aircraft in the taxi bar and the map of the airport unfolds, as wide as the bar; click it again to close it. It shows your route, the names of its taxiways, the ways that join it, the runway and, zoomed in, the stand numbers. The taxiway you are on is yellow, as in the bar. The map was in TarmacPilot before; the real route line needs TarmacPilot v1.0.26
+- The triangle in the bars is an aircraft now
+- The top row of the taxi bar keeps the letter size of the other rows; with little room TAXIED is left out instead of smaller letters
+
 TarmacSync 1.2.8
 - The settings window explains how to minimise a bar: click the icon. It still named the - button, which is gone.
 
