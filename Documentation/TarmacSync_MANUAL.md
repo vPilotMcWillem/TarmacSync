@@ -165,7 +165,12 @@ Tested/confirmed with: **[Tamperish](https://github.com/username0x0a/Tamperish)*
 
 ## 10. Taxi bar in X-Plane 12
 
-The TarmacSync plugin shows your taxi route at the bottom of the X-Plane screen as one straight bar, live:
+The TarmacSync plugin shows your taxi route at the bottom of the X-Plane screen as one straight bar, live. Click the aircraft in the bar and
+the map unfolds under it:
+
+<img class="shot" src="../Screenshots/TarmacSync_Taxi_Bar.png" alt="The taxi bar with the map open under it: from stand E72 to runway 18L at Schiphol">
+
+In the bar:
 
 - **Blue route:** what is still to come.
 - **Yellow dashed line:** what you have taxied.
