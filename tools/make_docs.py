@@ -81,11 +81,10 @@ def chrome(html, *args):
         os.remove(page)
 
 
-CSS = """@page{size:A4;margin:18mm 16mm} @page full{margin:0} @page wide{size:A4 landscape;margin:0}
+CSS = """@page{size:A4;margin:18mm 16mm} @page full{margin:0}
 *{box-sizing:border-box} body{font:10.5pt/1.5 Inter,sans-serif;color:#16243F;margin:0;-webkit-print-color-adjust:exact}
-.cover,.info{page:full;break-after:page;width:210mm;height:296.5mm;background:linear-gradient(#16243F,#0A0F1C);display:flex;align-items:center;justify-content:center;overflow:hidden}
-.cover{flex-direction:column;justify-content:flex-end;gap:5mm;color:#EDFAFF;text-align:center} .cover .mark{height:26mm} .cover .ico{height:26mm} .cover .photo{width:210mm;height:210mm;display:block} .cover .top{display:flex;align-items:center;gap:7mm} .cover h2{border:0;color:#FFB323;letter-spacing:.35em;font-size:13pt;margin:0;padding:0;text-transform:uppercase} .cover p{color:#B3BCBD;margin:0}
-.info{page:wide;width:297mm;height:209.5mm} .info img{max-width:289mm;max-height:200mm}
+.cover{page:full;break-after:page;width:210mm;height:296.5mm;background:linear-gradient(#16243F,#0A0F1C);display:flex;align-items:center;justify-content:center;overflow:hidden}
+.cover{flex-direction:column;color:#EDFAFF;text-align:center} .cover .mark{height:26mm} .cover .ico{height:26mm} .cover .fit{display:grid;gap:9mm;width:max-content;justify-items:center} .cover .photo{width:0;min-width:100%;display:block;border-radius:4mm} .cover .top{display:flex;align-items:center;gap:7mm} .cover h2{border:0;color:#FFB323;letter-spacing:.35em;font-size:13pt;margin:0;padding:0;text-transform:uppercase} .cover p{color:#B3BCBD;margin:0}
 h1{font-size:23pt;font-weight:800;font-style:italic;border-bottom:3px solid #FFB323;padding-bottom:8px} h2{font-size:15pt;border-left:5px solid #1E8CFF;padding-left:9px;margin:22px 0 10px;break-after:avoid}
 h3{break-after:avoid}
 td code{white-space:nowrap} code{font-size:9pt;background:#E9EFF5;border-radius:4px;padding:1px 4px;overflow-wrap:anywhere} pre{background:#16243F;color:#EDFAFF;border-radius:8px;padding:10px 14px} pre code{background:none;color:inherit}
@@ -117,12 +116,11 @@ def main(brand):
         md = markdown.Markdown(extensions=["tables", "fenced_code", "toc", "sane_lists"], extension_configs={"toc": {"toc_depth": "2-3"}}, tab_length=3)
         body = md.convert(prepare(fh.read()))
     contents = '<div class="contents"><h2 class="contents-title">Contents</h2>' + md.toc + "</div>"
-    cover = ('<div class="cover"><div class="top"><img class="ico" src="%s"><img class="mark" src="%s"></div><h2>User manual</h2><p>Script %s · X-Plane plugin %s</p><img class="photo" src="../Screenshots/TarmacSync_Cover.png"></div>'
+    cover = ('<div class="cover"><div class="fit"><div class="top"><img class="ico" src="%s"><img class="mark" src="%s"></div><img class="photo" src="../Screenshots/TarmacSync_Cover.png"><h2>User manual</h2><p>Script %s · X-Plane plugin %s</p></div></div>'
              % ((uri(os.path.join(brand, ICONS["sync"])), uri(os.path.join(brand, WORDMARK))) + version()))
     chrome('<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>TarmacSync for SimBrief — User Manual</title>'
            '<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:ital,wght@0,400;0,600;0,700;0,800;1,400;1,800&display=block"><style>' + CSS + "</style></head><body>"
-           + cover + '<div class="info"><img src="../Screenshots/TarmacSync_Infographic_Map.png"></div>'
-           + contents + body + "<footer>TarmacSync · part of TarmacXP · github.com/vPilotMcWillem/TarmacSync</footer></body></html>",
+           + cover + contents + body + "<footer>TarmacSync · part of TarmacXP · github.com/vPilotMcWillem/TarmacSync</footer></body></html>",
            "--no-pdf-header-footer", "--generate-pdf-document-outline", "--print-to-pdf=" + os.path.join(DOC, "TarmacSync_Guide.pdf"))
     print("infographic and guide made")
 
