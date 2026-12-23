@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0.
 # If a copy of the MPL was not distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
-"""Make Screenshots/TarmacSync_Infographic.png, the small donate button docs/TarmacSync_donate.png and Documentation/TarmacSync_Guide.pdf.
+"""Make Screenshots/TarmacSync_Infographic_Map.png, the small donate button docs/TarmacSync_donate.png and Documentation/TarmacSync_Guide.pdf.
 
 Usage:  python3 tools/make_docs.py [TarmacXP folder]          (default: ../TarmacXP next to this project)
 Needs:  Google Chrome (or set CHROME to a Chrome/Chromium program), an internet connection (the Inter font) and  pip install markdown
@@ -111,7 +111,7 @@ def main(brand):
     icons = dict(ICONS, **EXTRA)
     page = re.sub(r"\{\{icon:(\w+)\}\}", lambda m: uri(os.path.join(brand, icons[m.group(1)])) if m.group(1) in icons else m.group(0), page)
     page = page.replace("{{wordmark}}", uri(os.path.join(brand, WORDMARK)))
-    chrome(page, "--window-size=1680,1400", "--force-device-scale-factor=2", "--screenshot=" + os.path.join(SHOT, "TarmacSync_Infographic.png"))
+    chrome(page, "--window-size=1680,1400", "--force-device-scale-factor=2", "--screenshot=" + os.path.join(SHOT, "TarmacSync_Infographic_Map.png"))
 
     with open(os.path.join(DOC, "TarmacSync_MANUAL.md"), encoding="utf-8") as fh:
         md = markdown.Markdown(extensions=["tables", "fenced_code", "toc", "sane_lists"], extension_configs={"toc": {"toc_depth": "2-3"}}, tab_length=3)
@@ -121,7 +121,7 @@ def main(brand):
              % ((uri(os.path.join(brand, ICONS["sync"])), uri(os.path.join(brand, WORDMARK))) + version()))
     chrome('<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>TarmacSync for SimBrief — User Manual</title>'
            '<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:ital,wght@0,400;0,600;0,700;0,800;1,400;1,800&display=block"><style>' + CSS + "</style></head><body>"
-           + cover + '<div class="info"><img src="../Screenshots/TarmacSync_Infographic.png"></div>'
+           + cover + '<div class="info"><img src="../Screenshots/TarmacSync_Infographic_Map.png"></div>'
            + contents + body + "<footer>TarmacSync · part of TarmacXP · github.com/vPilotMcWillem/TarmacSync</footer></body></html>",
            "--no-pdf-header-footer", "--generate-pdf-document-outline", "--print-to-pdf=" + os.path.join(DOC, "TarmacSync_Guide.pdf"))
     print("infographic and guide made")

@@ -4,7 +4,7 @@ A userscript for [dispatch.simbrief.com](https://dispatch.simbrief.com/) that fi
 
 Works with any userscript manager: Tampermonkey, Violentmonkey, Tamperish, Greasemonkey, Safari's built-in *Userscripts*. The taxi bar in X-Plane 12 works with the most common aircraft.
 
-![TarmacSync infographic](Screenshots/TarmacSync_Infographic.png)
+![TarmacSync infographic](Screenshots/TarmacSync_Infographic_Map.png)
 
 ## Quick install (one-time)
 
@@ -46,7 +46,7 @@ Flying online and ATC gives another way? With TarmacPilot, click a taxiway in th
 
 | | |
 |---|---|
-| ![Main](Screenshots/TarmacSync_main.png) | ![Infographic](Screenshots/TarmacSync_Infographic.png) |
+| ![Main](Screenshots/TarmacSync_main.png) | ![Taxi bar with the map](Screenshots/TarmacSync_Cover.png) |
 | ![Schedules](Screenshots/TarmacSync_Choose_Scheduled.png) | ![Routes](Screenshots/TarmacSync_Choose_Routes.png) |
 
 ## Works with the TarmacXP Suite
@@ -111,7 +111,7 @@ All versions: [CHANGELOG.md](CHANGELOG.md).
 ## Documentation
 
 - [User guide (PDF)](Documentation/TarmacSync_Guide.pdf): install, API key, usage, taxi bar, troubleshooting, compatibility
-- [Install page](https://vpilotmcwillem.github.io/TarmacSync/install.html) and the [infographic](Screenshots/TarmacSync_Infographic.png)
+- [Install page](https://vpilotmcwillem.github.io/TarmacSync/install.html) and the [infographic](Screenshots/TarmacSync_Infographic_Map.png)
 - [Changelog](CHANGELOG.md)
 - The latest release contains the complete package as a zip: [Releases](../../releases/latest)
 
