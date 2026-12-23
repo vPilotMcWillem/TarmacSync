@@ -33,7 +33,7 @@ except ImportError:                                 # outside X-Plane (tests)
 
 from .TarmacSync_lib import aptdata, standalone, settings_ui
 
-VERSION = "1.2.7"
+VERSION = "1.2.8"
 NAME = "TarmacSync"
 HOST = "127.0.0.1"
 PORT = 8737
