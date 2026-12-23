@@ -20,6 +20,10 @@ Ready: fill in Depart / Arrive as usual and click **Real Flights**.
 
 The script stays installed and runs every time you visit SimBrief Dispatch.
 
+After installing, this toolbar is on SimBrief; click **Real Flights**.
+
+![The TarmacSync toolbar on SimBrief](Screenshots/TarmacSync_Toolbar.png)
+
 Several flights found? Pick one, or click **Choose automatically**. In **Schedules** you see the exact flights:
 
 ![Choose a flight in SimBrief, mode Schedules](Screenshots/TarmacSync_Choose_Scheduled.png)

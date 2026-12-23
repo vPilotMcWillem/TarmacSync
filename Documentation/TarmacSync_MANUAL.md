@@ -73,27 +73,28 @@ Done. Full detail in chapters 4 to 6 if anything does not go as expected.
 
 ## 4. Using TarmacSync
 
-1. Open a dispatch on `dispatch.simbrief.com` and fill in Depart / Arrive / Departure date+time as you normally would.
-2. A single toolbar appears, bottom-right, with equal spacing between items, ordered **left to right by importance**:
+<img class="shot" style="width:auto;max-width:100%" src="../Screenshots/TarmacSync_Toolbar.png" alt="The TarmacSync toolbar on SimBrief: the TarmacSync icon, Real Flights, Debug, Mode: Schedules and the airline field with KL">
 
-   | Order | Item | Purpose |
-   |---|---|---|
-   | 1 (leftmost, blue) | **Real Flights** | Main action button |
-   | 2 | **Debug** | Download a `debug.txt` log |
-   | 3 | **Load key** / **change key** | Only visible when relevant (see chapter 2) |
-   | 4 | **Mode: Schedules / Mode: Routes** | Toggle AirLabs endpoint (see chapter 6) |
-   | 5 (rightmost) | **Airline** | Text field for your preferred airline (see chapter 4) |
+On `dispatch.simbrief.com` one toolbar appears, bottom right, with equal spacing between items, ordered **left to right by importance**. **Real Flights** is bright blue, the other buttons are dark blue.
 
-   The TarmacSync icon marks the start of the toolbar. All buttons are dark blue, except **Real Flights**, which is bright blue.
+- **TarmacSync icon:** marks the start of the toolbar.
+- **Real Flights:** the main button; looks up your flight and fills it in.
+- **Debug:** downloads a `debug.txt` log.
+- **Load key** / **change key:** not in the picture, because it only shows when needed: **Load key** as long as there is no API key, **change key** until a lookup with your key has worked (chapter 2). It sits between **Debug** and **Mode**.
+- **Mode: Schedules** / **Mode: Routes:** click to switch the AirLabs data source (chapter 6).
+- **Airline field:** your preferred airline, for example `KL`; empty means every airline (see below).
 
-3. Click **"Real Flights"**. The button briefly shows "..." and then:
+How to use it:
+
+1. Open a dispatch and fill in Depart / Arrive / Departure date+time as you normally would.
+2. Click **"Real Flights"**. The button briefly shows "..." and then:
    - **✓ &lt;number&gt;** = success — flight number (and airline/gate/terminal/baggage/remarks, where available) has been filled in.
    - **x &lt;reason&gt;** = failed, with a short error reason.
-4. **If multiple flights match**, a selection popup appears with clickable buttons for each candidate (flight number, departure/arrival time, status). At the bottom:
+3. **If multiple flights match**, a selection popup appears with clickable buttons for each candidate (flight number, departure/arrival time, status). At the bottom:
    - **"Choose automatically"** — picks the best time-match automatically and fills it in.
    - **"Cancel (fill in nothing)"** — aborts completely, fills in nothing.
    - You can also close the popup with the **✕** in the top-right corner, the **Escape** key, or by clicking the dark background outside the panel — all three act as "Cancel".
-5. For details, click **"Debug"** to download a `debug.txt` log of everything the script did on this page (field values read, AirLabs calls made, errors, chosen flight, the exact URL called) — no need to manually copy text from the browser console.
+4. For details, click **"Debug"** to download a `debug.txt` log of everything the script did on this page (field values read, AirLabs calls made, errors, chosen flight, the exact URL called) — no need to manually copy text from the browser console.
 
 ### Airline preference (optional)
 
