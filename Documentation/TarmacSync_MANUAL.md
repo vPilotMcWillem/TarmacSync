@@ -170,12 +170,14 @@ the map unfolds under it:
 
 <img class="shot" src="../Screenshots/TarmacSync_Taxi_Bar.png" alt="The taxi bar with the map open under it: from stand E72 to runway 18L at Schiphol">
 
-In the bar:
+What you see in the bar:
 
-- **Blue route:** what is still to come.
-- **Yellow dashed line:** what you have taxied.
-- The taxiway you are on is shown in **yellow**.
-- At the top: TAXI OUT or TAXI IN, the airport, metres taxied (left out when the bar has no room for it), metres to go and your ground speed.
+- **White aircraft:** where you are on the route. It moves along while you taxi.
+- **Blue line:** the part of the route still to go.
+- **Yellow dashed line:** the part you have taxied. It appears behind the aircraft when you start rolling.
+- **Signs under the line:** the taxiways of your route, in order. The **yellow sign** is the taxiway you are on now (A13 in the picture). When you turn onto the next taxiway, that sign turns yellow.
+- **Left and right:** where you start and where you go: here stand E72 and the holding point E6 of runway 18L.
+- **Top row:** TAXI OUT or TAXI IN and the airport, the time you have been taxiing (CHRONO), the time to go, the arrival time, the distance to go and your ground speed. With enough room it also shows the distance you have taxied.
 
 The plugin can also show a flight bar (route, aircraft, callsign, altitude, speed and distance to go). It is off by default. When it is on, it shows in the air, from take-off to touchdown; on the ground the taxi bar shows. They switch by themselves, a bounce on landing does not count.
 

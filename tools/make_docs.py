@@ -10,6 +10,7 @@ Sources: Documentation/infographic.html, Documentation/TarmacSync_MANUAL.md and 
 The version numbers on the cover come from TarmacSync.user.js (script) and plugin/TarmacSync/main.py (plugin)."""
 import base64
 import os
+import html
 import re
 import shutil
 import subprocess
@@ -66,13 +67,13 @@ def prepare(md):
     return "\n".join(out)
 
 
-def chrome(html, *args):
-    """Render html from inside Documentation, so its relative links work."""
+def chrome(content, *args):
+    """Render a page from inside Documentation, so its relative links work."""
     if not CHROME:
         raise SystemExit("Chrome not found: install Google Chrome or set CHROME to its program.")
     page = os.path.join(DOC, "_page.html")
     with open(page, "w", encoding="utf-8") as fh:
-        fh.write(html)
+        fh.write(content)
     try:
         with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as profile:
             subprocess.run([CHROME, "--headless=new", "--disable-gpu", "--no-sandbox", "--hide-scrollbars", "--user-data-dir=" + profile, "--virtual-time-budget=8000",
@@ -81,7 +82,7 @@ def chrome(html, *args):
         os.remove(page)
 
 
-CSS = """@page{size:A4;margin:18mm 16mm} @page full{margin:0}
+CSS = """@page{size:A4;margin:18mm 16mm;@bottom-right{content:counter(page);font:600 9.5pt Inter,sans-serif;color:#4A5568}} @page full{margin:0;@bottom-right{content:none}}
 *{box-sizing:border-box} body{font:10.5pt/1.5 Inter,sans-serif;color:#16243F;margin:0;-webkit-print-color-adjust:exact}
 .cover{page:full;break-after:page;width:210mm;height:296.5mm;background:linear-gradient(#16243F,#0A0F1C);display:flex;align-items:center;justify-content:center;overflow:hidden}
 .cover{flex-direction:column;color:#EDFAFF;text-align:center} .cover .mark{height:26mm} .cover .ico{height:26mm} .cover .fit{display:grid;gap:9mm;width:max-content;justify-items:center} .cover .photo{width:0;min-width:100%;display:block;border-radius:4mm} .cover .top{display:flex;align-items:center;gap:7mm} .cover h2{border:0;color:#FFB323;letter-spacing:.35em;font-size:13pt;margin:0;padding:0;text-transform:uppercase} .cover p{color:#B3BCBD;margin:0}
@@ -91,7 +92,7 @@ td code{white-space:nowrap} code{font-size:9pt;background:#E9EFF5;border-radius:
 table{width:100%;border-collapse:collapse;margin:10px 0} th{background:#16243F;color:#EDFAFF;text-align:left} th,td{padding:6px 8px;border-bottom:1px solid #D6DEE6;vertical-align:top} tr{break-inside:avoid}
 a{color:#0F5FD6} blockquote{margin:12px 0;padding:8px 14px;border-left:4px solid #FFB323;background:#E9EFF5} hr{border:0;border-top:1px solid #D6DEE6} footer{margin-top:26px;border-top:1px solid #D6DEE6;padding-top:8px;font-size:9pt;color:#4A5568}
 .contents{break-after:page} .contents-title{margin-top:0} .contents .toc ul{list-style:none;margin:0;padding:0} .contents .toc ul ul{margin:2px 0 6px 22px}
-.contents .toc li{margin:5px 0} .contents .toc>ul>li>a{font-weight:700;font-size:11.5pt} .contents .toc a{text-decoration:none;color:#0F5FD6}
+.contents .toc li{margin:5px 0} .contents .toc>ul>li>a{font-weight:700;font-size:11.5pt} .contents .toc a{text-decoration:none;color:#0F5FD6;display:flex} .contents .toc a[data-page]::after{content:attr(data-page);margin-left:auto;padding-left:6mm}
 img.shot{width:100%;border-radius:6px;border:1px solid #D6DEE6;margin:6px 0}"""
 
 
@@ -100,6 +101,26 @@ DONATE = ("<!DOCTYPE html><html><head><meta charset=\"utf-8\"><link rel=\"styles
           "div{box-sizing:border-box;width:220px;height:56px;border-radius:28px;border:2px solid #2C4170;background:linear-gradient(#16243F,#0A0F1C);"
           "display:flex;align-items:center;justify-content:center;gap:10px;color:#EDFAFF;font:700 17px Inter,sans-serif}"
           "i{color:#FFB323;font-style:normal;font-size:20px}</style></head><body><div><i>&#9829;</i>Donate with PayPal</div></body></html>")
+
+
+def numbered(contents, pdf):
+    """The contents with the page of every chapter, read from the guide just made (needs pdftotext; without it: no numbers)."""
+    tool = shutil.which("pdftotext")
+    if not tool:
+        print("contents without page numbers: pdftotext not found")
+        return contents
+    text = subprocess.run([tool, "-enc", "UTF-8", "-layout", pdf, "-"], check=True, capture_output=True).stdout.decode("utf-8")
+    pages = [[" ".join(line.split()) for line in page.split("\n")] for page in text.split("\f")]
+    at = [next(i for i, lines in enumerate(pages) if "Contents" in lines) + 1]
+
+    def number(match):
+        title = " ".join(html.unescape(re.sub(r"<[^>]+>", "", match.group(2))).split())
+        for i in range(at[0], len(pages)):
+            if any(line and (line == title or (len(line) > 20 and title.startswith(line))) for line in pages[i]):
+                at[0] = i
+                return '<a data-page="%d"%s><span>%s</span></a>' % (i + 1, match.group(1), match.group(2))
+        raise SystemExit("chapter not found in the guide: " + title)
+    return re.sub(r"<a( [^>]*)>(.*?)</a>", number, contents)
 
 
 def main(brand):
@@ -118,10 +139,13 @@ def main(brand):
     contents = '<div class="contents"><h2 class="contents-title">Contents</h2>' + md.toc + "</div>"
     cover = ('<div class="cover"><div class="fit"><div class="top"><img class="ico" src="%s"><img class="mark" src="%s"></div><img class="photo" src="../Screenshots/TarmacSync_Cover.png"><h2>User manual</h2><p>Script %s · X-Plane plugin %s</p></div></div>'
              % ((uri(os.path.join(brand, ICONS["sync"])), uri(os.path.join(brand, WORDMARK))) + version()))
-    chrome('<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>TarmacSync for SimBrief — User Manual</title>'
+    guide = os.path.join(DOC, "TarmacSync_Guide.pdf")
+    page = ('<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>TarmacSync for SimBrief — User Manual</title>'
            '<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:ital,wght@0,400;0,600;0,700;0,800;1,400;1,800&display=block"><style>' + CSS + "</style></head><body>"
-           + cover + contents + body + "<footer>TarmacSync · part of TarmacXP · github.com/vPilotMcWillem/TarmacSync</footer></body></html>",
-           "--no-pdf-header-footer", "--generate-pdf-document-outline", "--print-to-pdf=" + os.path.join(DOC, "TarmacSync_Guide.pdf"))
+           + cover + contents + body + "<footer>TarmacSync · part of TarmacXP · github.com/vPilotMcWillem/TarmacSync</footer></body></html>")
+    options = ("--no-pdf-header-footer", "--generate-pdf-document-outline", "--print-to-pdf=" + guide)
+    chrome(page, *options)                          # once to see on which page every chapter lands, then with those numbers
+    chrome(page.replace(contents, numbered(contents, guide)), *options)
     print("infographic and guide made")
 
 
