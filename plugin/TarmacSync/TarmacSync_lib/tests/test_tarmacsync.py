@@ -4,7 +4,9 @@ TarmacPilot's route and our own - through the real plugin class (PI_TarmacSync.P
 import json
 import os
 import sys
+import threading
 import time
+import urllib.request
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 PLUGINS = os.path.dirname(os.path.dirname(os.path.dirname(HERE)))
@@ -748,3 +750,127 @@ def test_the_top_row_of_the_taxi_bar_keeps_the_size_of_the_other_rows():
         assert abs(size[right] - size["A"]) < 1e-9, (w, h, font)
         assert "ARRIVAL " in size
     assert "TAXIED" in row(1800, 118, 130)[1] and "TAXIED" not in row(1088, 116, 130)[1]
+
+
+STANDS = {"stands": [{"name": "E24", "lat": 52.0, "lon": 4.0, "hdg": 303.0}, {"name": "E24L", "lat": 52.00005, "lon": 4.0, "hdg": 303.0},
+                     {"name": "D25", "lat": 52.01, "lon": 4.0, "hdg": 90.0}]}
+
+
+def test_wrong_stand():
+    look = lambda plan, lat=52.0, hdg=303.0: TS.aptdata.wrong_stand(STANDS, plan, lat, 4.0, hdg)
+    assert look("Gate D25") == ("E24", "D25")
+    assert look("E24") is None and look("E24L") is None                  # the right one, or another name for the same place
+    assert look("Z99") is None and look(None) is None                    # not at this airport, or not in the plan: no warning
+    assert look("D25", lat=52.005) is None and look("D25", hdg=30.0) is None     # on no stand
+
+
+def test_warning_icon_while_parked_on_another_stand_than_simbrief(tmp_path, monkeypatch):
+    p = plugin(tmp_path)
+    p.airports["EHAM"] = STANDS
+    p.state.plan = {"origin": "EHAM", "destination": "EGLL", "generated": "1", "dep_gate": "D25"}
+    route = {"kind": "departure", "icao": "EHAM", "total_m": 900.0, "progress_m": 0.0, "start": {"label": "E24", "sub": "STAND"},
+             "end": {"label": "RWY 18L", "sub": "HOLD E6"}, "segments": [{"name": "A", "from_m": 0.0, "to_m": 900.0}]}
+    monkeypatch.setattr(TS, "read_taxi", lambda root: dict(route))
+    p.cfg["tarmacpilot"] = True
+    live = {"lat": 52.0, "lon": 4.0, "hdg": 303, "gs_kt": 0, "on_ground": True}
+    icons = []
+    monkeypatch.setattr(TS, "draw_warning_icon", lambda *a: icons.append("warning"))
+    monkeypatch.setattr(TS, "draw_sync_icon", lambda *a, **k: icons.append("sync"))
+
+    def bar(now):
+        im, t = FakeImgui(), p.taxi_now(now, 0.0)
+        icons.clear()
+        TS.draw_taxi_bar(im, t, 0)
+        TS.draw_bar_tile(im, 92, bool(t.get("wrong_stand")))
+        return list(icons), [str(q) for q in im.texts]
+
+    seen, texts = bar(live)
+    assert seen == ["warning", "warning"] and any("PLAN D25" in q for q in texts) and p.on_stand
+    assert bar(dict(live, gs_kt=5))[0] == ["sync", "sync"]               # taxiing: no longer parked
+    p.state.plan["dep_gate"] = "E24"
+    assert bar(live)[0] == ["sync", "sync"]
+    p.state.plan["dep_gate"] = "D25"
+    p.stand_check(dict(live, on_ground=False))
+    assert bar(live)[0] == ["sync", "sync"]                              # this plan has been flown
+
+
+def test_new_airport_or_aircraft_reads_the_simbrief_plan(tmp_path, monkeypatch):
+    p, got = plugin(tmp_path), []
+    monkeypatch.setattr(TS, "xp", type("Xp", (), {"MSG_AIRPORT_LOADED": 104, "MSG_PLANE_LOADED": 102}))
+    monkeypatch.setattr(p, "start_fetch", lambda: got.append(1))
+    p.XPluginReceiveMessage(0, 104, 0)
+    p.XPluginReceiveMessage(0, 102, 3)                                   # an AI aircraft: not ours
+    assert len(got) == 1
+    p.XPluginReceiveMessage(0, 102, 0)
+    assert len(got) == 2
+
+
+STAND_ROWS = [q.split() for q in """1300 52.0 4.0 90 gate heavy|jets A1
+1301 C airline klm klc
+1300 52.0 4.0 90 gate heavy|jets A2
+1301 C airline baw
+1300 52.0 4.0 90 gate heavy|jets A3
+1301 E airline
+1300 52.0 4.0 90 tie_down heavy|jets R1
+1301 C airline
+1300 52.0 4.0 90 gate heavy|jets K1
+1301 F cargo
+1300 52.0 4.0 90 gate jets G7/8
+1301 C airline klm
+1300 52.0 4.0 90 tie_down props GA1
+1301 A general_aviation""".splitlines()]
+
+
+def test_a_stand_that_fits_the_aircraft_and_the_airline():
+    a = aptdata.parse(STAND_ROWS)
+    pick = lambda kind, airline=None: aptdata.pick_stand(a, kind, airline, 1)
+    assert pick("A21N", "KLM") == "A1" and pick("a320", "BAW") == "A2"
+    assert pick("A21N", "EZY") == "A3"                                   # open to all goes before the stand of another airline
+    assert pick("B772", "KLM") == "A3"                                   # too big for A1
+    assert pick("A388") is None and pick("XXXX") is None and pick(None) is None      # nothing fits, or a type we do not know
+    assert aptdata.pick_stand(None, "A21N") is None
+
+
+def test_every_type_has_one_size():
+    names = [t for q in aptdata.TYPES.values() for t in q.split()]
+    assert len(names) == len(set(names)) and aptdata.PROPS <= set(names)
+
+
+def test_picked_gates_give_no_warning(tmp_path):
+    rmk = "DEPGATE: D25  DEPTERM: 2  ARRTERM: 4  STATUS:\nSCHEDULED\nPICKED_GATES=DEP D25,ARR B 7;\nARRIVAL_STAND=B 7;"
+    assert TS.picked_gates(rmk) == {"DEP": "D25", "ARR": "B 7"} and TS.picked_gates("ARRIVAL_STAND=1;") == {}
+    assert TS.remark(rmk, "DEPGATE") == "D25" and TS.remark(rmk, "ARRTERM") == "4" and TS.remark(rmk, "ARRIVAL_STAND") == "B 7"
+    p = plugin(tmp_path)
+    p.airports["EHAM"] = STANDS
+    p.state.plan = {"origin": "EHAM", "destination": "EGLL", "generated": "1", "dep_gate": "D25", "dep_picked": True}
+    now = {"lat": 52.0, "lon": 4.0, "hdg": 303, "gs_kt": 0, "on_ground": True}
+    assert p.stand_check(now) is None
+    p.state.plan["dep_picked"] = False
+    assert p.stand_check(now) == ("E24", "D25")
+
+
+def test_the_script_gets_a_stand_from_the_scenery(tmp_path):
+    from http.server import ThreadingHTTPServer
+    p = plugin(tmp_path)
+    p.state.aircraft = "B738"
+    server = ThreadingHTTPServer(("127.0.0.1", 0), type("H", (TS.Handler,), {"state": p.state}))
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    try:
+        ask = lambda q: json.loads(urllib.request.urlopen("http://127.0.0.1:%d/stand.json?%s" % (server.server_port, q), timeout=5).read())
+        assert ask("icao=TEST&type=A21N")["stand"] in ("12", "Gate D7")
+        assert ask("icao=test&type=")["stand"] in ("12", "Gate D7")      # no type on the page: the aircraft in X-Plane
+        assert ask("icao=TEST&type=A388")["stand"] is None and ask("icao=../x&type=A21N")["stand"] is None and ask("")["stand"] is None
+    finally:
+        server.shutdown()
+        server.server_close()
+
+
+def test_without_a_real_gate_the_taxi_bar_gets_a_fitting_stand(tmp_path):
+    p = plugin(tmp_path)
+    p.airports.update(EHAM=STANDS, TEST=aptdata.parse(STAND_ROWS))
+    p.state.plan = {"origin": "EHAM", "destination": "TEST", "generated": "5", "aircraft": "A21N", "airline": "KLM", "arr_gate": "999", "arr_picked": True}
+    p.follow_plan()
+    assert p.sel["arr"]["stand"] == "A1"
+    p.state.plan = dict(p.state.plan, generated="6", arr_picked=False)    # a real gate this scenery does not have: nothing made up
+    p.follow_plan()
+    assert not p.sel["arr"].get("stand")

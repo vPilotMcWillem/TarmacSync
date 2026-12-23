@@ -47,11 +47,11 @@ footer{display:flex;justify-content:space-between;font-size:14.5px;color:#B3BCBD
 <script>try{localStorage.clear()}catch(e){}</script><script src="../TarmacSync.user.js"></script>
 <script>
 addEventListener("load",function(){setTimeout(function(){
- var use=document.getElementById("use"),bar=document.getElementById("sbrf-toolbar"); document.getElementById("bar").appendChild(bar);
+ var use=document.getElementById("use"),bar=document.getElementById("tsync-toolbar"); document.getElementById("bar").appendChild(bar);
  bar.style.position="static"; bar.style.zoom=1.36;
  var o=use.getBoundingClientRect();
- [["sbrf-btn",1,28,"Real Flights","Looks up flight number, airline, gates, terminals and baggage."],["sbrf-key-btn",1,386,"Load key","Load your AirLabs key once. Only shown when needed."],["sbrf-airline-pref",1,744,"Airline","Optional IATA/ICAO code: this airline first. Empty: any airline."],
-  ["sbrf-btn",0,28,"Several flights found?","Pick one, or Choose automatically."],["sbrf-debug-btn",0,290,"Debug","Downloads debug.txt to send with a bug report."],["sbrf-mode-btn",0,580,"Mode","Schedules: live, exact flights. Routes: weekly pattern, any date."]].forEach(function(c){
+ [["tsync-btn",1,28,"Real Flights","Looks up flight number, airline, gates, terminals and baggage."],["tsync-key-btn",1,386,"Load key","Load your AirLabs key once. Only shown when needed."],["tsync-airline-pref",1,744,"Airline","Optional IATA/ICAO code: this airline first. Empty: any airline."],
+  ["tsync-btn",0,28,"Several flights found?","Pick one, or Choose automatically."],["tsync-debug-btn",0,290,"Debug","Downloads debug.txt to send with a bug report."],["tsync-mode-btn",0,580,"Mode","Schedules: live, exact flights. Routes: weekly pattern, any date."]].forEach(function(c){
   var r=document.getElementById(c[0]).getBoundingClientRect(),x=r.left+r.width/2-o.left,l=document.createElement("div"),b=document.createElement("div");
   b.className="call"; b.innerHTML="<b>"+c[3]+"</b>"+c[4]; b.style.left=c[2]+"px"; use.appendChild(b); l.className="line"; l.style.left=x+"px"; use.appendChild(l);
   if(c[1]){b.style.top="22px"; var y=22+b.offsetHeight; l.style.top=y+"px"; l.style.height=(r.top-o.top-y-6)+"px"}

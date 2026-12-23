@@ -11,7 +11,7 @@ Works with any userscript manager: Tampermonkey, Violentmonkey, Tamperish, Greas
 Open the **[install page](https://vpilotmcwillem.github.io/TarmacSync/suite.html?p=sync)** and follow its four steps:
 
 1. **Get Tampermonkey:** the free extension that runs the script. The page detects your browser and links the right one.
-2. **Install TarmacSync:** click the button, then **Install** in Tampermonkey.
+2. **Install TarmacSync:** click the button, then **Install** in Tampermonkey. Did you use **RFD (RealFlight Dispatcher)**, the old version? Remove it first: Tampermonkey icon → **Dashboard** → the bin at *RFD - RealFlight Dispatcher*. Your key and settings stay. If it is still there, TarmacSync switches its buttons off and tells you.
    *Manual alternative:* any userscript manager (Violentmonkey, Safari *Userscripts*, …) with the [raw `TarmacSync.user.js`](https://raw.githubusercontent.com/vPilotMcWillem/TarmacSync/main/TarmacSync.user.js).
 3. **Load your key:** get a free API key at [airlabs.co](https://airlabs.co) (about 1,000 queries/month) and put it in [`apikey.ini`](apikey.ini) (`api_key=YOUR_KEY`). Open [dispatch.simbrief.com](https://dispatch.simbrief.com/), click **Load key** in the TarmacSync toolbar and select the file.
 4. **Install the taxi bar (optional):** choose your X-Plane 12 folder (Chrome, Edge, Opera) or unpack the zip there (every browser). Needs XPPython3.
@@ -36,13 +36,15 @@ Flight number · airline · departure gate and terminal · arrival gate and term
 
 ### <img src="Screenshots/icons/pilot_to_your_stand_64.png" width="32" height="32" alt=""> openSAM users
 
-TarmacSync puts the arrival stand in your Dispatcher Remarks (as `ARRIVAL_STAND=<gate>;`). openSAM reads it from your SimBrief OFP and readies the jetway at that stand after arrival. When AirLabs has no gate, TarmacSync fills in a real gate of that airport. The name must match a stand name in the airport's scenery.
+TarmacSync puts the arrival stand in your Dispatcher Remarks (as `ARRIVAL_STAND=<gate>;`). openSAM reads it from your SimBrief OFP and readies the jetway at that stand after arrival. When AirLabs has no gate and X-Plane is running, TarmacSync fills in a stand of your own scenery that fits your aircraft, first one of your airline. Without X-Plane it is a real gate of that airport from OpenStreetMap; its name must match a stand name in the airport's scenery.
 
 ### <img src="Screenshots/icons/sync_taxi_bar_64.png" width="32" height="32" alt=""> Taxi bar in X-Plane 12
 
 ![TarmacSync taxi bar](Screenshots/TarmacSync_Taxi_Bar.png)
 
 The TarmacSync plugin shows your taxi route as one straight bar at the bottom of the X-Plane screen, live: the blue route still to go, the yellow dashed line already taxied, and the taxiway you are on.
+
+**Warning icon:** parked on another stand than your SimBrief plan says? The TarmacSync icon becomes a warning triangle, with the planned stand in red.
 
 **Map:** click the aircraft in the bar and the map of the airport unfolds, as wide as the bar. Click it again to close it.
 
@@ -98,6 +100,7 @@ Found a bug or have an idea? [Open an issue](https://github.com/vPilotMcWillem/T
 
 ## What changed
 
+- **Plugin 1.2.11:** a warning icon in the taxi bar while you are parked on another stand than your SimBrief plan says. The plan is read at once when you load an airport or an aircraft. No real arrival gate? Then a stand of your own scenery that fits your aircraft and airline.
 - **Plugin 1.2.10:** the text on the map grows along with the taxi bar, its text size setting and zooming in. The aircraft on the map is the one of the bar.
 - **Plugin 1.2.9:** click the aircraft in the taxi bar and the map of the airport unfolds, as wide as the bar, with your route, the names of its taxiways, the runway and the stand numbers. The top row of the bar keeps the letter size of the other rows.
 - **Plugin 1.2.8:** the settings window explains how to minimise a bar: click the icon.
@@ -105,6 +108,7 @@ Found a bug or have an idea? [Open an issue](https://github.com/vPilotMcWillem/T
 - **Plugin 1.2.6:** the taxi bar and the flight bar have an x (close) and a - (minimise) at the top left. A minimised bar is a small square with the icon; click it to open the bar again. The flight bar shows in the air, from take-off to touchdown; on the ground the taxi bar shows. They switch by themselves, a bounce on landing does not count.
 - **Plugin 1.2.5:** the taxi bar and the flight bar can also be switched from the TarmacPilot settings window (Integrations); a change works at once, without a restart.
 - **Plugin 1.2.4:** smaller and tidier: everything sits in the `TarmacSync` folder. Without TarmacPilot you choose runway, holding point or exit, stand and VIA yourself.
+- **Script 2.4:** no arrival gate in AirLabs? With X-Plane running, TarmacSync gives a stand of your own scenery that fits your aircraft. The remarks say which gates were chosen by TarmacSync. The buttons of RFD, the old version, are switched off when it is still installed.
 - **Script 2.3:** the toolbar, flight picker and install page in the Tarmac colours; install step for the X-Plane plugin.
 
 All versions: [CHANGELOG.md](CHANGELOG.md).

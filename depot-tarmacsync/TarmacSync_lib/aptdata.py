@@ -2,7 +2,7 @@
 """One airport from X-Plane's apt.dat, for the TarmacSync settings lists and the stand-alone taxi bar.
 
 Only real data, nothing invented:
-  stands    row 1300 (name, position)
+  stands    row 1300 (name, position, kind) and 1301 (biggest aircraft, use, airlines)
   runways   row 100  (both ends with their thresholds)
   holds     per runway end: the taxiways (row 1202, not 'runway') that carry a row 1204 'departure' hold-short zone of
             that runway; position = the zone node farthest from the runway centre line; sorted from the threshold
@@ -15,9 +15,10 @@ import json
 import math
 import mmap
 import os
+import random
 import re
 
-CACHE_VERSION = 1
+CACHE_VERSION = 3
 NAME_JUNK = re.compile(r"^(GATE|STAND|STAND NO\.?|PARKING|RAMP|POS(ITION)?)\s+", re.I)
 
 
@@ -73,7 +74,7 @@ def _m(lat0, a, b):
 def parse(rows):
     """Split apt.dat rows of one airport -> the airport dict (see the module text)."""
     stands, runways, nodes, edges = {}, [], {}, []
-    cur_edge = None
+    cur_edge = last = None
     for q in rows:
         c = q[0]
         try:
@@ -82,8 +83,13 @@ def parse(rows):
                                          {"name": q[17], "lat": float(q[18]), "lon": float(q[19])}]})
             elif c == "1300" and len(q) >= 7:
                 name = " ".join(q[6:]).strip()
+                last = None
                 if name and name not in stands:
-                    stands[name] = (float(q[1]), float(q[2]))
+                    last = {"lat": float(q[1]), "lon": float(q[2]), "hdg": float(q[3]), "kind": q[4].lower(), "cats": q[5].lower().split("|")}
+                    stands[name] = last
+            elif c == "1301" and last is not None:
+                last.update(size=(q[1].upper() if len(q) > 1 else ""), use=(q[2].lower() if len(q) > 2 else ""), airlines=[w.lower() for w in q[3:]])
+                last = None
             elif c == "1201" and len(q) >= 5:
                 nodes[int(q[4])] = (float(q[1]), float(q[2]))
             elif c == "1202" and len(q) >= 5:
@@ -145,7 +151,7 @@ def build(stands, runways, nodes, edges):
         if a and b:
             taxi_edges.append([e["name"], a[0], a[1], b[0], b[1]])
     return {
-        "stands": [{"name": n, "lat": p[0], "lon": p[1]} for n, p in sorted(stands.items(), key=lambda kv: _natural(kv[0]))],
+        "stands": [dict(p, name=n) for n, p in sorted(stands.items(), key=lambda kv: _natural(kv[0]))],
         "runways": [{"name": n, "lat": e["lat"], "lon": e["lon"]} for n, e in sorted(ends.items(), key=lambda kv: _natural(kv[0]))],
         "holds": hold_lists,
         "taxiways": sorted({t[0] for t in taxi_edges}, key=_natural),
@@ -223,6 +229,71 @@ def match_stand(airport, text):
         if norm_stand(s["name"]) == want:
             return s["name"]
     return None
+
+
+STAND_AT_M, STAND_AT_DEG = 40.0, 45.0        # this close to a stand point, with the nose the way of the stand = parked on it
+
+
+def stands_here(airport, lat, lon, hdg):
+    """[(metres, name)] of the stands the aircraft can be parked on, the nearest first; [] = on no stand."""
+    out = []
+    for s in (airport or {}).get("stands") or ():
+        if abs(s["lat"] - lat) > 0.001:
+            continue
+        d = distance_m(lat, lon, s["lat"], s["lon"])
+        if d <= STAND_AT_M and abs((s.get("hdg", hdg) - hdg + 180.0) % 360.0 - 180.0) <= STAND_AT_DEG:
+            out.append((d, s["name"]))
+    return sorted(out)
+
+
+def wrong_stand(airport, planned, lat, lon, hdg):
+    """(the stand the aircraft is parked on, the stand of the flight plan) when these differ, else None.
+    None too when the aircraft is on no stand, or when this airport has no stand with the planned name."""
+    want, here = match_stand(airport, planned), stands_here(airport, lat, lon, hdg)
+    if not want or not here:
+        return None
+    near = next((d for d, name in here if name == want), None)       # two names for one place (E24, E24L): not wrong
+    return None if near is not None and near <= here[0][0] + 10.0 else (here[0][1], want)
+
+
+# ICAO wingspan letter of the types that are flown most; a type that is not here gets no stand chosen
+TYPES = {
+    "A": "C152 C172 C182 C206 PA28 SR20 SR22 DA40 DA42 BE58 TBM9 TBM8 PC12 C25A C510 E50P EA50 LJ35",
+    "B": "C208 BE20 B350 BE9L SW4 E110 E120 J328 JS32 JS41 E135 E145 E45X CRJ2 CRJ1 C25B C25C C56X C680 C68A C700 C750 CL30 CL35 CL60 LJ45 LJ60 E55P E545 E550 FA50 FA20 H25B PC24",
+    "C": "A318 A319 A320 A321 A19N A20N A21N B731 B732 B733 B734 B735 B736 B737 B738 B739 B37M B38M B39M B3XM B712 B721 B722 BCS1 BCS3 "
+         "E170 E175 E75L E75S E190 E195 E290 E295 CRJ7 CRJ9 CRJX MD81 MD82 MD83 MD87 MD88 MD90 DC91 DC93 DC95 F70 F100 F50 RJ70 RJ85 RJ1H B461 B462 B463 "
+         "AT43 AT45 AT46 AT72 AT75 AT76 DH8A DH8B DH8C DH8D SB20 SF34 SU95 GLF4 GLF5 GLF6 GLEX GL5T GL7T FA7X FA8X F900 F2TH A748",
+    "D": "B752 B753 B762 B763 B764 A306 A30B A310 A3ST DC10 MD11 DC85 DC86 DC87 B703 L101 C130 A400 T204 IL62",
+    "E": "A332 A333 A338 A339 A342 A343 A345 A346 A359 A35K B741 B742 B743 B744 B74S B772 B77L B773 B77W B788 B789 B78X B778 IL96 IL86",
+    "F": "A388 B748 A124 A225 C5M B779",
+}
+SIZE = {t: letter for letter, names in TYPES.items() for t in names.split()}
+PROPS = set("C208 BE20 B350 BE9L SW4 E110 E120 JS32 JS41 AT43 AT45 AT46 AT72 AT75 AT76 DH8A DH8B DH8C DH8D SB20 SF34 F50 A748 C130 A400".split())
+
+
+def pick_stand(airport, ac_type, airline=None, seed=None):
+    """A real stand of this airport for this aircraft, for a flight without a known gate; None when nothing fits or the type
+    is not known.  Only airline stands (or without a stated use) that are big enough; first those of this airline, then those
+    open to all; gates before remote stands; no bigger than needed.  Of equally good ones any (the same for the same seed)."""
+    size, best = SIZE.get(str(ac_type or "").strip().upper()), {}
+    airline = str(airline or "").strip().lower()
+    for s in (airport or {}).get("stands") or ():
+        if not size or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9 _\-]*", s["name"]) or s.get("kind") == "hangar":
+            continue                                # the name has to survive the remarks of SimBrief
+        if s.get("use") not in (None, "", "none", "airline"):
+            continue
+        cats = set(s.get("cats") or ())
+        need = {"heavy"} if size in "DEF" else {"turboprops", "jets", "heavy"} if str(ac_type).strip().upper() in PROPS else {"jets", "heavy"}
+        if cats and "all" not in cats and not cats & need:
+            continue
+        room = s.get("size") or ""
+        if room and room < size:
+            continue
+        own = s.get("airlines") or []
+        rank = (0 if airline and airline in own else 2 if own else 1, 0 if s.get("use") == "airline" else 1,
+                0 if s.get("kind") == "gate" else 1, ord(room) - ord(size) if room else 9)
+        best.setdefault(rank, []).append(s["name"])
+    return random.Random(seed).choice(sorted(best[min(best)])) if best else None
 
 
 def item(items, name):

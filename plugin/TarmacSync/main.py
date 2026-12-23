@@ -33,11 +33,12 @@ except ImportError:                                 # outside X-Plane (tests)
 
 from .TarmacSync_lib import airmap, aptdata, standalone, settings_ui
 
-VERSION = "1.2.10"
+VERSION = "1.2.11"
 NAME = "TarmacSync"
 HOST = "127.0.0.1"
 PORT = 8737
 SIMBRIEF_API = "https://www.simbrief.com/api/xml.fetcher.php?userid=%s"
+REFETCH_STAND_S = 120.0                             # parked on a stand before the flight: more often
 REFETCH_S = 600.0                                   # on the ground: look for a newer SimBrief plan this often
 LOOP_S = 0.5
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -74,11 +75,17 @@ def remark(text, *keys):
     """A value from the dispatcher remarks that RFD (RealFlight Dispatcher) writes, e.g. "DepGate: D7" or
     "ARRIVAL_STAND=B42;" (SimBrief may upper-case them). The first key found wins."""
     for key in keys:
-        m = re.search(r"\b" + key + r"\s*[:=]\s*([A-Za-z0-9][A-Za-z0-9 _\-]*?)\s*(?:;|\||\r|\n|$|\b(?:DEP|ARR)[A-Z_]*\s*[:=])",
+        m = re.search(r"\b" + key + r"\s*[:=]\s*([A-Za-z0-9][A-Za-z0-9 _\-]*?)\s*(?:;|\||\r|\n|$|\b[A-Z_]+\s*[:=])",
                       text, re.I)
         if m and m.group(1).strip():
             return m.group(1).strip().upper()
     return None
+
+
+def picked_gates(text):
+    """{"DEP": gate, "ARR": gate}: the gates our script chose itself ("PICKED_GATES=DEP D25,ARR 420;"), not real flight data."""
+    m = re.search(r"\bPICKED_GATES\s*=\s*([^;<\r\n]*)", text or "", re.I)
+    return {side.upper(): " ".join(gate.split()).upper() for side, gate in re.findall(r"\b(DEP|ARR) +([^,]+)", m.group(1) if m else "", re.I)}
 
 
 def parse_ofp(data):
@@ -112,6 +119,7 @@ def parse_ofp(data):
             cum += gc_nm((pts[i - 1]["lat"], pts[i - 1]["lon"]), (p["lat"], p["lon"]))
         p["nm"] = round(cum, 1)
     rmk = "\n".join((e.text or "") for e in root.iter("dx_rmk"))
+    dep_gate, arr_gate, picked = remark(rmk, "DEPGATE"), remark(rmk, "ARRIVAL_STAND", "ARRGATE"), picked_gates(rmk)
     callsign = _txt(root, "atc/callsign") or ((_txt(root, "general/icao_airline") or "") + (_txt(root, "general/flight_number") or ""))
     return {
         "origin": pts[0]["ident"], "destination": pts[-1]["ident"],
@@ -122,9 +130,11 @@ def parse_ofp(data):
         "cruise_ft": _num(root, "general/initial_altitude"),
         "generated": _txt(root, "params/time_generated"),
         "total_nm": round(cum, 1),
-        "dep_gate": remark(rmk, "DEPGATE"),
+        "dep_gate": dep_gate,
+        "dep_picked": bool(dep_gate) and picked.get("DEP") == dep_gate,       # chosen by our script, not a real gate
         "dep_term": remark(rmk, "DEPTERM"),
-        "arr_gate": remark(rmk, "ARRIVAL_STAND", "ARRGATE"),     # the stand openSAM uses, else the real gate
+        "arr_gate": arr_gate,                       # the stand openSAM uses, else the real gate
+        "arr_picked": bool(arr_gate) and picked.get("ARR") == arr_gate,
         "arr_term": remark(rmk, "ARRTERM"),
         "points": pts,
     }
@@ -199,7 +209,7 @@ def _rgba(h, a=1.0):
 BAR_NAVY, BAR_EDGE = _rgba("#16243F", 0.92), _rgba("#2C4170")
 BAR_YELLOW, BAR_BLUE = _rgba("#FFB323"), _rgba("#3D8BFF")
 BAR_INK, BAR_GREY, BAR_SLATE = _rgba("#EDFAFF"), _rgba("#B3BCBD"), _rgba("#4A5568")
-BAR_DARK, BAR_GREEN = _rgba("#0A0F1C"), _rgba("#23C16B")
+BAR_DARK, BAR_GREEN, BAR_RED = _rgba("#0A0F1C"), _rgba("#23C16B"), _rgba("#FF3B30")
 BAR_H, BAR_MARGIN = 118, 36         # design height: at this height the bar is drawn 1:1, any other size scales with the window
 BAR_DEFAULT = 0.5                   # first start: half the screen wide, at the bottom in the middle
 BAR_START_SCALE = 0.7               # first start: this height; the pilot resizes freely after that
@@ -245,6 +255,20 @@ def draw_sync_icon(dl, c, ix, iy, size, background_only=False):
         dl.add_line(*(P(x1, y1) + P(x2, y2)), c(*BAR_BLUE), max(1.0, 18 * k))
     for (x, y), r, col in zip(pts, (17, 12, 12, 17), (BAR_YELLOW, BAR_INK, BAR_INK, BAR_YELLOW)):
         dl.add_circle_filled(*P(x, y), r * k, c(*col))
+
+
+def draw_warning_icon(dl, c, ix, iy, size):
+    """The warning icon (TarmacXP: TarmacSync/features/sync_wrong_stand.svg), in place of the TarmacSync icon."""
+    k = size / 512.0
+    P = lambda x, y: (ix + x * k, iy + y * k)
+    dl.add_rect_filled(ix, iy, ix + size, iy + size, c(*BAR_DARK), 112 * k)
+    dl.add_rect(ix, iy, ix + size, iy + size, c(*BAR_RED), 112 * k, 0, max(1.5, 20 * k))
+    corners, th = ((256, 104), (420, 392), (92, 392)), max(1.5, 34 * k)
+    for (x1, y1), (x2, y2) in zip(corners, corners[1:] + corners[:1]):
+        dl.add_line(*(P(x1, y1) + P(x2, y2)), c(*BAR_INK), th)
+        dl.add_circle_filled(*P(x1, y1), th / 2.0, c(*BAR_INK))
+    dl.add_line(*(P(256, 208) + P(256, 290)), c(*BAR_RED), max(2.0, 40 * k))
+    dl.add_circle_filled(*P(256, 340), max(1.2, 22 * k), c(*BAR_RED))
 
 
 def draw_xp_icon(dl, c, ix, iy, size):
@@ -319,14 +343,14 @@ def draw_bar_buttons(imgui, wid):
         dl.add_rect(wx + ix, wy + iy, wx + ix + size, wy + iy + size, c(*BAR_BLUE), size * 0.2, 0, 1.5)
 
 
-def draw_bar_tile(imgui, opacity=BAR_OPACITY):
-    """The minimised bar: a small square with the TarmacSync icon."""
+def draw_bar_tile(imgui, opacity=BAR_OPACITY, warn=False):
+    """The minimised bar: a small square with the TarmacSync icon; warn: with the warning icon."""
     dl, c = imgui.get_window_draw_list(), imgui.get_color_u32_rgba
     wx, wy = imgui.get_window_position()
     size = min(imgui.get_window_size())
     dl.add_rect_filled(wx, wy, wx + size, wy + size, c(*(BAR_NAVY[:3] + (max(0.0, min(1.0, opacity / 100.0)),))), size * 0.2)
     pad = size * 0.1
-    draw_sync_icon(dl, c, wx + pad, wy + pad, size - 2 * pad)
+    (draw_warning_icon if warn else draw_sync_icon)(dl, c, wx + pad, wy + pad, size - 2 * pad)
     dl.add_rect(wx, wy, wx + size, wy + size, c(*(BAR_BLUE if imgui.is_window_hovered() else BAR_EDGE)), size * 0.2, 0, 1.5)
 
 
@@ -381,7 +405,7 @@ def text_cw(imgui, dl, cx, cy, txt, col, scale):
         return False
 
 
-def bar_frame(imgui, opacity, font):
+def bar_frame(imgui, opacity, font, warn=False):
     """The look both bars share: rounded navy panel, text helpers, TarmacSync icon left and TarmacXP icon right.
     Everything scales with the window height (BAR_H = 1:1); the letters also with the text size from the settings.
     Returns dl, c, wx, wy, w, h, s, fs, text, width, lx, rx (lx..rx = the room between the two icons)."""
@@ -411,7 +435,7 @@ def bar_frame(imgui, opacity, font):
     isz = h * 0.78                                  # TarmacSync on the left; right bottom a small "by TarmacXP"
     ipad = (h - isz) / 2.0
     kx, ky, ksz = bar_controls(h)["icon"]           # below the x
-    draw_sync_icon(dl, c, wx + kx, wy + ky, ksz)
+    (draw_warning_icon if warn else draw_sync_icon)(dl, c, wx + kx, wy + ky, ksz)
     by = "by TarmacXP"                              # small, vertical along the right edge, turned clockwise
     th = imgui.calc_text_size("A")[1] * fs           # one text size for all text in the bars: fs
     if not text_cw(imgui, dl, wx + w - ipad - th / 2.0, wy + h / 2.0, by, c(*BAR_GREY), fs):
@@ -675,7 +699,7 @@ def draw_taxi_bar(imgui, t, gs_kt, extra_m=0.0, opacity=BAR_OPACITY, font=BAR_FO
     Everything scales with the bar (BAR_H = 1:1); the letters also with the text size from the settings.
     Taxiways that TarmacPilot can change ("change") get a blue edge; over = the one under the mouse.
     Returns them as (x0, y0, x1, y1, number), from the top left corner of the bar; the last one is the aircraft (PLANE)."""
-    dl, c, wx, wy, w, h, s, fs, text, width, lx, rx = bar_frame(imgui, opacity, font)
+    dl, c, wx, wy, w, h, s, fs, text, width, lx, rx = bar_frame(imgui, opacity, font, bool(t.get("wrong_stand")))
     hits = []
 
     total = float(t["total_m"])
@@ -683,6 +707,9 @@ def draw_taxi_bar(imgui, t, gs_kt, extra_m=0.0, opacity=BAR_OPACITY, font=BAR_FO
     head = ("TAXI IN" if t.get("kind") == "arrival" else "TAXI OUT") + (" - " + t["icao"] if t.get("icao") else "")
     st, en = t.get("start") or {}, t.get("end") or {}
     st, en = [[str(e.get(k) or "") for k in ("label", "sub")] for e in (st, en)]
+    wrong = t.get("wrong_stand")                    # (the stand the aircraft is on, the stand of the SimBrief plan)
+    if wrong:
+        st = [wrong[0], "PLAN " + wrong[1]]
     # three rows with the same margin above and below: the data | the progress bar | the taxiway names
     line_h = imgui.calc_text_size("A")[1] * fs
     pad = 12 * s
@@ -747,7 +774,7 @@ def draw_taxi_bar(imgui, t, gs_kt, extra_m=0.0, opacity=BAR_OPACITY, font=BAR_FO
     dl.add_circle_filled(x1, ly, 9 * s, c(*BAR_YELLOW))
     for (lab, sub), right_align in ((st, False), (en, True)):       # on the margins, sub text on the row of the taxiway names
         text(rx - width(lab) if right_align else lx, ly - line_h / 2.0, lab, BAR_INK)
-        text(rx - width(sub) if right_align else lx, y0 + 4 * s, sub, BAR_GREY)
+        text(rx - width(sub) if right_align else lx, y0 + 4 * s, sub, BAR_RED if wrong and not right_align else BAR_GREY)
     r = AIRCRAFT_R * s
     if over == PLANE:
         dl.add_circle_filled(px, ly, r * 1.25, c(*BAR_SLATE))
@@ -761,7 +788,12 @@ class State:
         self.lock = threading.Lock()
         self.plan, self.live, self.status = None, None, "starting"
         self.taxi = None                            # the taxi route the bars show now (TarmacPilot's or our own), with times
-        self.root = ""
+        self.root, self.aircraft = "", ""           # aircraft: the ICAO type loaded in X-Plane
+
+    def stand(self, icao, ac_type, airline):
+        """For our SimBrief script, when the flight has no gate: a stand of the scenery that fits the aircraft, else None."""
+        known = ac_type if ac_type in aptdata.SIZE else self.aircraft
+        return aptdata.pick_stand(aptdata.load(self.root, icao), known, airline)
 
     def snapshot(self):
         with self.lock:
@@ -797,7 +829,10 @@ class Handler(BaseHTTPRequestHandler):
         self.wfile.write(body)
 
     def do_GET(self):
-        path = urllib.parse.urlparse(self.path).path
+        path, query = urllib.parse.urlparse(self.path).path, urllib.parse.parse_qs(urllib.parse.urlparse(self.path).query)
+        if path == "/stand.json":
+            icao, kind, airline = (re.sub(r"[^A-Z0-9]", "", query.get(k, [""])[0].upper())[:7] for k in ("icao", "type", "airline"))
+            return self.send(200, json.dumps({"icao": icao, "stand": self.state.stand(icao, kind, airline)}).encode(), "application/json")
         if path == "/state.json":
             return self.send(200, json.dumps(self.state.snapshot()).encode(), "application/json")
         name = self.PAGES.get(path, path.lstrip("/"))
@@ -898,6 +933,8 @@ class PythonInterface:
         self.fetching = False
         self.last_fetch = 0.0
         self.retry_at = None
+        self.flown = None                           # the plan that has been flown: its departure stand no longer counts
+        self.on_stand = False
         self.plan_source = None
         self.menu = None
         self.label_dirty = False
@@ -1100,8 +1137,27 @@ class PythonInterface:
                 self.sel["dep"]["gate"] = gate
             if stand and not self.sel["arr"].get("stand"):
                 self.sel["arr"]["stand"] = stand
+            elif not stand and not self.sel["arr"].get("stand") and (plan.get("arr_picked") or not plan.get("arr_gate")):
+                self.sel["arr"]["stand"] = aptdata.pick_stand(arr if isinstance(arr, dict) else None, plan.get("aircraft"),
+                                                              plan.get("airline"), key) or ""      # no real gate known
             self.sel["remarks_done"] = True
             self.save_sel()
+
+    def stand_check(self, live):
+        """(stand, planned stand) while the aircraft is parked on another stand than the SimBrief plan says, else None."""
+        plan, self.on_stand = self.state.plan, False
+        if not plan or not live:
+            return None
+        key = plan.get("generated") or "%s-%s" % (plan["origin"], plan["destination"])
+        if not live.get("on_ground"):
+            self.flown = key
+        if self.flown == key or not live.get("on_ground") or float(live.get("gs_kt") or 0) >= 1:
+            return None
+        apt = self.airport(plan["origin"])
+        if not isinstance(apt, dict):
+            return None
+        self.on_stand = bool(aptdata.stands_here(apt, live["lat"], live["lon"], live["hdg"]))
+        return None if plan.get("dep_picked") else aptdata.wrong_stand(apt, plan.get("dep_gate"), live["lat"], live["lon"], live["hdg"])
 
     # -- the taxi route the bars show
     def taxi_now(self, live, local_s):
@@ -1110,8 +1166,11 @@ class PythonInterface:
             t = dict(t, source="tarmacpilot")
         else:
             t = self.alone.update(live, self.sel, self.ready_airport("dep"), self.ready_airport("arr"))
+        wrong = self.stand_check(live)
         if not t or not t.get("total_m"):
             return None
+        if wrong and t.get("kind") == "departure":
+            t["wrong_stand"] = wrong
         left = max(0.0, float(t["total_m"]) - float(t.get("progress_m") or 0.0))
         key = (t.get("kind"), t.get("icao"), (t.get("end") or {}).get("label"))
         t["times"] = self.clock.times(key, left, float(live.get("gs_kt") or 0) if live else 0.0, local_s)
@@ -1127,7 +1186,7 @@ class PythonInterface:
                           ("elev", "sim/flightmodel/position/elevation"), ("gs", "sim/flightmodel/position/groundspeed"),
                           ("hdg", "sim/flightmodel/position/true_psi"), ("ias", "sim/flightmodel/position/indicated_airspeed"),
                           ("vs", "sim/flightmodel/position/vh_ind_fpm"), ("gnd", "sim/flightmodel/failures/onground_any"),
-                          ("local", "sim/time/local_time_sec")):
+                          ("local", "sim/time/local_time_sec"), ("acf", "sim/aircraft/view/acf_ICAO")):
             self.refs[key] = xp.findDataRef(name)
         self.cmd = xp.createCommand("tarmacsync/fetch", "TarmacSync: fetch SimBrief flight plan")
         xp.registerCommandHandler(self.cmd, self.cmd_cb, 1, None)
@@ -1296,7 +1355,7 @@ class PythonInterface:
         try:
             import imgui
             if self.cfg.get("bar_min"):
-                draw_bar_tile(imgui, self.cfg.get("bar_opacity", BAR_OPACITY))
+                draw_bar_tile(imgui, self.cfg.get("bar_opacity", BAR_OPACITY), bool((self.bar_taxi or {}).get("wrong_stand")))
                 self.bar_controls_draw("bar", imgui)
                 return
             gs_ms = max(0.0, xp.getDataf(self.refs["gs"]))     # every frame: the bar moves with the aircraft
@@ -1499,6 +1558,10 @@ class PythonInterface:
             local_s = xp.getDataf(self.refs["local"]) if self.refs.get("local") else None
         except Exception:                           # noqa
             local_s = None
+        try:
+            self.state.aircraft = (xp.getDatas(self.refs["acf"]) or "").strip("\0 ").upper() if self.refs.get("acf") else ""
+        except Exception:                           # noqa
+            pass
         try:
             self.follow_plan()
             t = self.taxi_now(live, local_s)
@@ -1707,7 +1770,11 @@ class PythonInterface:
                 pass
 
     def XPluginReceiveMessage(self, inFrom, inMessage, inParam):
-        pass
+        """Another airport or another aircraft: read the newest SimBrief plan at once."""
+        if inMessage == getattr(xp, "MSG_AIRPORT_LOADED", -1) or (inMessage == getattr(xp, "MSG_PLANE_LOADED", -1) and not inParam):
+            self.flown = None
+            if time.time() - self.last_fetch > 10.0:
+                self.start_fetch()
 
     def cmd_cb(self, cmdRef, phase, refCon):
         if phase == xp.CommandBegin:
@@ -1756,7 +1823,7 @@ class PythonInterface:
         if self.label_dirty:
             self.label_dirty = False
             self.set_label()
-        if live["on_ground"] and time.time() - self.last_fetch > REFETCH_S:
+        if live["on_ground"] and time.time() - self.last_fetch > (REFETCH_STAND_S if self.on_stand else REFETCH_S):
             self.start_fetch()                      # a new plan made in SimBrief while standing at the gate
         return min(LOOP_S, 0.1) if self.pick or self.pick_shown else LOOP_S
 

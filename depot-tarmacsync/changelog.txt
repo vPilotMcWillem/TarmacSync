@@ -1,3 +1,9 @@
+TarmacSync 1.2.11
+- Warning icon: while you are parked on another stand than your SimBrief plan says, the TarmacSync icon in the taxi bar (and in the small square) is a warning triangle, with the planned stand below it in red. It goes away when you taxi. Not for a gate that our script chose itself
+- The newest SimBrief plan is read at once when an airport or an aircraft is loaded, and every 2 minutes while you are parked on a stand
+- No real arrival gate known: a stand of your own scenery that is big enough for your aircraft, first one of your airline. The SimBrief script (2.4) asks for it, so openSAM gets it too
+- The arrival terminal in the remarks was not always read
+
 TarmacSync 1.2.10
 - The text on the map grows along: with the size of the taxi bar, with its text size setting, and with zooming in
 - The aircraft on the map is the one of the taxi bar; the name of the taxiway it stands on is shown beside it

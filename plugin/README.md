@@ -9,6 +9,7 @@ The taxi bar sits at the bottom of the X-Plane screen: your route as one straigh
 - The sign of the taxiway you are on is **yellow**.
 - At the top: TAXI OUT or TAXI IN, the airport, metres taxied (when there is room), metres to go and your ground speed.
 - The aircraft moves along every frame, with your ground speed.
+- **Warning icon:** you are parked on another stand than your SimBrief plan says; the planned stand is shown in red.
 - **Map:** click the aircraft and the map of the airport unfolds, as wide as the bar; click it again to close it.
 
 ## Install

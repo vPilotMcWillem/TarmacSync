@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TarmacSync (for SimBrief)
 // @namespace    https://dispatch.simbrief.com/
-// @version      2.3
+// @version      2.4
 // @description  Vult Flight Number op dispatch.simbrief.com. Cascade: 1) echt AirLabs-nummer voor dep->arr, 2) anders omgekeerde richting met pariteit-omklap, 3) anders SBRF-formaat (601A). Vult ook Gate/Terminal/Baggage/Status/Delay. API key instellen via de knop op de pagina - werkt met elke userscript-extensie (Tampermonkey, Userscripts, etc.).
 // @match        https://dispatch.simbrief.com/*
 // @updateURL    https://raw.githubusercontent.com/vPilotMcWillem/TarmacSync/main/TarmacSync.user.js
@@ -11,8 +11,10 @@
 // @grant        GM_setValue
 // @grant        GM_deleteValue
 // @grant        GM_registerMenuCommand
+// @grant        GM_xmlhttpRequest
 // @connect      airlabs.co
 // @connect      overpass-api.de
+// @connect      127.0.0.1
 // ==/UserScript==
 
 (function () {
@@ -505,19 +507,19 @@
 
   // Hover, focus and placeholder cannot be set as inline styles.
   function addBrandStyle() {
-    if (document.getElementById('sbrf-style')) return;
+    if (document.getElementById('tsync-style')) return;
     const style = document.createElement('style');
-    style.id = 'sbrf-style';
-    style.textContent = '.sbrf-b:hover{filter:brightness(1.25)}'
-      + '.sbrf-b:focus-visible,#sbrf-airline-pref:focus{outline:2px solid ' + BRAND.yellow + '!important;outline-offset:1px}'
-      + '#sbrf-airline-pref::placeholder{color:' + BRAND.grey + '!important;opacity:1}';
+    style.id = 'tsync-style';
+    style.textContent = '.tsync-b:hover{filter:brightness(1.25)}'
+      + '.tsync-b:focus-visible,#tsync-airline-pref:focus{outline:2px solid ' + BRAND.yellow + '!important;outline-offset:1px}'
+      + '#tsync-airline-pref::placeholder{color:' + BRAND.grey + '!important;opacity:1}';
     document.head.appendChild(style);
   }
 
   // One look for every button: icon (or null) + label. primary = the blue main button.
   function brandButton(btn, iconName, label, primary) {
     btn.type = 'button';
-    btn.classList.add('sbrf-b');
+    btn.classList.add('tsync-b');
     Object.assign(btn.style, {
       display: 'inline-flex', alignItems: 'center', gap: '7px', height: '32px', boxSizing: 'border-box', margin: '0',
       padding: iconName ? '0 10px 0 4px' : '0 10px', fontSize: '11px', fontWeight: '600', lineHeight: '1', whiteSpace: 'nowrap', textTransform: 'none',
@@ -526,13 +528,13 @@
       borderRadius: '6px', boxShadow: '0 2px 6px rgba(0,0,0,.3)', cursor: 'pointer',
     });
     const text = document.createElement('span');
-    text.className = 'sbrf-label';
+    text.className = 'tsync-label';
     text.textContent = label;
     btn.replaceChildren(...(iconName ? [icon(iconName, 24)] : []), text);
   }
 
   function setButtonLabel(btn, label) {
-    btn.querySelector('.sbrf-label').textContent = label;
+    btn.querySelector('.tsync-label').textContent = label;
   }
 
   // Toont een keuzelijst (knoppen, geen typen nodig) als er meerdere vluchten
@@ -601,7 +603,7 @@
           padding: '9px 12px', border: '1px solid ' + BRAND.edge, borderRadius: '6px',
           background: BRAND.panelHi, color: BRAND.ink, cursor: 'pointer', fontSize: '13px',
         });
-        btn.classList.add('sbrf-b');
+        btn.classList.add('tsync-b');
         btn.addEventListener('click', () => { cleanup(); resolve(r); });
         panel.appendChild(btn);
       });
@@ -867,6 +869,27 @@
     return { ok: false, reason: fwd.reason || 'niets gevonden' };
   }
 
+  // Draait X-Plane met de TarmacSync-plugin, dan kiest die een stand uit de eigen
+  // scenery die past bij het toestel en de airline. Geeft de naam, of '' (X-Plane uit,
+  // niets passends, of een extensie zonder GM_xmlhttpRequest).
+  function pluginStand(icao, airline) {
+    if (typeof GM_xmlhttpRequest !== 'function' || !/^[A-Z0-9]{4}$/.test(icao || '')) return Promise.resolve('');
+    const field = document.querySelector('[name="type"], #type, [name="basetype"]');
+    const text = field ? [field.value, field.selectedOptions && field.selectedOptions[0] && field.selectedOptions[0].textContent].join(' ') : '';
+    const type = (text.toUpperCase().match(/\b[A-Z][A-Z0-9]{2,3}\b/) || [''])[0];
+    return new Promise((done) => {
+      const none = () => done('');
+      GM_xmlhttpRequest({
+        method: 'GET', timeout: 8000,
+        url: 'http://127.0.0.1:8737/stand.json?' + new URLSearchParams({ icao, type, airline: airline || '' }),
+        onload: (res) => {
+          try { done(res.status === 200 ? String(JSON.parse(res.responseText).stand || '').trim() : ''); } catch (e) { none(); }
+        },
+        onerror: none, ontimeout: none, onabort: none
+      });
+    });
+  }
+
   // Een echte gate van een vliegveld uit OpenStreetMap. Gates gaan voor
   // parking positions. Geeft {ref, terminal} of null (geen data, geen verbinding).
   async function osmGate(icao) {
@@ -950,8 +973,11 @@
     }
 
     // Geen gate van AirLabs? Dan kiest TarmacSync een gate die echt bestaat op dat
-    // vliegveld: uit OpenStreetMap (aeroway=gate of parking_position met een ref).
+    // vliegveld. Aankomst: eerst een passende stand uit de scenery van X-Plane; anders uit
+    // OpenStreetMap (aeroway=gate of parking_position met een ref). PICKED_GATES zegt de
+    // plugin welke gates gekozen zijn en dus niet uit de echte vlucht komen.
     let osmArrGate = '';
+    const picked = {};
     const osmRmk = document.getElementById('manualrmk');
     if (osmRmk) {
       for (const side of ['Dep', 'Arr']) {
@@ -962,14 +988,23 @@
         const icao = side === 'Dep'
           ? readKey('depart', CONFIG.departLabel).toUpperCase()
           : readKey('arrive', CONFIG.arriveLabel).toUpperCase();
-        const g = await osmGate(icao);
+        const own = side === 'Arr' ? await pluginStand(icao, (r.raw && r.raw.airline_icao) || r.airline) : '';
+        const g = own ? { ref: own, terminal: '' } : await osmGate(icao);
         if (!g) continue;
+        picked[side.toUpperCase()] = g.ref;
         const parts = [];
         if (g.terminal && !new RegExp('\\b' + side + 'Term\\s*:', 'i').test(osmRmk.value)) parts.push(side + 'Term: ' + g.terminal);
         parts.push(side + 'Gate: ' + g.ref);
         setFieldValue(osmRmk, (osmRmk.value ? osmRmk.value + '\n' : '') + parts.join(' | '));
         if (side === 'Arr') osmArrGate = g.ref;
-        console.log('[SBRF] ' + side + 'Gate uit OpenStreetMap voor', icao + ':', g.ref);
+        console.log('[SBRF] ' + side + 'Gate gekozen uit ' + (own ? 'de scenery van X-Plane' : 'OpenStreetMap') + ' voor', icao + ':', g.ref);
+      }
+      const sides = Object.keys(picked);
+      if (sides.length) {
+        const old = osmRmk.value.match(/PICKED_GATES=([^;\n]*);?/);
+        const keep = old ? old[1].split(',').filter((p) => p.trim() && !sides.includes(p.trim().slice(0, 3))) : [];
+        const line = 'PICKED_GATES=' + keep.concat(sides.map((k) => k + ' ' + picked[k])).join(',') + ';';
+        setFieldValue(osmRmk, old ? osmRmk.value.replace(old[0], line) : osmRmk.value + '\n' + line);
       }
     }
 
@@ -1033,10 +1068,10 @@
   // ongeacht de breedte van elke knop, en bepaalt de DOM-volgorde de
   // links-naar-rechts leesvolgorde (belangrijkste knop eerst/links).
   function getToolbar() {
-    let bar = document.getElementById('sbrf-toolbar');
+    let bar = document.getElementById('tsync-toolbar');
     if (!bar) {
       bar = document.createElement('div');
-      bar.id = 'sbrf-toolbar';
+      bar.id = 'tsync-toolbar';
       Object.assign(bar.style, {
         position: 'fixed', bottom: '100px', right: '16px', zIndex: 99999,
         display: 'flex', flexDirection: 'row', gap: '10px', alignItems: 'center',
@@ -1051,10 +1086,44 @@
     return bar;
   }
 
+  // RFD (RealFlight Dispatcher) is de oude naam van dit script. Staat het er nog naast, dan
+  // werken er twee tegelijk. Een script kan een ander script niet verwijderen (dat mag alleen
+  // de gebruiker), dus: de knoppen van RFD verbergen en zeggen hoe het weg kan. RFD heeft de
+  // id's sbrf-..., TarmacSync tsync-...; de API key en instellingen zijn dezelfde en blijven.
+  const LS_RFD_LATER = 'tsync_rfd_later';
+  function retireRfd() {
+    if (document.getElementById('tsync-rfd-off') || !document.querySelector('#sbrf-toolbar, #sbrf-btn')) return;
+    const off = document.createElement('style');
+    off.id = 'tsync-rfd-off';
+    off.textContent = '[id^="sbrf-"]{display:none!important}';
+    document.head.appendChild(off);
+    console.warn('[SBRF] Oude versie RFD gevonden: knoppen verborgen.');
+    if (sessionStorage.getItem(LS_RFD_LATER)) return;
+    const box = document.createElement('div');
+    box.id = 'tsync-rfd-note';
+    Object.assign(box.style, {
+      position: 'fixed', bottom: '146px', right: '16px', zIndex: 99999, width: '340px', boxSizing: 'border-box', padding: '14px 16px',
+      background: BRAND.navyTop, color: BRAND.ink, border: '1px solid ' + BRAND.yellow, borderRadius: '10px',
+      font: '13px/1.45 sans-serif', boxShadow: '0 4px 20px rgba(0,0,0,.4)',
+    });
+    const title = document.createElement('strong');
+    title.textContent = 'Remove the old version (RFD)';
+    const text = document.createElement('p');
+    text.style.margin = '6px 0 10px';
+    text.textContent = 'RFD - RealFlight Dispatcher is still installed next to TarmacSync. Its buttons are switched off. '
+      + 'To remove it: click the Tampermonkey icon, open Dashboard, and click the bin at "RFD - RealFlight Dispatcher (for SimBrief)". '
+      + 'Your API key and settings stay.';
+    const later = document.createElement('button');
+    brandButton(later, null, 'Later', false);
+    later.addEventListener('click', () => { sessionStorage.setItem(LS_RFD_LATER, '1'); box.remove(); });
+    box.append(title, text, later);
+    document.body.appendChild(box);
+  }
+
   function addButton() {
-    if (document.getElementById('sbrf-btn')) return;
+    if (document.getElementById('tsync-btn')) return;
     const btn = document.createElement('button');
-    btn.id = 'sbrf-btn';
+    btn.id = 'tsync-btn';
     brandButton(btn, 'flight', 'Real Flights', true);
     btn.addEventListener('click', async () => {
       setButtonLabel(btn, '...');
@@ -1069,9 +1138,9 @@
   // (via de normale browser-downloadfunctie), zodat je niet meer handmatig
   // console-tekst hoeft te kopiëren/plakken.
   function addDebugButton() {
-    if (document.getElementById('sbrf-debug-btn')) return;
+    if (document.getElementById('tsync-debug-btn')) return;
     const btn = document.createElement('button');
-    btn.id = 'sbrf-debug-btn';
+    btn.id = 'tsync-debug-btn';
     brandButton(btn, 'log', 'Debug', false);
     btn.addEventListener('click', () => downloadDebugLog());
     getToolbar().appendChild(btn);
@@ -1081,13 +1150,13 @@
   // en 'routes' (weekdag-patroon, geen tijdslimiet) — kost per klik 1-2
   // queries (net als nu), in plaats van altijd beide endpoints te bevragen.
   function addEndpointModeButton() {
-    let btn = document.getElementById('sbrf-mode-btn');
+    let btn = document.getElementById('tsync-mode-btn');
     if (!btn) {
       btn = document.createElement('button');
-      btn.id = 'sbrf-mode-btn';
+      btn.id = 'tsync-mode-btn';
       brandButton(btn, 'mode', 'Mode:', false);
       const value = document.createElement('span');
-      value.className = 'sbrf-value';
+      value.className = 'tsync-value';
       value.style.color = BRAND.yellow;
       btn.appendChild(value);
       btn.addEventListener('click', () => {
@@ -1101,7 +1170,7 @@
 
   function updateEndpointModeButtonLabel(btn) {
     const mode = getEndpointMode();
-    btn.querySelector('.sbrf-value').textContent = mode === 'routes' ? 'Routes' : 'Schedules';
+    btn.querySelector('.tsync-value').textContent = mode === 'routes' ? 'Routes' : 'Schedules';
     btn.title = mode === 'routes'
       ? 'Weekday pattern, no time limit, less precise. Click to switch to Schedules.'
       : 'Real current flight, max ~10h ahead. Click to switch to Routes.';
@@ -1113,9 +1182,9 @@
   // considered. Saves on every change (input event), no separate "confirm"
   // button needed.
   function addPreferredAirlineInput() {
-    if (document.getElementById('sbrf-airline-pref')) return;
+    if (document.getElementById('tsync-airline-pref')) return;
     const input = document.createElement('input');
-    input.id = 'sbrf-airline-pref';
+    input.id = 'tsync-airline-pref';
     input.type = 'text';
     input.placeholder = 'Airline';
     input.value = getPreferredAirline();
@@ -1182,22 +1251,22 @@
   //   Zodra een AirLabs-call succesvol is, verdwijnt de knop vanzelf weer.
   function addKeyImportButton() {
     if (getApiKey()) {
-      const existing = document.getElementById('sbrf-key-btn');
+      const existing = document.getElementById('tsync-key-btn');
       if (existing) existing.remove();
       if (localStorage.getItem(LS_KEY_STATUS) === 'ok') {
-        const old = document.getElementById('sbrf-change-key-btn');
+        const old = document.getElementById('tsync-change-key-btn');
         if (old) old.remove();
       } else {
         addChangeKeyButton();
       }
       return;
     }
-    const oldChange = document.getElementById('sbrf-change-key-btn');
+    const oldChange = document.getElementById('tsync-change-key-btn');
     if (oldChange) oldChange.remove();
-    if (document.getElementById('sbrf-key-btn')) return;
+    if (document.getElementById('tsync-key-btn')) return;
 
     const btn = document.createElement('button');
-    btn.id = 'sbrf-key-btn';
+    btn.id = 'tsync-key-btn';
     brandButton(btn, 'key', 'Load key', false);
     const fileInput = createKeyFileInput(() => { btn.remove(); fileInput.remove(); });
     btn.addEventListener('click', () => { resetStoredKey(); fileInput.click(); });
@@ -1205,9 +1274,9 @@
   }
 
   function addChangeKeyButton() {
-    if (document.getElementById('sbrf-change-key-btn')) return;
+    if (document.getElementById('tsync-change-key-btn')) return;
     const btn = document.createElement('button');
-    btn.id = 'sbrf-change-key-btn';
+    btn.id = 'tsync-change-key-btn';
     brandButton(btn, 'key', 'change key', false);
     const fileInput = createKeyFileInput(() => { /* zichtbaarheid wordt door addKeyImportButton() bepaald */ });
     btn.addEventListener('click', () => { resetStoredKey(); fileInput.click(); });
@@ -1215,6 +1284,7 @@
   }
 
   function init() {
+    retireRfd();
     addButton();
     addDebugButton();
     addKeyImportButton();
@@ -1241,6 +1311,7 @@
   // toevoegen — addButton()/addKeyImportButton()/addDebugButton() doen niets
   // als de knop er al staat, dus dit is veilig om te blijven herhalen.
   setInterval(() => {
+    retireRfd();
     addButton();
     addDebugButton();
     addKeyImportButton();

@@ -3,6 +3,12 @@
 **Versioning:** the first number (`2.0`) is the script's own version, as set in `RFD.user.js`'s `@version` header — it only changes when the script's code changes. The number after the dot (`.1`, `.2`, ...) is the package/release revision — it increments when supporting files (manual, changelog, screenshots, zip packaging) are updated while the script itself stays byte-for-byte identical.
 
 
+## 2.4.0 — TarmacSync
+
+- No arrival gate in AirLabs: with X-Plane running, the TarmacSync plugin gives a stand of your own scenery that is big enough for your aircraft, first one of your airline. Without X-Plane it is a gate from OpenStreetMap, as before.
+- `PICKED_GATES=...;` in the remarks says which gates TarmacSync chose itself, so the plugin does not warn for them.
+- RFD (RealFlight Dispatcher), the old name of this script, still installed? Its buttons are switched off and a message tells how to remove it. The API key and settings stay.
+
 ## 2.3.0 — TarmacSync
 
 - The SimBrief toolbar, the flight picker and the install page now use the Tarmac colours and the icons of the TarmacXP icon set. The search itself is unchanged.

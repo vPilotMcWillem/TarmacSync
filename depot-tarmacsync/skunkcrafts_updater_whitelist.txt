@@ -1,10 +1,10 @@
 LICENSE|872302258
 __init__.py|0
-changelog.txt|3548489185
-main.py|529833092
+changelog.txt|1642120433
+main.py|3275436663
 TarmacSync_lib/__init__.py|2355087047
 TarmacSync_lib/airmap.py|3215621161
-TarmacSync_lib/aptdata.py|1879235744
+TarmacSync_lib/aptdata.py|2101519365
 TarmacSync_lib/letters.py|2636491034
 TarmacSync_lib/settings_ui.py|2245466091
 TarmacSync_lib/standalone.py|2856542839

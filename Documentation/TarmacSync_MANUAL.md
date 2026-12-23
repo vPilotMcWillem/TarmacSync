@@ -22,7 +22,7 @@ A userscript for `dispatch.simbrief.com` that fills in a real (or as realistic a
 Open the [install page](https://vpilotmcwillem.github.io/TarmacSync/install.html) and follow its four steps:
 
 1. **Get Tampermonkey**, or any other userscript manager (Tamperish, Violentmonkey, Safari's "Userscripts", etc.).
-2. **Install TarmacSync:** click the button → click **Install** in your userscript manager.
+2. **Install TarmacSync:** click the button → click **Install** in your userscript manager. Did you use **RFD (RealFlight Dispatcher)**, the old version? Remove it first: Tampermonkey icon → **Dashboard** → the bin at *RFD - RealFlight Dispatcher*. Your key and settings stay. If it is still there, TarmacSync switches its buttons off and tells you.
 3. **Load your key:** sign up at `https://airlabs.co` → copy your API key → save it into a plain text file (e.g. `apikey.ini`). Open `https://dispatch.simbrief.com/` → click **"Load key"** in the toolbar → pick that file.
 4. **Install the taxi bar (optional):** choose your X-Plane 12 folder, or unpack the zip there (chapter 10).
 
@@ -135,7 +135,15 @@ We considered **FlightAware AeroAPI** as an alternative (it has genuine future/h
 
 ## 7. openSAM: the arrival stand
 
-TarmacSync writes the arrival gate as `ARRIVAL_STAND=<gate>;` into the Dispatcher Remarks. openSAM reads it from your SimBrief OFP and readies the jetway at that stand after arrival. When AirLabs has no gate, TarmacSync fills in a real gate of that airport. The name must match a stand name in the airport's scenery.
+TarmacSync writes the arrival gate as `ARRIVAL_STAND=<gate>;` into the Dispatcher Remarks. openSAM reads it from your SimBrief OFP and readies the jetway at that stand after arrival.
+
+**No gate in AirLabs?** Then TarmacSync chooses one:
+
+- **X-Plane is running, with the TarmacSync plugin:** a stand of your own scenery, with exactly the name your scenery uses. It is big enough for your aircraft; a stand of your airline goes first, then one that is open to every airline. Cargo and private stands are left out. Whether a stand is occupied, or is for Schengen flights, is not known.
+- **X-Plane is not running, or nothing fits:** a real gate of that airport from OpenStreetMap. Its name must match a stand name in the airport's scenery.
+- A gate you typed yourself is kept.
+
+The line `PICKED_GATES=...;` in the remarks names the gates that TarmacSync chose itself. Leave it there: it tells the plugin that they are not real flight data.
 
 ## 8. Fields get overwritten without warning
 
@@ -168,7 +176,7 @@ Tested/confirmed with: **[Tamperish](https://github.com/username0x0a/Tamperish)*
 The TarmacSync plugin shows your taxi route at the bottom of the X-Plane screen as one straight bar, live. Click the aircraft in the bar and
 the map unfolds under it:
 
-<img class="shot" src="../Screenshots/TarmacSync_Taxi_Bar.png" alt="The taxi bar with the map open under it: from stand E72 to runway 18L at Schiphol">
+<img class="shot" src="../Screenshots/TarmacSync_Taxi_Bar.png" alt="The taxi bar with the map open under it: from stand E24 to runway 18L at Schiphol">
 
 What you see in the bar:
 
@@ -176,7 +184,7 @@ What you see in the bar:
 - **Blue line:** the part of the route still to go.
 - **Yellow dashed line:** the part you have taxied. It appears behind the aircraft when you start rolling.
 - **Signs under the line:** the taxiways of your route, in order. The **yellow sign** is the taxiway you are on now (A13 in the picture). When you turn onto the next taxiway, that sign turns yellow.
-- **Left and right:** where you start and where you go: here stand E72 and the holding point E6 of runway 18L.
+- **Left and right:** where you start and where you go: here stand E24 and the holding point E6 of runway 18L.
 - **Top row:** TAXI OUT or TAXI IN and the airport, the time you have been taxiing (CHRONO), the time to go, the arrival time, the distance to go and your ground speed. With enough room it also shows the distance you have taxied.
 
 The plugin can also show a flight bar (route, aircraft, callsign, altitude, speed and distance to go). It is off by default. When it is on, it shows in the air, from take-off to touchdown; on the ground the taxi bar shows. They switch by themselves, a bounce on landing does not count.
@@ -185,6 +193,15 @@ Closing and minimising, the same for both bars:
 
 - The **x** at the top left closes the bar. It stays closed until you switch it on again in the settings.
 - A click on the **TarmacSync icon** makes the bar a small square with that icon. Click the square to open the bar again in its old size; drag it to move it.
+
+### The warning icon: another stand than in SimBrief
+
+While you are parked, TarmacSync compares your stand with the departure gate of your newest SimBrief plan. Is it another one, then:
+
+- the **TarmacSync icon** in the taxi bar becomes a **warning triangle** with a red edge, also when the bar is minimised;
+- below your stand the planned one is shown in **red**, for example **PLAN D25**.
+
+Park on the planned stand, or change the gate in SimBrief. The plan is read again when you load an airport or an aircraft, and every 2 minutes while you are parked. The warning goes away when you start to taxi. There is no warning when TarmacSync chose the gate itself (chapter 7), or when your scenery has no stand with that name.
 
 ### The map: click the aircraft
 
@@ -303,9 +320,11 @@ Please include:
 
 ## 15. What changed
 
+- **Script 2.4:** no arrival gate in AirLabs? With X-Plane running, TarmacSync gives a stand of your own scenery that fits your aircraft. The remarks say which gates were chosen by TarmacSync. The buttons of RFD, the old version, are switched off when it is still installed. (chapters 2 and 7)
 - **Script 2.3:** the SimBrief toolbar, the flight picker and the install page use the Tarmac colours and the TarmacXP icons. New install step for the X-Plane plugin. The search itself is unchanged.
 - **Script 2.2:** no gate in AirLabs? A real gate of that airport is taken from OpenStreetMap and goes into the remarks and into `ARRIVAL_STAND` for openSAM.
 - **Script 2.1:** one-click install page, automatic updates, openSAM support through `ARRIVAL_STAND=<stand>;`, and GitHub issue forms.
+- **Plugin 1.2.11:** a warning icon in the taxi bar while you are parked on another stand than your SimBrief plan says. The plan is read at once when you load an airport or an aircraft. No real arrival gate? Then a stand of your own scenery that fits your aircraft and airline. (chapters 7 and 10)
 - **Plugin 1.2.10:** the text on the map grows along with the taxi bar, its text size setting and zooming in. The aircraft on the map is the one of the bar.
 - **Plugin 1.2.9:** click the aircraft in the taxi bar and the map of the airport unfolds, as wide as the bar, with your route, the names of its taxiways, the runway and the stand numbers. The top row of the bar keeps the letter size of the other rows. (chapter 10)
 - **Plugin 1.2.8:** the settings window explains how to minimise a bar: click the icon.
