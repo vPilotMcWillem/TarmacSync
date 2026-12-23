@@ -1,10 +1,10 @@
 # TarmacSync for SimBrief
 
+![TarmacSync infographic](Screenshots/TarmacSync_Infographic_Map.png)
+
 A userscript for [dispatch.simbrief.com](https://dispatch.simbrief.com/) that fills in a **real flight number** for your planned route using the [AirLabs](https://airlabs.co) API. It also fills in the **departure and arrival gate and terminal** and the **baggage claim**, writes them with **status and delay** into the Dispatcher Remarks, and sets the **arrival stand for openSAM**. In X-Plane 12 the TarmacSync plugin shows your taxi route live as a **taxi bar**.
 
 Works with any userscript manager: Tampermonkey, Violentmonkey, Tamperish, Greasemonkey, Safari's built-in *Userscripts*. The taxi bar in X-Plane 12 works with the most common aircraft.
-
-![TarmacSync infographic](Screenshots/TarmacSync_Infographic_Map.png)
 
 ## Quick install (one-time)
 
@@ -19,6 +19,14 @@ Open the **[install page](https://vpilotmcwillem.github.io/TarmacSync/suite.html
 Ready: fill in Depart / Arrive as usual and click **Real Flights**.
 
 The script stays installed and runs every time you visit SimBrief Dispatch.
+
+Several flights found? Pick one, or click **Choose automatically**. In **Schedules** you see the exact flights:
+
+![Choose a flight in SimBrief, mode Schedules](Screenshots/TarmacSync_Choose_Scheduled.png)
+
+In **Routes** you see the weekly pattern:
+
+![Choose a flight in SimBrief, mode Routes](Screenshots/TarmacSync_Choose_Routes.png)
 
 ## What it does
 
@@ -41,13 +49,6 @@ The TarmacSync plugin shows your taxi route as one straight bar at the bottom of
 Flying online and ATC gives another way? With TarmacPilot, click a taxiway in the bar and pick another one: everything after it is planned again by itself, to the same holding point or stand.
 
 **Install:** step 4 of the [install page](https://vpilotmcwillem.github.io/TarmacSync/install.html). You need X-Plane 12 with XPPython3. **TarmacPilot** is optional: without it you choose the runway, holding point or exit, stand and VIA yourself in the settings (the gate and stand are taken from your SimBrief remarks when they are there). Updates come through the **SkunkCrafts Updater**. On and off: **Plugins → TarmacSync → Settings...** More in [plugin/README.md](plugin/README.md).
-
-### Screenshots
-
-| | |
-|---|---|
-| ![Main](Screenshots/TarmacSync_main.png) | ![Taxi bar with the map](Screenshots/TarmacSync_Cover.png) |
-| ![Schedules](Screenshots/TarmacSync_Choose_Scheduled.png) | ![Routes](Screenshots/TarmacSync_Choose_Routes.png) |
 
 ## Works with the TarmacXP Suite
 
