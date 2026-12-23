@@ -174,10 +174,30 @@ The TarmacSync plugin shows your taxi route at the bottom of the X-Plane screen 
 
 The plugin can also show a flight bar (route, aircraft, callsign, altitude, speed and distance to go). It is off by default. When it is on, it shows in the air, from take-off to touchdown; on the ground the taxi bar shows. They switch by themselves, a bounce on landing does not count.
 
-Both bars have two buttons at the top left:
+Closing and minimising, the same for both bars:
 
-- **x** closes the bar. It stays closed until you switch it on again in the settings.
-- **-** makes the bar a small square with the TarmacSync icon. Click the square to open the bar again in its old size; drag it to move it.
+- The **x** at the top left closes the bar. It stays closed until you switch it on again in the settings.
+- A click on the **TarmacSync icon** makes the bar a small square with that icon. Click the square to open the bar again in its old size; drag it to move it.
+
+### Another taxiway from ATC: click it in the taxi bar
+
+This works with a route of TarmacPilot (v1.0.25 or later).
+
+**Why:** when you fly online (VATSIM, IVAO), ATC can give you another way than the one that was planned. With this you follow
+the instruction of ATC with two clicks, also while you taxi.
+
+- Taxiways with a **blue edge** in the taxi bar can be changed. Click one: a list opens with the taxiways you can take there
+  instead, how much longer or shorter the route becomes, and the runways it crosses extra.
+- Pick the taxiway ATC gave you. **Everything after it is planned again by itself**, to the same holding point or stand. The
+  blue line, the wayfinder and the bar follow, usually within some seconds. Until then the old route stays.
+- Did ATC give more changes? Click the next taxiway and pick again.
+- The list closes as soon as you pick a taxiway. Click another taxiway in the bar and the list opens there instead; click the
+  same one again to close it without a change.
+
+Only taxiways ahead of you can be changed, as long as there is time to make the turn. The list holds only taxiways that
+really connect, fit your aircraft and lead to where you go. If no good line can be made, your route stays as it was and
+TarmacPilot says so. A choice is **no clearance**: TarmacPilot still stops at every holding point until you click CLEARANCE,
+and a runway clearance given for the old route has to be given again.
 
 Both bars can be switched in the TarmacSync settings window, and also in the **TarmacPilot** settings window under Integrations (rows shown there only when TarmacSync is installed). It is the same setting in the same file, `Output/preferences/TarmacSync.prf` (`sim_bar`, `flight_bar`), and a change in either place works within a second, without a restart.
 
@@ -263,6 +283,7 @@ Please include:
 - **Script 2.3:** the SimBrief toolbar, the flight picker and the install page use the Tarmac colours and the TarmacXP icons. New install step for the X-Plane plugin. The search itself is unchanged.
 - **Script 2.2:** no gate in AirLabs? A real gate of that airport is taken from OpenStreetMap and goes into the remarks and into `ARRIVAL_STAND` for openSAM.
 - **Script 2.1:** one-click install page, automatic updates, openSAM support through `ARRIVAL_STAND=<stand>;`, and GitHub issue forms.
+- **Plugin 1.2.7:** with TarmacPilot you can click a taxiway in the taxi bar and take another one, for when ATC gives another way online; the rest of the route is planned again by itself (chapter 10). And click the TarmacSync icon in the taxi bar or the flight bar to minimise it, and click the small square to open it again. The - button is gone; the x (close) stays. Dragging works on the icon too.
 - **Plugin 1.2.6:** the taxi bar and the flight bar have an x (close) and a - (minimise) at the top left. A minimised bar is a small square with the icon; click it to open the bar again. The flight bar shows in the air, from take-off to touchdown; on the ground the taxi bar shows. They switch by themselves, a bounce on landing does not count.
 - **Plugin 1.2.5:** the taxi bar and the flight bar can also be switched from the TarmacPilot settings window (Integrations); a change works at once, without a restart.
 - **Plugin 1.2.4:** smaller and tidier: everything sits in the `TarmacSync` folder (`TarmacSync_lib` and `TarmacSync_web`). Without TarmacPilot you choose runway, holding point or exit, stand and VIA yourself. With TarmacPilot nothing changes.
@@ -286,7 +307,7 @@ Tarmac is a suite for X-Plane 12: **TarmacPilot** (taxis your aircraft), **Tarma
 
 | Product | Together with TarmacSync |
 |---|---|
-| **TarmacPilot** | The taxi bar shows TarmacPilot's route. TarmacPilot writes it to `Output/TarmacPilot/taxi_route.json` (at most once a second, while it shows a route) and TarmacSync reads it. This is on by default when `PI_TarmacPilot.py` is installed; switch it with **TarmacPilot** in the TarmacSync settings. Without a Pilot ID of its own, TarmacSync also uses the SimBrief Pilot ID that TarmacPilot saved. Without TarmacPilot you choose the route yourself (chapter 10). |
+| **TarmacPilot** | The taxi bar shows TarmacPilot's route. TarmacPilot writes it to `Output/TarmacPilot/taxi_route.json` (at most once a second, while it shows a route) and TarmacSync reads it. A click on a taxiway goes back to TarmacPilot in `Output/TarmacPilot/taxi_ask.json`. This is on by default when `PI_TarmacPilot.py` is installed; switch it with **TarmacPilot** in the TarmacSync settings. Without a Pilot ID of its own, TarmacSync also uses the SimBrief Pilot ID that TarmacPilot saved. Without TarmacPilot you choose the route yourself (chapter 10). |
 | **SimBrief and TarmacPilot** | The script writes `ARRIVAL_STAND=<gate>;` into the Dispatcher Remarks. TarmacPilot reads the same line from your flight plan as your arrival stand, just like openSAM does (chapter 7). So click **Real Flights** before you load the plan in X-Plane. |
 | **TarmacView** | No direct link. You can use both at the same time. |
 | **TarmacXP** | OBS frames, start screens and scenes in the TarmacSync style (chapter 20). |

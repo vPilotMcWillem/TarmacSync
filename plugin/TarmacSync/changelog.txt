@@ -1,3 +1,7 @@
+TarmacSync 1.2.7
+- With TarmacPilot: click a taxiway in the taxi bar to take another one. For online flying, when ATC gives another way: pick it from the list and TarmacPilot plans the rest of the route again by itself, to the same holding point or stand.
+- Click the TarmacSync icon in the taxi bar or the flight bar to minimise it, and click the small square to open it again. The - button is gone; the x (close) stays. Dragging works on the icon too.
+
 TarmacSync 1.2.6
 - The flight bar shows in the air, from take-off to touchdown; on the ground the taxi bar shows. They switch by themselves, a bounce on landing does not count.
 - The taxi bar and the flight bar have an x (close) and a - (minimise) at the top left. A minimised bar is a small square with the icon; click it to open the bar again in its old size.

@@ -1,7 +1,7 @@
 LICENSE|872302258
 __init__.py|0
-changelog.txt|2171246014
-main.py|3860385975
+changelog.txt|868080966
+main.py|3993958718
 TarmacSync_lib/__init__.py|2355087047
 TarmacSync_lib/aptdata.py|1879235744
 TarmacSync_lib/settings_ui.py|1996421197

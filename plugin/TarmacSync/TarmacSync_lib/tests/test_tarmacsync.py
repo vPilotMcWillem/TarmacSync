@@ -456,6 +456,7 @@ def bar_rig(tmp_path, monkeypatch, which, geo):
 
     def at(name):
         q = TS.bar_controls(x.geo[1] - x.geo[3])[name]
+        q = (q[0], q[1], q[0] + q[2], q[1] + q[2]) if name == "icon" else q
         return x.geo[0] + (q[0] + q[2]) / 2.0, x.geo[1] - (q[1] + q[3]) / 2.0
     return p, x, frame, at
 
@@ -487,8 +488,8 @@ def test_bar_minimise_move_and_open_keeps_the_size(tmp_path, monkeypatch):
         folder.mkdir()
         p, x, frame, at = bar_rig(folder, monkeypatch, which, geo)
         assert frame((0, 0), False)
-        frame(at("min"), True)
-        frame(at("min"), False)
+        frame(at("icon"), True)
+        frame(at("icon"), False)
         l, t, r, b = x.geo
         assert (l, t) == geo[:2] and r - l == t - b == TS.BAR_TILE      # both bars: the same square
         p.bar_remember(which)
@@ -496,8 +497,8 @@ def test_bar_minimise_move_and_open_keeps_the_size(tmp_path, monkeypatch):
         frame((l + 9, t - 9), True)                                      # a click opens it: exactly the old bar
         frame((l + 10, t - 9), False)
         assert x.geo == geo and p.cfg[which + "_min"] is False
-        frame(at("min"), True)
-        frame(at("min"), False)
+        frame(at("icon"), True)
+        frame(at("icon"), False)
         frame((l + 9, t - 9), True)                                      # drag the square: it stays a square
         frame((l - 91, t - 9), True)
         frame((l - 91, t - 9), False)
@@ -534,11 +535,25 @@ def test_bar_still_drags_and_resizes(tmp_path, monkeypatch):
     assert x.geo == (1010, 520, 1860, 400)
 
 
+def test_bar_icon_drags_without_minimising(tmp_path, monkeypatch):
+    for which, switch, geo in BARS:
+        folder = tmp_path / which
+        folder.mkdir()
+        p, x, frame, at = bar_rig(folder, monkeypatch, which, geo)
+        mx, my = at("icon")
+        frame((mx, my), True)
+        frame((mx - 50, my + 20), True)
+        frame((mx, my), True)                                            # dragged and back again: still no click
+        frame((mx - 50, my + 20), True)
+        frame((mx - 50, my + 20), False)
+        assert x.geo == (geo[0] - 50, geo[1] + 20, geo[2] - 50, geo[3] + 20) and not p.cfg.get(which + "_min")
+
+
 def test_bar_buttons_fit_at_every_size():
     for h in (TS.BAR_MIN_H, 40, 54, 83, 118, 300):
         q = TS.bar_controls(float(h))
         ix, iy, size = q["icon"]
-        assert q["close"][2] < q["min"][0] and q["min"][2] <= h * 0.89 + 0.01
+        assert "min" not in q and q["close"][2] <= h * 0.89 + 0.01
         assert size > 0 and iy >= q["close"][3] and iy + size <= h and ix >= 0 and ix + size <= h * 0.89 + 0.01
 
 
@@ -589,3 +604,124 @@ def test_flight_bar_in_the_air_taxi_bar_on_the_ground(tmp_path, monkeypatch):
     p.cfg["flight_bar"] = False                      # the switch stays the master: off is off, also in the air
     run(10, 0)
     assert visible["flight"] is False
+
+
+# -- another taxiway, clicked in the taxi bar (ATC gives another way)
+def pick_rig(tmp_path, monkeypatch, geo=(400, 157, 1488, 41)):
+    p, x, frame, at = bar_rig(tmp_path, monkeypatch, "bar", geo)
+    (tmp_path / "Output" / "TarmacPilot").mkdir(parents=True, exist_ok=True)
+    p.root, p.bar_shown = str(tmp_path), True
+    p.bar_taxi = {"kind": "departure", "icao": "EHAM", "total_m": 1000.0, "t": time.time(), "progress_m": 100.0, "route_id": "abc",
+                  "start": {"label": "D7"}, "end": {"label": "RWY 24"}, "segments": [
+                      {"name": "A", "from_m": 0.0, "to_m": 400.0, "change": False},
+                      {"name": "B", "from_m": 400.0, "to_m": 700.0, "change": True},
+                      {"name": "E", "from_m": 700.0, "to_m": 1000.0, "change": True}]}
+    wins = {1: x}
+    lst = FakeXp((0, 10, 10, 0))
+    wins[2] = lst
+    monkeypatch.setattr(x, "getWindowGeometry", lambda wid: wins[wid].geo, raising=False)
+    monkeypatch.setattr(x, "setWindowGeometry", lambda wid, *g: setattr(wins[wid], "geo", tuple(g)), raising=False)
+    monkeypatch.setattr(x, "setWindowIsVisible", lambda wid, on: setattr(wins[wid], "shown", on), raising=False)
+    x.bringWindowToFront = lambda wid: None
+    monkeypatch.setattr(TS, "make_bar_window", lambda *a: type("W", (), {"windowID": 2, "delete": lambda s: None})())
+    lst.shown = 0
+    frame((0, 700), False)
+
+    def click(number):
+        h = next(h for h in p.bar_hits if h[4] == number)
+        pos = x.geo[0] + (h[0] + h[2]) / 2.0, x.geo[1] - (h[1] + h[3]) / 2.0
+        frame(pos, True)
+        frame(pos, False)
+        return pos
+
+    def asked():
+        try:
+            return json.loads((tmp_path / TS.ASK_FILE).read_text(encoding="utf-8"))
+        except OSError:
+            return None
+
+    def answer(**data):
+        (tmp_path / TS.ANSWER_FILE).write_text(json.dumps(dict(data, n=p.pick["n"])), encoding="utf-8")
+        p.pick_tick()
+    return p, x, lst, frame, click, asked, answer
+
+
+TWO = [{"name": "Q", "extra": "+250 m", "crosses": []}, {"name": "S", "extra": "+1.2 km", "crosses": ["06/24"]}]
+
+
+def test_taxiway_list_asks_shows_and_picks(tmp_path, monkeypatch):
+    p, x, lst, frame, click, asked, answer = pick_rig(tmp_path, monkeypatch)
+    assert [h[4] for h in p.bar_hits] == [1, 2]                          # A: we are on it
+    click(1)
+    q = asked()
+    assert (q["route"], q["box"], q["pick"]) == ("abc", 400.0, None) and x.geo == (400, 157, 1488, 41)
+    p.pick_tick()
+    assert lst.shown == 1
+    answer(state="list", options=TWO)
+    assert lst.geo[3] >= x.geo[1]                                        # no room below the bar: above it
+    im = sys.modules["imgui"]
+    im.texts = []
+    p.pick_draw(2, None)
+    assert im.texts == ["Instead of B:", "Q", "+250 m", "S", "+1.2 km", "crosses 06/24"]
+    x.mouse = lst.geo[0] + 20, lst.geo[1] - TS.PICK_PAD - 2.5 * TS.PICK_ROW     # the second row
+    im.is_window_hovered, im.clicked = lambda: True, True
+    p.pick_draw(2, None)
+    assert asked()["pick"] == "S" and asked()["n"] > q["n"] and p.pick["state"] == "busy"
+    p.pick_tick()
+    assert lst.shown == 0                                                # chosen: closed at once
+    answer(state="no", text="S not possible, route unchanged")
+    assert lst.shown == 1 and p.pick["text"].startswith("S not possible")     # only a refusal is shown
+    p.pick["since"] -= 60.0
+    p.pick_tick()
+    assert p.pick is None and lst.shown == 0
+    x.mouse, im.clicked, im.down = (0, 700), False, False
+    click(1)
+    answer(state="done", text="Route over S")
+    assert p.pick is None and lst.shown == 0
+
+
+def test_taxiway_list_closes(tmp_path, monkeypatch):
+    p, x, lst, frame, click, asked, answer = pick_rig(tmp_path, monkeypatch)
+    pos = click(1)
+    answer(state="list", options=TWO)
+    click(1)
+    assert p.pick is None                                                # a second click on the same taxiway
+    click(1)
+    assert p.pick is not None                                            # and it opens again
+    answer(state="list", options=TWO)
+    click(2)
+    assert p.pick["name"] == "E"                                         # another one: that list
+    answer(state="list", options=TWO)
+    x.mouse = pos[0], 1200
+    p.pick["since"] -= 600.0
+    p.pick_tick()
+    assert p.pick["name"] == "E" and lst.shown == 1                      # it stays open, wherever the mouse is
+    p.bar_taxi["segments"][2]["change"] = False
+    p.pick_tick()
+    assert p.pick is None and lst.shown == 0                             # too near to turn there now
+    p.bar_taxi["segments"][2]["change"] = True
+    click(1)
+    p.pick["since"] -= 60.0
+    p.pick_tick()
+    assert p.pick["text"] == "No answer from TarmacPilot"
+    p.bar_taxi = None
+    p.pick_tick()
+    assert p.pick is None
+
+
+def test_the_bar_still_drags_from_a_taxiway(tmp_path, monkeypatch):
+    p, x, lst, frame, click, asked, answer = pick_rig(tmp_path, monkeypatch)
+    h = p.bar_hits[0]
+    pos = x.geo[0] + (h[0] + h[2]) / 2.0, x.geo[1] - (h[1] + h[3]) / 2.0
+    frame(pos, True)
+    frame((pos[0] + 40, pos[1] + 30), True)
+    frame((pos[0] + 40, pos[1] + 30), False)
+    assert x.geo == (440, 187, 1528, 71) and p.pick is None and asked() is None
+
+
+def test_without_tarmacpilot_nothing_can_be_clicked(tmp_path, monkeypatch):
+    p, x, lst, frame, click, asked, answer = pick_rig(tmp_path, monkeypatch)
+    for g in p.bar_taxi["segments"]:
+        g.pop("change")                                                  # our own route, or an older TarmacPilot
+    frame((0, 700), False)
+    assert p.bar_hits == []

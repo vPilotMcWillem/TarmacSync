@@ -33,7 +33,7 @@ except ImportError:                                 # outside X-Plane (tests)
 
 from .TarmacSync_lib import aptdata, standalone, settings_ui
 
-VERSION = "1.2.6"
+VERSION = "1.2.7"
 NAME = "TarmacSync"
 HOST = "127.0.0.1"
 PORT = 8737
@@ -169,6 +169,28 @@ def read_taxi(root):
         return None
 
 
+ASK_FILE = os.path.join("Output", "TarmacPilot", "taxi_ask.json")            # a click on a taxiway of the bar, for TarmacPilot
+ANSWER_FILE = os.path.join("Output", "TarmacPilot", "taxi_choices.json")     # what TarmacPilot answers
+
+
+def write_ask(root, data):
+    """Atomic, so TarmacPilot never reads half a file."""
+    path = os.path.join(root, ASK_FILE)
+    with open(path + ".tmp", "w", encoding="utf-8") as f:
+        json.dump(data, f)
+    os.replace(path + ".tmp", path)
+
+
+def read_answer(root, n):
+    """TarmacPilot's answer to question n, or None as long as it is not there."""
+    try:
+        with open(os.path.join(root, ANSWER_FILE), encoding="utf-8") as f:
+            data = json.load(f)
+        return data if isinstance(data, dict) and data.get("n") == n else None
+    except (OSError, ValueError):
+        return None
+
+
 # -- The taxi bar inside X-Plane (Dear ImGui: its draw lists show in X-Plane 12, plain OpenGL does not)
 def _rgba(h, a=1.0):
     return (int(h[1:3], 16) / 255.0, int(h[3:5], 16) / 255.0, int(h[5:7], 16) / 255.0, a)
@@ -244,43 +266,43 @@ def on_bar_grip(mouse, geo):
 
 
 def bar_controls(h):
-    """The left column of a bar of height h, from its top left corner (y down): the boxes (x0, y0, x1, y1) of the
-    close and minimise button, and below them the icon (x, y, size). Drawing and clicking both use this."""
+    """The left column of a bar of height h, from its top left corner (y down): the box (x0, y0, x1, y1) of the
+    close button, and below it the icon (x, y, size): a click on the icon minimises. Drawing and clicking both use this."""
     col, pad = h * 0.78, h * 0.11
     size = min(max(BAR_BTN_PX, h * 0.2), col * 0.46)
     gap, top = col * 0.08, h * 0.09
-    x2 = pad + size + gap
     iy = top + size + gap
     isz = h - iy - h * 0.09
-    return {"close": (pad, top, pad + size, top + size), "min": (x2, top, x2 + size, top + size),
+    return {"close": (pad, top, pad + size, top + size),
             "icon": (pad + (col - isz) / 2.0, iy, isz)}
 
 
 def on_bar_button(mouse, geo):
-    """"close", "min" or None: the button under the mouse (both in X-Plane coordinates, y up)."""
+    """"close", "icon" or None: what is under the mouse (both in X-Plane coordinates, y up)."""
     x, y = mouse[0] - geo[0], geo[1] - mouse[1]
     boxes = bar_controls(geo[1] - geo[3])
-    return next((k for k in ("close", "min") if boxes[k][0] <= x <= boxes[k][2] and boxes[k][1] <= y <= boxes[k][3]), None)
+    ix, iy, size = boxes["icon"]
+    boxes["icon"] = (ix, iy, ix + size, iy + size)
+    return next((k for k in ("close", "icon") if boxes[k][0] <= x <= boxes[k][2] and boxes[k][1] <= y <= boxes[k][3]), None)
 
 
 def draw_bar_buttons(imgui, wid):
-    """The x and - at the top left of a bar; the one under the mouse lights up."""
+    """The x at the top left of a bar; the x or the icon (click = minimise) lights up under the mouse."""
     dl, c = imgui.get_window_draw_list(), imgui.get_color_u32_rgba
     wx, wy = imgui.get_window_position()
     boxes = bar_controls(imgui.get_window_size()[1])
     over = on_bar_button(xp.getMouseLocationGlobal(), xp.getWindowGeometry(wid)) if imgui.is_window_hovered() else None
-    for name in ("close", "min"):
-        x0, y0, x1, y1 = boxes[name]
-        x0, y0, x1, y1 = wx + x0, wy + y0, wx + x1, wy + y1
-        size, hot = x1 - x0, name == over
-        dl.add_rect_filled(x0, y0, x1, y1, c(*(BAR_SLATE if hot else BAR_DARK)), size * 0.25)
-        dl.add_rect(x0, y0, x1, y1, c(*(BAR_BLUE if hot else BAR_SLATE)), size * 0.25, 0, 1.0)
-        col, th, m = c(*(BAR_INK if hot else BAR_GREY)), max(1.5, size * 0.1), size * 0.3
-        if name == "close":
-            dl.add_line(x0 + m, y0 + m, x1 - m, y1 - m, col, th)
-            dl.add_line(x0 + m, y1 - m, x1 - m, y0 + m, col, th)
-        else:
-            dl.add_line(x0 + m, (y0 + y1) / 2.0, x1 - m, (y0 + y1) / 2.0, col, th)
+    x0, y0, x1, y1 = boxes["close"]
+    x0, y0, x1, y1 = wx + x0, wy + y0, wx + x1, wy + y1
+    size, hot = x1 - x0, over == "close"
+    dl.add_rect_filled(x0, y0, x1, y1, c(*(BAR_SLATE if hot else BAR_DARK)), size * 0.25)
+    dl.add_rect(x0, y0, x1, y1, c(*(BAR_BLUE if hot else BAR_SLATE)), size * 0.25, 0, 1.0)
+    col, th, m = c(*(BAR_INK if hot else BAR_GREY)), max(1.5, size * 0.1), size * 0.3
+    dl.add_line(x0 + m, y0 + m, x1 - m, y1 - m, col, th)
+    dl.add_line(x0 + m, y1 - m, x1 - m, y0 + m, col, th)
+    if over == "icon":
+        ix, iy, size = boxes["icon"]
+        dl.add_rect(wx + ix, wy + iy, wx + ix + size, wy + iy + size, c(*BAR_BLUE), size * 0.2, 0, 1.5)
 
 
 def draw_bar_tile(imgui, opacity=BAR_OPACITY):
@@ -374,7 +396,7 @@ def bar_frame(imgui, opacity, font):
 
     isz = h * 0.78                                  # TarmacSync on the left; right bottom a small "by TarmacXP"
     ipad = (h - isz) / 2.0
-    kx, ky, ksz = bar_controls(h)["icon"]           # below the x and - buttons
+    kx, ky, ksz = bar_controls(h)["icon"]           # below the x
     draw_sync_icon(dl, c, wx + kx, wy + ky, ksz)
     by = "by TarmacXP"                              # small, vertical along the right edge, turned clockwise
     th = imgui.calc_text_size("A")[1] * fs           # one text size for all text in the bars: fs
@@ -504,15 +526,20 @@ def draw_flight_bar(imgui, d, opacity=BAR_OPACITY, font=BAR_FONT):
     dl.add_triangle_filled(px + 14 * s, ly, px - 9 * s, ly - 10 * s, px - 9 * s, ly + 10 * s, c(*BAR_INK))     # the aircraft
 
 
-def bar_mouse(imgui, wid, grab, tile=False):
+def bar_mouse(imgui, wid, grab, tile=False, hits=()):
     """As TarmacPilot's wayfinder: grab the bar anywhere to move it; the bottom right corner resizes it (everything
-    inside, the letters too, grows along). A button works when the mouse is pressed and released on it, and never drags.
-    The minimised bar (tile) is dragged too; a click on it opens the bar again.
-    grab = state between frames (None, or mouse, geometry, what). Returns grab, action ("close", "min", "open" or None)."""
+    inside, the letters too, grows along). The x works when the mouse is pressed and released on it, and never drags.
+    A click on the icon minimises the bar, a click on the minimised bar (tile) opens it again; both can be dragged too.
+    hits = the taxiways that can be clicked, (x0, y0, x1, y1, number) from the top left corner: also a click, dragging goes on.
+    grab = state between frames (None, or mouse, geometry, what). Returns grab, action ("close", "min", "open", the number of
+    a taxiway or None)."""
     if grab is None:
         if imgui.is_mouse_clicked(0) and imgui.is_window_hovered():
             mouse, geo = tuple(xp.getMouseLocationGlobal()), tuple(xp.getWindowGeometry(wid))
             what = "tile" if tile else on_bar_button(mouse, geo) or ("corner" if on_bar_grip(mouse, geo) else "move")
+            if what == "move":
+                hit = on_taxiway(mouse, geo, hits)
+                what = "move" if hit is None else hit
             return (mouse, geo, what), None
         return None, None
     (mx, my), (l, t, r, b), what = grab
@@ -520,16 +547,82 @@ def bar_mouse(imgui, wid, grab, tile=False):
     dx, dy = nx - mx, ny - my
     click = max(abs(dx), abs(dy)) <= BAR_CLICK_PX
     if not imgui.is_mouse_down(0):
-        if what == "tile":
-            return None, "open" if click and tuple(xp.getWindowGeometry(wid)) == (l, t, r, b) else None
-        return None, what if what in ("close", "min") and on_bar_button((nx, ny), (l, t, r, b)) == what else None
+        if what in ("tile", "icon") or isinstance(what, int):
+            still = click and tuple(xp.getWindowGeometry(wid)) == (l, t, r, b)
+            return None, {"tile": "open", "icon": "min"}.get(what, what) if still else None
+        return None, "close" if what == "close" and on_bar_button((nx, ny), (l, t, r, b)) == "close" else None
     if what == "corner":                            # left and top stay, right and bottom follow the mouse
         w = max(BAR_MIN_W, (r - l) + dx)
         h = max(BAR_MIN_H, (t - b) - dy)
         xp.setWindowGeometry(wid, l, t, l + w, t - h)
-    elif (what == "move" and (dx or dy)) or (what == "tile" and not click):
+    elif (what == "move" and (dx or dy)) or ((what in ("tile", "icon") or isinstance(what, int)) and not click):
         xp.setWindowGeometry(wid, l + dx, t + dy, r + dx, b + dy)
     return grab, None
+
+
+# -- the list of other taxiways: opens at a taxiway of the taxi bar
+PICK_SCALE, PICK_ROW, PICK_PAD = 1.25, 26, 8
+PICK_TEXT_S, PICK_WAIT_S = 4.0, 30.0                         # a message stays this long; no answer after this long
+
+
+def pick_rows(pick):
+    """[(name, how much longer, runways it crosses)] of an open list; no rows while there is only a message."""
+    return [(str(o.get("name") or ""), str(o.get("extra") or ""), "crosses " + " ".join(o["crosses"]) if o.get("crosses") else "")
+            for o in pick.get("options") or ()] if pick.get("state") == "list" else []
+
+
+def pick_head(pick):
+    return "Instead of %s:" % pick["name"] if pick.get("state") == "list" else str(pick.get("text") or "")
+
+
+def pick_geo(pick, bar, hit, bounds):
+    """Where the list goes (left, top, right, bottom): at its taxiway, below the bar, or above it when there is no room."""
+    rows = pick_rows(pick)
+    longest = max([len(pick_head(pick))] + [len(name) + len(extra) + len(cross) + 6 for name, extra, cross in rows])
+    w = int(pick.get("width") or longest * 7 * PICK_SCALE + 2 * PICK_PAD + 12)       # measured when it was drawn
+    h = int(PICK_ROW * (1 + len(rows)) + 2 * PICK_PAD)
+    left = int(bar[0] + (hit[0] + hit[2]) / 2.0 - w / 2.0)
+    top = bar[3] - 4 if bar[3] - 4 - h >= bounds[3] else bar[1] + 4 + h
+    return bar_on_screen((left, top, left + w, top - h), bounds)
+
+
+def pick_row_at(pick, mouse, geo):
+    """The number of the row under the mouse, or None."""
+    if not (geo[0] <= mouse[0] <= geo[2] and geo[3] <= mouse[1] <= geo[1]):
+        return None
+    row = int((geo[1] - mouse[1] - PICK_PAD) // PICK_ROW) - 1
+    return row if 0 <= row < len(pick_rows(pick)) else None
+
+
+def draw_pick(imgui, pick, over):
+    """The list itself: a panel in the style of the bar; the row under the mouse lights up."""
+    dl, c = imgui.get_window_draw_list(), imgui.get_color_u32_rgba
+    wx, wy = imgui.get_window_position()
+    w, h = imgui.get_window_size()
+    dl.add_rect_filled(wx, wy, wx + w, wy + h, c(*(BAR_NAVY[:3] + (0.97,))), 8.0)
+    dl.add_rect(wx, wy, wx + w, wy + h, c(*BAR_BLUE), 8.0, 0, 1.5)
+
+    def text(x, y, txt, col):
+        imgui.set_cursor_screen_pos((x, y))
+        imgui.text_colored(txt, *col)
+    imgui.set_window_font_scale(PICK_SCALE)
+    x, y = wx + PICK_PAD + 4, wy + PICK_PAD + 4
+    wide = lambda txt: imgui.calc_text_size(txt)[0] if txt else 0.0
+    rows, gap = pick_rows(pick), wide("   ")
+    x2 = x + max([wide(r[0]) for r in rows] or [0.0]) + gap          # columns: taxiway | how much longer | crosses
+    x3 = x2 + max([wide(r[1]) for r in rows] or [0.0]) + gap
+    end = max([x + wide(pick_head(pick)), x3 - gap if rows else x] + [x3 + wide(r[2]) for r in rows if r[2]])
+    pick["width"] = int(end - wx + PICK_PAD + 6)
+    text(x, y, pick_head(pick), BAR_GREY)
+    for i, (name, extra, cross) in enumerate(rows):
+        y += PICK_ROW
+        if i == over:
+            dl.add_rect_filled(wx + 4, y - 4, wx + w - 4, y - 4 + PICK_ROW, c(*BAR_SLATE), 5.0)
+        text(x, y, name, BAR_INK)
+        text(x2, y, extra, BAR_GREY)
+        if cross:
+            text(x3, y, cross, BAR_YELLOW)
+    imgui.set_window_font_scale(1.0)
 
 
 def make_bar_window(draw, geo, what):
@@ -551,10 +644,19 @@ def make_bar_window(draw, geo, what):
     return win
 
 
-def draw_taxi_bar(imgui, t, gs_kt, extra_m=0.0, opacity=BAR_OPACITY, font=BAR_FONT):
+def on_taxiway(mouse, geo, hits):
+    """The number of the clickable taxiway under the mouse, or None."""
+    x, y = mouse[0] - geo[0], geo[1] - mouse[1]
+    return next((h[4] for h in hits if h[0] <= x <= h[2] and h[1] <= y <= h[3]), None)
+
+
+def draw_taxi_bar(imgui, t, gs_kt, extra_m=0.0, opacity=BAR_OPACITY, font=BAR_FONT, over=None):
     """TarmacPilot's taxi route as a straight line: blue route still to go, yellow dashed taxi line = taxied, the taxiway you are on is yellow.
-    Everything scales with the bar (BAR_H = 1:1); the letters also with the text size from the settings."""
+    Everything scales with the bar (BAR_H = 1:1); the letters also with the text size from the settings.
+    Taxiways that TarmacPilot can change ("change") get a blue edge; over = the one under the mouse.
+    Returns them as (x0, y0, x1, y1, number), from the top left corner of the bar."""
     dl, c, wx, wy, w, h, s, fs, text, width, lx, rx = bar_frame(imgui, opacity, font)
+    hits = []
 
     total = float(t["total_m"])
     prog = min(total, float(t.get("progress_m") or 0) + extra_m)
@@ -608,12 +710,15 @@ def draw_taxi_bar(imgui, t, gs_kt, extra_m=0.0, opacity=BAR_OPACITY, font=BAR_FO
             dl.add_line(ga, ly - 12 * s, ga, ly + 12 * s, c(*BAR_GREY), max(1.0, 2.0 * s))
         name = str(g.get("name") or "")
         tw = width(name)
+        can = bool(name and g.get("change"))
+        if can:                                     # the whole piece, so one too short for its name can be clicked too
+            hits.append((ga - wx, ly - 12 * s - wy, gb - wx, y1 - wy, i))
         if not name or gb - ga < max(40 * s, tw + 16 * s):
             continue
         m = (ga + gb) / 2.0
-        dl.add_rect_filled(m - tw / 2 - 8 * s, y0, m + tw / 2 + 8 * s, y1, c(*(BAR_YELLOW if cur else BAR_DARK)), 5.0 * s)
+        dl.add_rect_filled(m - tw / 2 - 8 * s, y0, m + tw / 2 + 8 * s, y1, c(*(BAR_YELLOW if cur else BAR_SLATE if can and i == over else BAR_DARK)), 5.0 * s)
         if not cur:
-            dl.add_rect(m - tw / 2 - 8 * s, y0, m + tw / 2 + 8 * s, y1, c(*BAR_SLATE), 5.0 * s, 0, max(1.0, 2.0 * s))
+            dl.add_rect(m - tw / 2 - 8 * s, y0, m + tw / 2 + 8 * s, y1, c(*(BAR_BLUE if can else BAR_SLATE)), 5.0 * s, 0, max(1.0, 2.0 * s))
         text(m - tw / 2, y0 + 4 * s, name, BAR_DARK if cur else (BAR_INK if done else BAR_GREY))
     dl.add_circle_filled(x0, ly, 9 * s, c(*BAR_YELLOW))
     dl.add_circle_filled(x1, ly, 9 * s, c(*BAR_YELLOW))
@@ -621,6 +726,7 @@ def draw_taxi_bar(imgui, t, gs_kt, extra_m=0.0, opacity=BAR_OPACITY, font=BAR_FO
         text(rx - width(lab) if right_align else lx, ly - line_h / 2.0, lab, BAR_INK)
         text(rx - width(sub) if right_align else lx, y0 + 4 * s, sub, BAR_GREY)
     dl.add_triangle_filled(px + 14 * s, ly, px - 9 * s, ly - 10 * s, px - 9 * s, ly + 10 * s, c(*BAR_INK))     # the aircraft, pointing ahead
+    return hits
 
 
 class State:
@@ -777,6 +883,8 @@ class PythonInterface:
         self.bar_geo_now = ""
         self.bar_next = 0.0
         self.fbar_win, self.fbar_data, self.fbar_shown, self.fbar_grab = None, None, False, None
+        self.bar_hits, self.pick, self.pick_was, self.pick_n = [], None, None, 0      # the list of other taxiways
+        self.pick_win, self.pick_shown = None, False
         self.fbar_geo_now, self.fbar_next = "", 0.0
         self.cfg = {}
         self.sel = empty_selection()
@@ -1057,8 +1165,15 @@ class PythonInterface:
         if not tile:
             draw_bar_buttons(imgui, win.windowID)
             draw_bar_grip(imgui)
-        grab, action = bar_mouse(imgui, win.windowID, getattr(self, p + "_grab"), tile)
+        grab, action = bar_mouse(imgui, win.windowID, getattr(self, p + "_grab"), tile, self.bar_hits if p == "bar" else ())
         setattr(self, p + "_grab", grab)
+        if p == "bar" and grab is not None:
+            self.pick_press()                       # any click on the bar closes the list
+        if isinstance(action, int):
+            self.pick_open(action)
+            return
+        if p == "bar" and grab is None:
+            self.pick_was = None
         if action == "close":
             self.bar_remember(p)
             self.settings_act("sim_bar" if p == "bar" else "flight_bar", False)
@@ -1149,12 +1264,86 @@ class PythonInterface:
                 return
             gs_ms = max(0.0, xp.getDataf(self.refs["gs"]))     # every frame: the bar moves with the aircraft
             extra = 0.0 if t.get("here") else min(30.0, gs_ms * max(0.0, time.time() - float(t.get("t", 0))))
-            draw_taxi_bar(imgui, t, round(gs_ms * 3600 / NM), extra, self.cfg.get("bar_opacity", BAR_OPACITY),
-                          self.cfg.get("bar_font", BAR_FONT))
+            wid = self.bar_win.windowID
+            over = on_taxiway(xp.getMouseLocationGlobal(), xp.getWindowGeometry(wid), self.bar_hits) if self.bar_hits and imgui.is_window_hovered() else None
+            self.bar_hits = draw_taxi_bar(imgui, t, round(gs_ms * 3600 / NM), extra, self.cfg.get("bar_opacity", BAR_OPACITY),
+                                          self.cfg.get("bar_font", BAR_FONT), over)
             self.bar_controls_draw("bar", imgui)
         except Exception as exc:                    # noqa - never break X-Plane over a picture
             print("TarmacSync: taxi bar:", exc)
             self.bar_taxi = None
+
+    # -- another taxiway: click it in the taxi bar, pick from the list; TarmacPilot plans the rest of the route again
+    def pick_press(self):
+        if self.pick:
+            self.pick_was, self.pick = (self.pick["route"], self.pick["box"]), None
+
+    def pick_open(self, number):
+        """A click on a taxiway: ask TarmacPilot what can be taken there.  A second click on the same one closes the list."""
+        t = self.bar_taxi or {}
+        was, self.pick_was = self.pick_was, None
+        hit = next((h for h in self.bar_hits if h[4] == number), None)
+        try:
+            seg = t["segments"][number]
+        except (KeyError, IndexError):
+            return
+        if hit is None or not seg.get("change") or was == (t.get("route_id"), seg["from_m"]):
+            return
+        self.pick = {"route": t.get("route_id"), "box": seg["from_m"], "name": seg["name"], "hit": hit, "since": time.time(),
+                     "state": "ask", "text": "One moment..."}
+        self.pick_send(None)
+
+    def pick_send(self, name):
+        self.pick_n = max(self.pick_n + 1, int(time.time() * 10))        # never a number of before a restart
+        self.pick.update(n=self.pick_n, since=time.time())
+        write_ask(self.root, {"t": time.time(), "n": self.pick_n, "route": self.pick["route"], "box": self.pick["box"], "pick": name})
+
+    def pick_tick(self):
+        """Several times a second while a list is open: the answer of TarmacPilot, the window, closing by itself."""
+        pick, now = self.pick, time.time()
+        if pick and (self.bar_taxi is None or self.cfg.get("bar_min") or not self.bar_shown):
+            pick = self.pick = None
+        if pick:
+            if pick["state"] in ("ask", "busy"):
+                got = read_answer(self.root, pick["n"])
+                if got and got.get("state") != pick["state"]:
+                    pick.pop("width", None)
+                    pick.update(state=got.get("state"), text=got.get("text") or "", options=got.get("options") or [], since=now)
+                elif now - pick["since"] > PICK_WAIT_S:
+                    pick.update(state="no", text="No answer from TarmacPilot", since=now)
+            geo = pick_geo(pick, xp.getWindowGeometry(self.bar_win.windowID), pick["hit"], xp.getScreenBoundsGlobal())
+            seg = next((g for g in self.bar_taxi.get("segments") or () if g["from_m"] == pick["box"]), {})
+            stale = pick["state"] == "list" and (self.bar_taxi.get("route_id") != pick["route"] or not seg.get("change"))
+            if stale or pick["state"] == "done" or (pick["state"] == "no" and now - pick["since"] > PICK_TEXT_S):
+                pick = self.pick = None             # another route, the junction is too near now, or it is done
+        shown = bool(pick) and pick["state"] != "busy"       # chosen: the list closes at once; only a refusal shows again
+        if shown:
+            if self.pick_win is None:
+                self.pick_win = make_bar_window(self.pick_draw, geo, "taxiway list")
+            if tuple(xp.getWindowGeometry(self.pick_win.windowID)) != tuple(geo):
+                xp.setWindowGeometry(self.pick_win.windowID, *geo)
+        if self.pick_win is not None and shown != self.pick_shown:
+            self.pick_shown = shown
+            xp.setWindowIsVisible(self.pick_win.windowID, 1 if shown else 0)
+            if shown:
+                xp.bringWindowToFront(self.pick_win.windowID)
+
+    def pick_draw(self, windowID, refCon):
+        pick = self.pick
+        if not pick or pick["state"] == "busy":
+            return
+        try:
+            import imgui
+            over = pick_row_at(pick, xp.getMouseLocationGlobal(), xp.getWindowGeometry(windowID)) if imgui.is_window_hovered() else None
+            draw_pick(imgui, pick, over)
+            if over is not None and imgui.is_mouse_clicked(0):
+                name = pick_rows(pick)[over][0]
+                pick.pop("width", None)
+                pick.update(state="busy", text="New route over %s..." % name)
+                self.pick_send(name)
+        except Exception as exc:                    # noqa - never break X-Plane over a list
+            print("TarmacSync: taxiway list:", exc)
+            self.pick = None
 
     BAR_SWITCHES = ("sim_bar", "flight_bar")
 
@@ -1362,6 +1551,12 @@ class PythonInterface:
             except Exception:                       # noqa
                 pass
             self.bar_win, self.bar_shown = None, False
+        if self.pick_win is not None:
+            try:
+                self.pick_win.delete()
+            except Exception:                       # noqa
+                pass
+            self.pick_win, self.pick_shown, self.pick = None, False, None
         if self.fbar_win is not None:
             try:
                 self.fbar_win.delete()
@@ -1421,12 +1616,17 @@ class PythonInterface:
         self.in_air = self.phase(live["on_ground"])
         self.bar_tick(live)
         self.fbar_tick(live)
+        try:
+            self.pick_tick()
+        except Exception as exc:                    # noqa - the bar goes on without the list
+            print("TarmacSync: taxiway list:", exc)
+            self.pick = None
         if self.label_dirty:
             self.label_dirty = False
             self.set_label()
         if live["on_ground"] and time.time() - self.last_fetch > REFETCH_S:
             self.start_fetch()                      # a new plan made in SimBrief while standing at the gate
-        return LOOP_S
+        return min(LOOP_S, 0.1) if self.pick or self.pick_shown else LOOP_S
 
 
 class SettingsView:
