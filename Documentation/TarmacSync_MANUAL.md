@@ -87,13 +87,8 @@ On `dispatch.simbrief.com` one toolbar appears, bottom right, with equal spacing
 How to use it:
 
 1. Open a dispatch and fill in Depart / Arrive / Departure date+time as you normally would.
-2. Click **"Real Flights"**. The button briefly shows "..." and then:
-   - **✓ &lt;number&gt;** = success — flight number (and airline/gate/terminal/baggage/remarks, where available) has been filled in.
-   - **x &lt;reason&gt;** = failed, with a short error reason.
-3. **If multiple flights match**, a selection popup appears with clickable buttons for each candidate (flight number, departure/arrival time, status). At the bottom:
-   - **"Choose automatically"** — picks the best time-match automatically and fills it in.
-   - **"Cancel (fill in nothing)"** — aborts completely, fills in nothing.
-   - You can also close the popup with the **✕** in the top-right corner, the **Escape** key, or by clicking the dark background outside the panel — all three act as "Cancel".
+2. Click **"Real Flights"**. The button briefly shows "..." and then **✓ &lt;number&gt;** (success: the flight number and, where available, airline, gate, terminal, baggage and remarks are filled in) or **x &lt;reason&gt;** (failed, with a short error reason).
+3. **More than one flight?** A list opens, see *Choosing a flight* below. With only one, it is filled in straight away.
 4. For details, click **"Debug"** to download a `debug.txt` log of everything the script did on this page (field values read, AirLabs calls made, errors, chosen flight, the exact URL called) — no need to manually copy text from the browser console.
 
 ### Airline preference (optional)
@@ -104,6 +99,22 @@ The **Airline** field at the end of the toolbar lets you set a **preferred airli
 - **Fill it in**: the script first checks whether *that* airline flies the route. If yes, only those flights are offered as candidates. If no matching flights exist for that airline, it falls back to showing every airline again — this is expected behavior, not a bug (it simply means that airline doesn't operate this specific route in AirLabs' data).
 
 This preference is saved separately (via `localStorage`) and is **deliberately independent of SimBrief's own "Airline" field** — the script also *writes* to that field after finding a flight, so using it as a filter too would create a feedback loop where the script keeps re-matching whatever airline it last picked itself. Set your preference here instead; SimBrief's own Airline field is left purely as a display/output field.
+
+**Choosing a flight**
+
+Every line in the list shows the flight number, the departure and arrival time and the status.
+
+- **Click a flight:** that flight is filled in.
+- **Choose automatically:** takes the flight whose departure time is closest to the one you entered in SimBrief.
+- **Cancel (fill in nothing):** nothing is filled in. The **✕** in the top-right corner, the **Escape** key and a click on the dark background do the same.
+
+With the **Airline** field empty, the list holds the flights of all airlines between your departure and arrival. A long list scrolls.
+
+<img class="shot" style="width:280px" src="../Screenshots/TarmacSync_Choose_All_Airlines.png" alt="Choose a flight with the airline field empty: a long list with the flights of all airlines">
+
+With `KL` in the field, the list holds only the KL flights:
+
+<img class="shot" style="width:280px" src="../Screenshots/TarmacSync_Choose_KL.png" alt="Choose a flight with KL in the airline field: 4 flights found, all KL">
 
 ## 5. What TarmacSync can do
 

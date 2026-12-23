@@ -24,11 +24,17 @@ After installing, this toolbar is on SimBrief; click **Real Flights**.
 
 ![The TarmacSync toolbar on SimBrief](Screenshots/TarmacSync_Toolbar.png)
 
-Several flights found? Pick one, or click **Choose automatically**. In **Schedules** you see the exact flights:
+Several flights found? Click one, or click **Choose automatically** (the departure time closest to yours). **Cancel (fill in nothing)** fills in nothing.
 
-![Choose a flight in SimBrief, mode Schedules](Screenshots/TarmacSync_Choose_Scheduled.png)
+With the airline field empty you see the flights of all airlines:
 
-In **Routes** you see the weekly pattern:
+<img src="Screenshots/TarmacSync_Choose_All_Airlines.png" width="300" alt="Choose a flight with the airline field empty: a long list with the flights of all airlines">
+
+With an airline code filled in, here `KL`, you see only that airline:
+
+<img src="Screenshots/TarmacSync_Choose_KL.png" width="300" alt="Choose a flight with KL in the airline field: 4 flights found, all KL">
+
+In **Routes** mode you see the weekly pattern:
 
 ![Choose a flight in SimBrief, mode Routes](Screenshots/TarmacSync_Choose_Routes.png)
 
