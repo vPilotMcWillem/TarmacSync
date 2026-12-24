@@ -73,7 +73,9 @@ The taxi bar shows your way from the gate to the runway, and after landing from 
 
 ![The taxi bar and the map explained](Screenshots/TarmacSync_Taxi_Bar_Explained.png)
 
-**On another stand than in SimBrief?** The TarmacSync icon becomes a warning triangle, with the planned stand in red.
+**On another stand than in SimBrief?** The TarmacSync icon becomes a warning triangle, with the planned stand in red. Here you are on stand C8, and SimBrief planned B24.
+
+<img src="Screenshots/TarmacSync_Other_Stand.png" width="388" alt="The taxi bar with the warning triangle: the aircraft is on stand C8, and PLAN B24 is shown in red">
 
 **Real traffic:** the route goes the way the real traffic goes: VATSIM or IVAO when you fly online, else a live traffic map, else LiveTraffic. You can switch it off in the settings.
 

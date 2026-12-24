@@ -214,10 +214,12 @@ The bar and the map in one picture:
 
 ### The warning icon: another stand than in SimBrief
 
+<img src="../Screenshots/TarmacSync_Other_Stand.png" style="width:50%;border-radius:6px" alt="The taxi bar with the warning triangle: the aircraft is on stand C8, and PLAN B24 is shown in red">
+
 While you are parked, TarmacSync compares your stand with the departure gate of your newest SimBrief plan. Is it another one, then:
 
 - the **TarmacSync icon** in the taxi bar becomes a **warning triangle** with a red edge, also when the bar is minimised;
-- below your stand the planned one is shown in **red**, for example **PLAN D25**.
+- below your stand the planned one is shown in **red**, for example **PLAN B24**.
 
 Park on the planned stand, or change the gate in SimBrief. The plan is read again when you load an airport or an aircraft, and every 2 minutes while you are parked. The warning goes away when you start to taxi. There is no warning when TarmacSync chose the gate itself (chapter 7), or when your scenery has no stand with that name.
 
