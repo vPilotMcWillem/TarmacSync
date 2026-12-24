@@ -25,7 +25,7 @@ TarmacSync 1.2.12
 - Settings > Progress bars > Units: metric or imperial
 - With TarmacPilot: a CLEARANCE button in the taxi bar. New dataref tarmacsync/taxi_bar_on for TarmacPilot
 - Faster: the flight bar and the taxi bar are drawn straight in OpenGL and take about a tenth of the time they took
-- The runway and the stand are blue signs in the bars: a click lists all runways (most headwind first, from the METAR) or the stands that suit your aircraft (its size class and airline or general aviation). In the air the runway, exit and stand of the arrival are in the flight bar. Departure and Arrival are gone from the settings
+- The runway and the stand are blue signs in the bars: a click lists all runways (most headwind first, from the METAR; tailwind greyed out) or the stands that suit your aircraft (its size class and airline or general aviation). In the air the runway, exit and stand of the arrival are in the flight bar. Departure and Arrival are gone from the settings
 - The settings window has four groups with icons: Flight, Progress bars, Route and traffic, Connections. All are closed at first; what you open stays open the next time
 - The settings window and the taxiway list are drawn in OpenGL too, in the colours of the bars; 0 and O differ, G reads better
 

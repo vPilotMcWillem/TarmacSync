@@ -567,6 +567,7 @@ def bar_mouse(gl, wid, grab, tile=False, hits=()):
 
 # -- the list of other taxiways: opens at a taxiway of the taxi bar
 PICK_SCALE, PICK_ROW, PICK_PAD = 1.25, 26, 8
+PICK_DIM = (0.40, 0.45, 0.52, 1.0)   # a runway with tailwind: greyed out, but it can be chosen
 PICK_TEXT_S, PICK_WAIT_S = 4.0, 30.0                         # a message stays this long; no answer after this long
 
 
@@ -637,10 +638,11 @@ def draw_pick(gl, pick, over):
         y += PICK_ROW
         if i == over:
             dl.add_rect_filled(wx + 4, y - 4, wx + w - 4, y - 4 + PICK_ROW, c(*BAR_SLATE), 5.0)
-        text(x, y, name, BAR_YELLOW if name == pick.get("now") else BAR_INK)
-        text(x2, y, extra, BAR_GREY)
+        dim, head = extra.startswith("tailwind"), extra.startswith("headwind")
+        text(x, y, name, BAR_YELLOW if name == pick.get("now") else PICK_DIM if dim else BAR_INK)
+        text(x2, y, extra, PICK_DIM if dim else BAR_INK if head else BAR_GREY)
         if cross:
-            text(x3, y, cross, BAR_GREY if cross.startswith("crosswind") else BAR_YELLOW)
+            text(x3, y, cross, PICK_DIM if dim else BAR_GREY if cross.startswith("crosswind") else BAR_YELLOW)
     gl.set_window_font_scale(1.0)
 
 

@@ -1,8 +1,8 @@
 LICENSE|4229803460
 THIRD_PARTY_NOTICES.md|2718186383
 __init__.py|0
-changelog.txt|1908109659
-main.py|2867702583
+changelog.txt|3671267259
+main.py|2177959430
 TarmacSync_lib/__init__.py|2976340441
 TarmacSync_lib/airmap.py|1388802202
 TarmacSync_lib/aptdata.py|2354827041

@@ -132,6 +132,22 @@ def test_the_list_holds_the_suited_stands_and_the_chosen_one(tmp_path, monkeypat
     assert p.pick["grid"].names == ("G1", "G2", "G3") and p.pick["title"].endswith("too small for B77W:")
 
 
+def test_runways_with_tailwind_are_greyed_out() -> None:
+    rows = [{"name": "24", "middle": "headwind 10 kt", "right": "crosswind 2 kt"}, {"name": "06", "middle": "tailwind 10 kt", "right": "crosswind 2 kt"},
+            {"name": "09", "middle": "tailwind 9 kt", "right": "crosswind 3 kt"}]
+    seen: list[tuple] = []
+
+    class Seen(TS.barcanvas.Canvas):
+        def text_colored(self, words, *colour):
+            seen.append((words, colour))
+
+    TS.draw_pick(Seen(400, 200, False, 0.5), {"state": "list", "name": "", "title": "RWY", "options": rows, "now": "09"}, None)
+    colours = dict(seen)
+    assert colours["24"] == colours["headwind 10 kt"] == TS.BAR_INK
+    assert colours["06"] == colours["tailwind 10 kt"] == colours["tailwind 9 kt"] == TS.PICK_DIM
+    assert colours["09"] == TS.BAR_YELLOW                                                      # the chosen one stays yellow
+
+
 def test_another_stand_while_taxiing_in(tmp_path, monkeypatch) -> None:
     p = O.plugin(tmp_path, monkeypatch, O.ofp("EKCH", "EHAM", arr_rwy="24", gate="", arr_gate="12"))
     for _ in range(5):
