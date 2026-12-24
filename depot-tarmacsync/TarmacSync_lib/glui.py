@@ -8,10 +8,11 @@ import ctypes
 import time
 from types import SimpleNamespace
 
-from . import airmap, barcanvas as bc
+from . import airmap, barcanvas as bc, icons
 
 PAD, GAP_X, GAP_Y = 8, 8, 4                         # ImGui's window padding and the room between two items
 FONT_W, FONT_H, FRAME_H = 7, 13, 19                 # a letter, a line of text, a field or button
+GROUP_H, PART_H, INDENT = 30, 25, 14               # a heading of a group, of a part of it; how far a part goes in
 BAR_W, GRAB_W, ROUND = 14, 10, 4                    # scrollbar, slider grab, corners
 WHEEL_PX, ROW_H, ROWS = 65, FONT_H + GAP_Y, 8       # one notch of the wheel; a row of a list; rows a list shows
 BLINK_S, VIEW_S, DOUBLE_S = 0.5, 0.25, 0.3
@@ -137,10 +138,9 @@ class Field:
 class Ui:
     """One run of settings_ui.draw lays out every control: the corners go on a canvas (from the top left corner of the
     contents, y down), what can be clicked in hits, an open list in rows."""
-    INPUT_TEXT_CHARS_DECIMAL, INPUT_TEXT_CHARS_UPPERCASE, TREE_NODE_DEFAULT_OPEN = 1, 4, 32
+    INPUT_TEXT_CHARS_DECIMAL, INPUT_TEXT_CHARS_UPPERCASE = 1, 4
 
     def __init__(self):
-        self.open = {}                              # header -> open or not (new with every window, as ImGui)
         self.combo, self.field = None, None         # the open list; the active text field
         self.click, self.ended, self.slid = None, {}, None     # what happened, for the next run
         self.canvas, self.hits, self.rows, self.row_focus = None, {}, [], None
@@ -149,6 +149,7 @@ class Ui:
     def begin(self, width, pixel):
         self.canvas = bc.Canvas(width, 0.0, False, pixel)
         self.width, self.hits, self.rows, self.row_focus = width, {}, [], None
+        self.left = PAD                              # where a line starts: further in below a heading
         self.x, self.y, self.off, self.high = PAD, PAD, 0, 0
         self.last = (PAD, PAD, 0, 0)                 # x behind the last item, its line's y, offset and height
         self.widths, self.wrap, self.item, self.gone, self.edited = [], False, None, False, False
@@ -165,7 +166,7 @@ class Ui:
         x, y = self.x, self.y
         self.high = max(self.high, h)
         self.last = (x + w, y, self.off, self.high)
-        self.x, self.y, self.off, self.high = PAD, y + self.high + GAP_Y, 0, 0
+        self.x, self.y, self.off, self.high = self.left, y + self.high + GAP_Y, 0, 0
         return x, y
 
     def same_line(self, pos=0.0):
@@ -247,27 +248,35 @@ class Ui:
         self.text_colored(text, *DIM)
 
     def separator(self):
-        self.canvas.add_rect_filled(PAD, self.y, self._right(), self.y + 1, bc.EDGE)
+        self.canvas.add_rect_filled(self.left, self.y, self._right(), self.y + 1, bc.EDGE)
         self.y += GAP_Y                             # as ImGui: the line itself takes no room
 
     def spacing(self):
         self.y += GAP_Y
 
-    def collapsing_header(self, title, visible=None, flags=0):
-        ident = "head:" + title
-        shown = self.open.setdefault(title, bool(flags & self.TREE_NODE_DEFAULT_OPEN))
-        if self._clicked(ident):
-            shown = self.open[title] = not shown
-        x, y = self._place(self._right() - self.x, FRAME_H)
-        rect = (PAD / 2, y, self.width - PAD / 2, y + FRAME_H)
-        self._box(rect, HEAD)
-        cx, cy = x + 10, y + FRAME_H / 2.0
+    def section(self, ident, title, icon, shown, level=0):
+        """A heading with an icon: level 0 = a group, 1 = a part of it.  Returns whether it was clicked; the caller keeps
+        what is open.  What follows is written below the title."""
+        ident = "head:" + ident
+        self.left = PAD
+        left, high, size = PAD / 2 + INDENT * level, GROUP_H if level == 0 else PART_H, 22 if level == 0 else 19
+        self.y += GAP_Y if level == 0 else 0
+        y = self._place(1, high)[1]
+        self.left = self.x = PAD + INDENT * (level + 1)
+        rect = (left, y, self.width - PAD / 2, y + high)
+        self._box(rect, HEAD if level == 0 else FIELD)
+        cx, cy = left + 13, y + high / 2.0
         tip = ((cx - 4.5, cy - 2.5, cx + 4.5, cy - 2.5, cx, cy + 4) if shown
                else (cx - 2.5, cy - 4.5, cx + 4, cy, cx - 2.5, cy + 4.5))
         self.canvas.add_triangle_filled(*tip, bc.INK)
-        self._text(x + FONT_H + 8, y + 3, title, bc.INK)
+        icons.draw(self.canvas, icon, left + 26, cy - size / 2.0, size)
+        self._text(left + 34 + size, cy - FONT_H / 2.0, title, bc.INK)
         self._hit(ident, "press", rect)
-        return shown, visible
+        return self._clicked(ident)
+
+    def end_sections(self):
+        """What follows belongs to the window again, not to the last section."""
+        self.left = self.x = PAD
 
     def checkbox(self, label, state):
         ident = label

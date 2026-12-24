@@ -9,7 +9,7 @@ import pytest
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import test_tarmacsync as T                                                       # noqa: E402
-from TarmacSync.TarmacSync_lib import airmap, barcanvas, glui, letters, settings_ui, units      # noqa: E402
+from TarmacSync.TarmacSync_lib import airmap, barcanvas, glui, icons, letters, settings_ui, units      # noqa: E402
 
 TS = T.TS
 
@@ -39,7 +39,7 @@ class Xp(T.FakeXp):
 
 
 class Rig:
-    def __init__(self, tmp_path, monkeypatch):
+    def __init__(self, tmp_path, monkeypatch, every_section=True):
         self.p = T.plugin(tmp_path)
         self.p.state.plan = {"origin": "TEST", "destination": "TEST", "callsign": "KL1", "generated": "1"}
         T.wait_airport(self.p, "TEST")
@@ -60,6 +60,8 @@ class Rig:
         monkeypatch.setattr(glui.time, "time", lambda: self.now[0])
         monkeypatch.setattr(settings_ui.time, "monotonic", lambda: self.now[0])
         settings_ui._draft.clear()
+        if every_section:                           # else as the first time
+            self.p.cfg["sections"] = dict.fromkeys(settings_ui.SECTIONS, True)
         self.p.open_settings()
         self.win = self.p.set_win
         self.draw()
@@ -127,9 +129,67 @@ def test_the_window_is_x_planes_own_and_shows_every_section(rig):
     assert made[4] == 1 and made[11:13] == (1, 1) and rig.x.title == "TarmacSync settings"
     assert rig.win.size == (settings_ui.WINDOW_W, settings_ui.WINDOW_H)
     texts = rig.win.ui.canvas.texts
-    for word in ("SimBrief", "Integration", "Route", "Taxi bar", "Flight bar", "Departure", "Arrival", "OBS", "Close"):
+    for word in [title for title, _, _ in settings_ui.SECTIONS.values()] + ["Close"]:
         assert word in texts, word
     assert texts.index("Units (bars and map)") < texts.index("TarmacPilot")
+
+
+def headings(rig: Rig) -> list[str]:
+    """The names of the headings that are there, from top to bottom."""
+    hits = rig.win.ui.hits
+    return [k[5:] for k in sorted((k for k in hits if k.startswith("head:")), key=lambda k: hits[k].rect[1])]
+
+
+@pytest.fixture
+def first(tmp_path, monkeypatch):
+    yield Rig(tmp_path, monkeypatch, every_section=False)
+    settings_ui._draft.clear()
+    units.use("metric")
+
+
+def test_the_first_time_everything_is_closed(first: Rig) -> None:
+    assert headings(first) == ["flight", "bars", "route", "connections"]
+    first.click("head:flight")
+    assert headings(first) == ["flight", "simbrief", "departure", "arrival", "bars", "route", "connections"]
+    assert "##simbrief_id" not in first.win.ui.hits
+
+
+def test_open_sections_are_kept_for_the_next_time(first: Rig) -> None:
+    for name in ("bars", "units", "flight", "arrival", "bars"):
+        first.click("head:" + name)
+    assert "sections flight:1 arrival:1 bars:0 units:1" in first.prf()
+    first.p.close_settings()
+    first.p.load_cfg()
+    first.p.open_settings()
+    first.win = first.p.set_win
+    first.draw()
+    assert "##arr.via" in first.win.ui.hits and "##units" not in first.win.ui.hits
+    first.click("head:bars")
+    assert "##units" in first.win.ui.hits
+
+
+def test_the_word_saved_is_yellow(rig: Rig, monkeypatch: pytest.MonkeyPatch) -> None:
+    seen = {}
+    real = glui.Ui.text_colored
+    monkeypatch.setattr(glui.Ui, "text_colored", lambda ui, text, *col: (seen.__setitem__(text, col), real(ui, text, *col))[1])
+    rig.p.cfg["simbrief_id"] = "123456"
+    rig.draw(1.0)
+    assert seen["saved"] == settings_ui.WARN and seen["from the flight plan"] == settings_ui.NOTE
+
+
+@pytest.mark.parametrize("text, kept", [("", {}), ("bars:1 obs:0", {"bars": True, "obs": False}), ("nonsense bars:x old:1", {})])
+def test_a_strange_line_of_sections_does_no_harm(text: str, kept: dict[str, bool]) -> None:
+    assert settings_ui.read_sections(text) == kept
+    assert settings_ui.read_sections(settings_ui.write_sections(kept)) == kept
+
+
+@pytest.mark.parametrize("name", sorted(icons.ICONS))
+def test_every_icon_stays_inside_its_square(name: str) -> None:
+    canvas = barcanvas.Canvas(40, 40)
+    icons.draw(canvas, name, 10, 10, 16)
+    points = list(canvas._v)
+    assert points and min(points) >= 9 and max(points) <= 27
+    assert name in {icon for _, icon, _ in settings_ui.SECTIONS.values()}
 
 
 def test_the_keyboard_is_x_planes_until_a_field_is_active(rig):
@@ -292,9 +352,9 @@ def test_checkbox_button_and_header(rig):
     rig.p.cfg["bar_geo"] = "1 200 300 100"
     rig.click("Reset##bar_reset")
     assert rig.p.cfg["bar_geo"] == ""
-    rig.click("head:Departure")
+    rig.click("head:departure")
     assert "##dep.via" not in rig.win.ui.hits
-    rig.click("head:Departure")
+    rig.click("head:departure")
     assert "##dep.via" in rig.win.ui.hits
     pos = rig.centre("##sim_bar")
     rig.mouse(rig.x.MouseDown, *pos)                                  # released elsewhere: nothing happens

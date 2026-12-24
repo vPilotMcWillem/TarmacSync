@@ -54,7 +54,7 @@ CLEARANCE_CMD = "tarmacpilot/clearance"             # TarmacPilot's own command;
 TP_PLUGIN = next((p for p in (os.path.join(os.path.dirname(HERE), *d, "PI_TarmacPilot.py") for d in ((), ("PythonPlugins",))) if os.path.isfile(p)),
                  os.path.join(os.path.dirname(HERE), "PI_TarmacPilot.py"))     # next to this folder, or in PythonPlugins
 OWN_KEYS = ("simbrief_id", "port", "host", "sim_bar", "tarmacpilot", "real_traffic", "vatsim_id", "ivao_id", "bar_opacity", "bar_geo", "bar_font",
-            "flight_bar", "fbar_opacity", "fbar_geo", "fbar_font", "bar_min", "fbar_min", "map_open", "map_zoom", "units")
+            "flight_bar", "fbar_opacity", "fbar_geo", "fbar_font", "bar_min", "fbar_min", "map_open", "map_zoom", "units", "sections")
 
 
 # ---------------------------------------------------------------- flight plan (SimBrief OFP)
@@ -232,7 +232,7 @@ BAR_MIN_SCALE = 0.25                # everything scales, so only a grip-sized lo
 BAR_MIN_W, BAR_MIN_H = 100, int(round(BAR_H * BAR_MIN_SCALE))
 BAR_FONT = 130                      # text size in percent of the bar (settings: Taxi bar text size); scales with the bar
 BAR_FONT_MIN, BAR_FONT_MAX = 50, 200
-BAR_GRIP_PX = 16                    # the bottom right corner resizes the bar (as TarmacPilot's wayfinder)
+BAR_GRIP_PX = 24                    # the bottom right corner with the yellow stripes resizes the bar
 BAR_BTN_PX = 16                     # the x and - buttons are at least this big (a very small bar: as big as fits)
 BAR_TILE = 60                       # the minimised bar: a square with the icon, the same size for both bars
 BAR_CLICK_PX = 4                    # the mouse may move this much and it is still a click on the square
@@ -308,20 +308,23 @@ def draw_bar_tile(gl, opacity=BAR_OPACITY, warn=False, ask=False):
     dl.add_rect(wx, wy, wx + size, wy + size, c(*edge), size * 0.2, 0, max(2.0, size * 0.07) if ask else 1.5)
 
 
-def draw_bar_grip(gl):
-    """Three small grey stripes in the bottom right corner while the mouse is over the bar (as the wayfinder)."""
-    try:
-        if not gl.is_window_hovered():
-            return
-        dl = gl.get_window_draw_list()
-        wx, wy = gl.get_window_position()
-        w, h = gl.get_window_size()
-        col = gl.get_color_u32_rgba(*(BAR_GREY[:3] + (0.8,)))
-        x1, y1 = wx + w - 4.0, wy + h - 4.0
-        for k in (4.0, 8.0, 12.0):
-            dl.add_line(x1 - k, y1, x1, y1 - k, col, 1.0)
-    except Exception:                               # noqa - only a hint
-        pass
+def draw_bar_grip(gl: barcanvas.Canvas) -> None:
+    """Draw the three yellow stripes in the bottom right corner: there the bar is resized.
+
+    They are always there, not only under the mouse, grow along with the bar and stay inside its round corner.
+
+    Args:
+        gl: the canvas the bar is drawn on.
+    """
+    dl = gl.get_window_draw_list()
+    wx, wy = gl.get_window_position()
+    w, h = gl.get_window_size()
+    s = max(BAR_MIN_SCALE, h / float(BAR_H))
+    col = gl.get_color_u32_rgba(*BAR_YELLOW)
+    edge, step = max(2.5, 4.5 * s), max(2.8, 4.2 * s)         # small enough to stay clear of "by TarmacXP"
+    x1, y1 = wx + w - edge, wy + h - edge
+    for k in (step, 2.0 * step, 3.0 * step):
+        dl.add_line(x1 - k, y1, x1, y1 - k, col, max(1.3, 1.9 * s))
 
 
 def bar_frame(gl, opacity, font, warn=False):
@@ -956,7 +959,8 @@ class PythonInterface:
                     "map_open": own.get("map_open", "0") == "1", "map_zoom": _int(own.get("map_zoom"), 0, 0, int(airmap.MAX_M)),
                     "units": units.use(own.get("units")),
                     "real_traffic": own.get("real_traffic", "1") != "0",        # on, as in TarmacPilot
-                    "vatsim_id": own.get("vatsim_id", ""), "ivao_id": own.get("ivao_id", "")}
+                    "vatsim_id": own.get("vatsim_id", ""), "ivao_id": own.get("ivao_id", ""),
+                    "sections": settings_ui.read_sections(own.get("sections", ""))}
 
     def save_cfg(self, **values):
         try:
@@ -1368,7 +1372,7 @@ class PythonInterface:
 
     def read_bar_on(self, refCon):
         """tarmacsync/taxi_bar_on: 1 while we run with the taxi bar switched on, also minimised and in the air.  0 when
-        TarmacPilot is switched off under Integration: our bar ignores it then, so it keeps its wayfinder (CLEARANCE)."""
+        TarmacPilot is switched off under Connections: our bar ignores it then, so it keeps its wayfinder (CLEARANCE)."""
         return 1 if self.enabled and self.bar_wanted() and self.cfg.get("tarmacpilot") else 0
 
     def bar_geo_default(self):
@@ -1926,6 +1930,10 @@ class PythonInterface:
                 pass
         elif name == "fetch":
             self.start_fetch()
+        elif name == "section":
+            section, shown = value
+            self.cfg.setdefault("sections", {})[section] = shown
+            self.save_cfg(sections=settings_ui.write_sections(self.cfg["sections"]))
         elif name == "simbrief_id":
             self.cfg["simbrief_id"] = value
             self.save_cfg(simbrief_id=value)
@@ -2152,6 +2160,7 @@ class SettingsView:
         self.real_traffic = bool(pi.cfg.get("real_traffic", True))
         self.traffic_text = pi.traffic_text()
         self.vatsim_id, self.ivao_id = pi.cfg.get("vatsim_id", ""), pi.cfg.get("ivao_id", "")
+        self.sections = dict(pi.cfg.get("sections") or {})
         self.sim_bar = pi.bar_wanted()
         self.units = pi.cfg.get("units", "metric")
         self.bar_opacity = pi.cfg.get("bar_opacity", BAR_OPACITY)

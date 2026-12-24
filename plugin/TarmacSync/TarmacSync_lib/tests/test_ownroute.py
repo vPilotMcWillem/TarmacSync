@@ -298,7 +298,7 @@ def test_dataref_says_whether_the_taxi_bar_is_on(tmp_path, monkeypatch):
     p.enabled = True
     p.cfg["tarmacpilot"] = True
     assert read(None) == 1
-    p.cfg["tarmacpilot"] = False                # switched off under Integration: TarmacPilot keeps its wayfinder
+    p.cfg["tarmacpilot"] = False                # switched off under Connections: TarmacPilot keeps its wayfinder
     assert read(None) == 0
     p.cfg["tarmacpilot"] = True                 # at once with the switch
     assert read(None) == 1

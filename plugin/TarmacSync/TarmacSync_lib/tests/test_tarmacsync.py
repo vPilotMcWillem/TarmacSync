@@ -9,6 +9,8 @@ import time
 import types
 import urllib.request
 
+import pytest
+
 HERE = os.path.dirname(os.path.abspath(__file__))
 PLUGINS = os.path.dirname(os.path.dirname(os.path.dirname(HERE)))
 sys.path.insert(0, PLUGINS)
@@ -174,7 +176,7 @@ def test_tarmacpilot_leads_while_it_shows_a_route(tmp_path):
 
 class FakeImgui:
     """Enough of pyimgui 2.0 for the drawings; records the texts."""
-    INPUT_TEXT_CHARS_DECIMAL = INPUT_TEXT_CHARS_UPPERCASE = TREE_NODE_DEFAULT_OPEN = 0
+    INPUT_TEXT_CHARS_DECIMAL = INPUT_TEXT_CHARS_UPPERCASE = 0
 
     def __init__(self):
         self.texts = []
@@ -182,8 +184,9 @@ class FakeImgui:
     def __getattr__(self, name):
         return lambda *a, **k: None
 
-    def collapsing_header(self, *a):
-        return True, None
+    def section(self, ident, title, icon, shown, level=0):
+        self.texts.append(title)
+        return not shown                            # a click on all that is closed: everything is laid out
 
     def checkbox(self, label, state):
         return False, state
@@ -244,7 +247,7 @@ def test_settings_window_lists_come_from_apt_dat(tmp_path):
     assert any("TEST - TEST" in t for t in im.texts)
 
 
-def test_units_is_tarmacsyncs_own_row_above_tarmacpilot(tmp_path):
+def test_units_is_tarmacsyncs_own_row_with_the_bars(tmp_path):
     p = plugin(tmp_path)
     p.cfg["sim_bar"], p.cfg["flight_bar"] = False, True                          # only the flight bar
     im = FakeImgui()
@@ -515,6 +518,17 @@ def bar_rig(tmp_path, monkeypatch, which, geo):
         q = (q[0], q[1], q[0] + q[2], q[1] + q[2]) if name == "icon" else q
         return x.geo[0] + (q[0] + q[2]) / 2.0, x.geo[1] - (q[1] + q[3]) / 2.0
     return p, x, frame, at
+
+
+@pytest.mark.parametrize("size", [(900, 50), (1488, 86), (1700, 118)])
+@pytest.mark.parametrize("hovered", [False, True])
+def test_the_resize_stripes_are_yellow_and_always_there(size: tuple[int, int], hovered: bool) -> None:
+    """Also without the mouse on the bar; every stripe lies where the mouse grabs the corner."""
+    canvas = barcanvas.Canvas(*size, hovered=hovered)
+    TS.draw_bar_grip(canvas)
+    points = list(zip(canvas._v[0::2], canvas._v[1::2]))
+    assert points and bytes(canvas._c[0:3]) == barcanvas._bytes(TS.BAR_YELLOW)[:3]
+    assert all(TS.on_bar_grip((x, size[1] - y), (0, size[1], size[0], 0)) for x, y in points)
 
 
 def test_both_bars_are_on_at_the_first_start(tmp_path):

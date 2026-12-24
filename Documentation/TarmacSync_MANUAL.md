@@ -210,7 +210,7 @@ Closing and minimising, the same for both bars:
 
 The bar and the map in one picture:
 
-<img class="shot" src="../Screenshots/TarmacSync_Taxi_Bar_Explained.png" alt="The taxi bar and the map explained, with numbers in the picture">
+<img class="shot" style="width:96%" src="../Screenshots/TarmacSync_Taxi_Bar_Explained.png" alt="The taxi bar and the map explained, with numbers in the picture">
 
 ### The warning icon: another stand than in SimBrief
 
@@ -250,7 +250,7 @@ The route TarmacSync plans itself takes the real taxi traffic into account, as T
 3. Else **LiveTraffic**, the traffic in your simulator.
 4. Else the airport data alone. Without internet the route simply comes from the airport data.
 
-The way the traffic drives goes before keeping to the right-hand taxiway. A new route because of the traffic only replaces yours while you stand still, and never goes over a holding point, VIA or taxiway you chose yourself. **Settings > Route > Real traffic** switches it off; the grey words beside it show what is in use. While TarmacPilot leads, TarmacSync looks at no traffic itself. Only the place of the airport is sent to the live map; your pilot ID stays on your computer.
+The way the traffic drives goes before keeping to the right-hand taxiway. A new route because of the traffic only replaces yours while you stand still, and never goes over a holding point, VIA or taxiway you chose yourself. **Settings > Route and traffic > Real traffic** switches it off; the grey words beside it show what is in use. While TarmacPilot leads, TarmacSync looks at no traffic itself. Only the place of the airport is sent to the live map; your pilot ID stays on your computer.
 
 ### The holding point: click the last sign
 
@@ -289,7 +289,7 @@ TarmacSync works fully on its own. You get the same taxi bar, map and blue route
 - **The bar is always there on the ground** while it is switched on. With nothing to show yet, it is a calm bar with the airport and your stand, if known, and one line that says what is missing, for example **No flight plan yet** or **Choose a runway in the settings**. Click that line to open the settings; click the aircraft for the map.
 - **With TarmacPilot:** TarmacPilot leads while it shows a route; the taxi bar shows that route. When TarmacPilot asks for the runway clearance, a yellow **CLEARANCE** button shows in the top row of the bar (a small square gets a yellow edge). A click is the same as TarmacPilot's clearance command. TarmacSync's own route has no clearance: it does not steer.
 
-While the TarmacSync taxi bar is switched on, TarmacPilot can leave its own wayfinder away. With TarmacPilot switched off under Integration, TarmacPilot keeps its wayfinder.
+While the TarmacSync taxi bar is switched on, TarmacPilot can leave its own wayfinder away. With TarmacPilot switched off under Connections, TarmacPilot keeps its wayfinder.
 
 ### Folder layout
 
@@ -322,20 +322,23 @@ To update by hand, copy the new files over the old ones. Your choices and settin
 
 ### In X-Plane (Plugins → TarmacSync → Settings...)
 
-| Category | What you can do |
-|---|---|
-| SimBrief | Your SimBrief Pilot ID, fetch the flight plan, and **Units**: metric or imperial for the taxi bar and its map (distances, temperature and pressure). Wind is always in knots; the flight bar keeps ft, kt and nm |
-| Integration | TarmacPilot on or off ("not installed" when you do not have it; that is fine) |
-| Route | Real traffic on or off, with the source in use; your VATSIM and IVAO pilot ID |
-| Taxi bar | On or off, opacity, text size, reset of size and place |
-| Flight bar | On or off, opacity, text size, reset of size and place |
-| Departure | Airport, gate, runway (RWY), holding point (HP) and the taxiways to follow (VIA) |
-| Arrival | Airport, runway (RWY), exit, stand and the taxiways to follow (VIA) |
-| OBS | The addresses of the two pages for OBS (chapter 20) |
+The window has four groups. All are closed the first time: click a heading to open or close it. What you open stays open the next time.
+
+| Group | Part | What you can do |
+|---|---|---|
+| **Flight** | SimBrief | Your SimBrief Pilot ID, and fetch the flight plan |
+| | Departure | Airport, gate, runway (RWY), holding point (HP) and the taxiways to follow (VIA) |
+| | Arrival | Airport, runway (RWY), exit, stand and the taxiways to follow (VIA) |
+| **Progress bars** | Taxi bar | On or off, opacity, text size, reset of size and place |
+| | Flight bar | On or off, opacity, text size, reset of size and place |
+| | Units | Metric or imperial for the taxi bar and its map (distances, temperature and pressure). Wind is always in knots; the flight bar keeps ft, kt and nm |
+| **Route and traffic** | Real traffic | On or off, with the source in use; your VATSIM and IVAO pilot ID |
+| **Connections** | TarmacPilot | On or off ("not installed" when you do not have it; that is fine) |
+| | OBS | The addresses of the two pages for OBS (chapter 20) |
 
 The airports, runways and stands come from your SimBrief plan; change only what you want different.
 
-Drag a bar to move it; its bottom right corner resizes it.
+Drag a bar to move it. Drag the **three yellow stripes** in its bottom right corner to resize it.
 
 ## 12. Updates
 

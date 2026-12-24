@@ -127,7 +127,7 @@ def main(brand):
     chrome(DONATE, "--window-size=220,56", "--force-device-scale-factor=2", "--default-background-color=00000000",
            "--screenshot=" + os.path.join(PICS, "TarmacSync_donate.png"))
     icons = dict(ICONS, **EXTRA)
-    for source, size, picture in (("infographic.html", "1680,1400", "TarmacSync_Infographic_Map.png"), ("taxibar.html", "1200,1610", "TarmacSync_Taxi_Bar_Explained.png")):
+    for source, size, picture in (("infographic.html", "1680,1400", "TarmacSync_Infographic_Map.png"), ("taxibar.html", "1200,1756", "TarmacSync_Taxi_Bar_Explained.png")):
         with open(os.path.join(DOC, source), encoding="utf-8") as fh:
             page = fh.read()
         page = re.sub(r"\{\{icon:(\w+)\}\}", lambda m: uri(os.path.join(brand, icons[m.group(1)])) if m.group(1) in icons else m.group(0), page)

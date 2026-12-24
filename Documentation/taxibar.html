@@ -5,7 +5,7 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&display=block">
 <style>
 *{box-sizing:border-box;margin:0;padding:0}
-body{width:1200px;height:1610px;padding:34px 44px 0;background:linear-gradient(#16243F,#0A0F1C);color:#EDFAFF;font:400 17px/1.36 Inter,sans-serif;overflow:hidden}
+body{width:1200px;height:1756px;padding:34px 44px 0;background:linear-gradient(#16243F,#0A0F1C);color:#EDFAFF;font:400 17px/1.36 Inter,sans-serif;overflow:hidden}
 header{display:flex;align-items:center;gap:20px;margin-bottom:24px} header img{display:block} header h1{font-size:27px;font-weight:700;margin-left:auto}
 h2{color:#FFB323;font-size:16px;font-weight:700;letter-spacing:3.5px;margin:0 0 10px}
 .cut{position:relative;background-image:url(../Screenshots/TarmacSync_Taxi_Bar.png);background-repeat:no-repeat;border:1px solid #2C4170;border-radius:12px}
@@ -29,6 +29,8 @@ h2{color:#FFB323;font-size:16px;font-weight:700;letter-spacing:3.5px;margin:0 0 
 <div><i>8</i><p><b>Distance:</b> taxied and to go, and your speed.</p></div>
 <div><i>9</i><p><b>Your holding point.</b> <u>Click:</u> the other holding points of this runway, with the runway left.</p></div>
 <div><i>10</i><p><b>Your runway:</b> a blue sign with yellow letters. After landing your stand is here.</p></div>
+<div><i>11</i><p><b>Three yellow stripes.</b> <u>Drag:</u> the bar becomes bigger or smaller. Drag the bar itself to move it.</p></div>
+<div><i>12</i><p><b>Warning triangle</b> in place of the icon: you are on another stand than in SimBrief. The planned stand is in red.<img src="../Screenshots/TarmacSync_Other_Stand.png" width="194" style="display:block;margin-top:8px;border-radius:8px"></p></div>
 </div>
 <h2>THE MAP</h2>
 <div id="map" class="cut" style="margin-bottom:22px"></div>
@@ -59,6 +61,13 @@ function cut(id, x0, y0, w, h, k, marks) {
 }
 const K = 1112 / 792;
 cut('b1', 0, 0, 694, 88, K, [[1, 17, 10, 17, -16], [2, 42, 80, 42, 106], [3, 150, 54, 150, 106], [4, 390, 79, 390, 106], [5, 520, 45, 520, 106], [6, 647, 9, 647, -16]]);
-cut('b2', 694, 0, 792, 88, K, [[7, 848, 79, 848, 106], [8, 1286, 22, 1286, 106], [9, 1316, 79, 1320, 106], [10, 1354, 48, 1354, 106]]);
+cut('b2', 694, 0, 792, 88, K, [[7, 848, 79, 848, 106], [8, 1286, 22, 1286, 106], [9, 1316, 79, 1320, 106], [10, 1354, 48, 1354, 106], [11, 1477, 80, 1462, 106]]);
+// the stripes as main.py draws them since 1.2.12 (draw_bar_grip); the screenshot is from before that
+{
+  const X = 1486 - 694 - 3.4, Y = 88 - 3.4, d = 3.15;
+  const stripes = [1, 2, 3].map(n => `<path d="M${X - n * d} ${Y}L${X} ${Y - n * d}"/>`).join('');
+  document.getElementById('b2').insertAdjacentHTML('afterbegin', `<svg viewBox="0 0 792 88" preserveAspectRatio="none" style="position:absolute;inset:0;width:100%;height:100%">
+    <path d="M775 87L782 81L784 70L790.6 69L790.6 80Q789.5 86.6 782 87Z" fill="#16243f"/><g stroke="#FFB323" stroke-width="1.5">${stripes}</g></svg>`);
+}
 cut('map', 0, 88, 1486, 558, 1112 / 1486, [['A', 266, 242, 330, 262], ['B', 500, 350, 500, 393], ['C', 1046, 542, 985, 580], ['D', 812, 208, 780, 162], ['E', 1275, 236, 1335, 236], ['F', 1408, 103, 1366, 103], ['G', 332, 632, 372, 632], ['H', 1422, 632, 1382, 632], ['I', 527, 206, 585, 206]]);
 </script></body></html>
