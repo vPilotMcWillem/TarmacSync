@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <!-- Source of Screenshots/TarmacSync_Taxi_Bar_Explained.png (chapter 10 of the guide). Made into the picture by tools/make_docs.py.
-     The bar and the map are cut out of the real screenshot TarmacSync_Taxi_Bar.png (1486 x 646); the marks stand on places in that picture. -->
+     The bar and the map are cut out of the picture TarmacSync_Taxi_Bar.png (places counted in 1486 x 646); the marks stand on places in that picture. -->
 <html lang="en"><head><meta charset="utf-8"><title>TarmacSync: the taxi bar and the map</title>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&display=block">
 <style>
@@ -61,13 +61,6 @@ function cut(id, x0, y0, w, h, k, marks) {
 }
 const K = 1112 / 792;
 cut('b1', 0, 0, 694, 88, K, [[1, 17, 10, 17, -16], [2, 42, 80, 42, 106], [3, 150, 54, 150, 106], [4, 390, 79, 390, 106], [5, 520, 45, 520, 106], [6, 647, 9, 647, -16]]);
-cut('b2', 694, 0, 792, 88, K, [[7, 848, 79, 848, 106], [8, 1286, 22, 1286, 106], [9, 1316, 79, 1320, 106], [10, 1354, 48, 1354, 106], [11, 1477, 80, 1462, 106]]);
-// the stripes as main.py draws them since 1.2.12 (draw_bar_grip); the screenshot is from before that
-{
-  const X = 1486 - 694 - 3.4, Y = 88 - 3.4, d = 3.15;
-  const stripes = [1, 2, 3].map(n => `<path d="M${X - n * d} ${Y}L${X} ${Y - n * d}"/>`).join('');
-  document.getElementById('b2').insertAdjacentHTML('afterbegin', `<svg viewBox="0 0 792 88" preserveAspectRatio="none" style="position:absolute;inset:0;width:100%;height:100%">
-    <path d="M775 87L782 81L784 70L790.6 69L790.6 80Q789.5 86.6 782 87Z" fill="#16243f"/><g stroke="#FFB323" stroke-width="1.5">${stripes}</g></svg>`);
-}
+cut('b2', 694, 0, 792, 88, K, [[7, 848, 79, 848, 106], [8, 1270, 22, 1270, 106], [9, 1314, 79, 1305, 106], [10, 1351, 47, 1341, 106], [11, 1477, 80, 1462, 106]]);
 cut('map', 0, 88, 1486, 558, 1112 / 1486, [['A', 266, 242, 330, 262], ['B', 500, 350, 500, 393], ['C', 1046, 542, 985, 580], ['D', 812, 208, 780, 162], ['E', 1275, 236, 1335, 236], ['F', 1408, 103, 1366, 103], ['G', 332, 632, 372, 632], ['H', 1422, 632, 1382, 632], ['I', 527, 206, 585, 206]]);
 </script></body></html>
