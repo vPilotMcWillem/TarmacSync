@@ -2,15 +2,18 @@
 
 No X-Plane calls: the plugin asks for the rows, draws them on a canvas and says which one the mouse is on."""
 import math
+import re
 from typing import Any, NamedTuple
 
-from . import airmap, barcanvas
+from . import airmap, aptdata, barcanvas
 
 Row = dict[str, Any]
 Box = tuple[float, float, float, float]
 
 CHAR_PX = 7.0                       # one letter at scale 1 (the letters are all as wide)
 GRID_LETTERS, GRID_COLUMNS = 84, 10  # a grid of stands is at most this wide
+SURE_TAKEOFFS = 2                   # so many real take-offs tell the runway in use
+SAME_WIND_KT = 2.0                  # parallel runways have the same wind
 GRID_ROWS = 14                      # and this high; the rest comes with the mouse wheel
 
 
@@ -22,16 +25,23 @@ def wind_of(text: str | None) -> tuple[float, float] | None:
     return float(direction), float(speed.partition("G")[0])
 
 
+def far_end(name: str, ends: dict[str, Row]) -> Row | None:
+    """The other end of this runway; an airport in the USA calls it 9L, not 09L."""
+    number = re.match(r"\d+", name)
+    other = airmap.other_end(name) or ("%02d%s" % ((int(number[0]) + 17) % 36 + 1, name[number.end():]) if number else "")
+    return ends.get(other) or ends.get(other.lstrip("0"))
+
+
 def heading(name: str, ends: dict[str, Row]) -> float | None:
     """The true heading of a runway, from its two ends; without the other end from its number."""
-    here, there = ends.get(name), ends.get(airmap.other_end(name))
+    here, there = ends.get(name), far_end(name, ends)
     if here and there:
         north = there["lat"] - here["lat"]
         east = (there["lon"] - here["lon"]) * math.cos(math.radians(here["lat"]))
         if north or east:
             return math.degrees(math.atan2(east, north)) % 360.0
-    number = name.rstrip("LRC")
-    return float(number) * 10.0 if number.isdigit() else None
+    number = re.match(r"\d+", name)
+    return float(number[0]) * 10.0 if number else None
 
 
 def runway_rows(airport: Row, wind: str | None) -> list[Row]:
@@ -49,6 +59,31 @@ def runway_rows(airport: Row, wind: str | None) -> list[Row]:
         rows.append((along, {"name": name, "middle": "%s %d kt" % ("tailwind" if along < 0 else "headwind", abs(along)),
                              "end": "crosswind %d kt" % across if across else ""}))
     return [row for _along, row in sorted(rows, key=lambda r: -r[0])]       # the same wind: the order of the airport
+
+
+def runway_in_use(airport: Row, wind: str | None, takeoffs: dict[str, int], online: list[str],
+                  here: tuple[float, float]) -> tuple[str, int] | None:
+    """(departure runway of now, how sure: 3 = real take-offs, 2 = the runways of VATSIM or IVAO, 1 = the wind report), only
+    from real data; None when nothing is known.  Of runways that are equally good the nearest of the long ones."""
+    ends = {str(r["name"]): r for r in airport.get("runways") or ()}
+    seen = {name: count for name, count in takeoffs.items() if name in ends and count >= SURE_TAKEOFFS}
+    if seen:
+        return max(seen, key=lambda name: seen[name]), 3
+    named = [name for name in online if name in ends]
+    if not named and not wind:
+        return None
+    blows, along = wind_of(wind), {}
+    for name in named or ends:
+        axis = heading(name, ends)
+        along[name] = 0.0 if blows is None or axis is None else blows[1] * math.cos(math.radians(blows[0] - axis))
+    size = {}
+    for name in along:
+        other = far_end(name, ends)
+        size[name] = aptdata.distance_m(ends[name]["lat"], ends[name]["lon"], other["lat"], other["lon"]) if other else 0.0
+    best = max(along.values())
+    good = [name for name in along if along[name] >= max(best - SAME_WIND_KT, min(best, 0.0))]     # never tailwind when it can be headwind
+    long = [name for name in good if size[name] >= 0.8 * max(size[n] for n in good)]
+    return min(long, key=lambda n: aptdata.distance_m(here[0], here[1], ends[n]["lat"], ends[n]["lon"])), 2 if named else 1
 
 
 def runway_title(icao: str, wind: str | None) -> str:

@@ -135,6 +135,7 @@ Found a bug or have an idea? [Open an issue](https://github.com/vPilotMcWillem/T
 
 ## What changed
 
+- **Plugin 1.2.13:** the bar and the map always show the airport where your aircraft is in X-Plane, also without a SimBrief plan, with the runway in use now; an airport is read much faster on a Mac.
 - **Plugin 1.2.12:** TarmacSync plans the taxi route itself: taxi bar, map and blue line without TarmacPilot, also at the gate. The runways come from your SimBrief plan. Its route goes with the real taxi traffic (VATSIM or IVAO, else the live traffic map, else LiveTraffic). The bar is always there on the ground and says what is missing. A click on the holding point lists the other holding points. QNH, temperature and wind under the map, metric or imperial units. With TarmacPilot: a CLEARANCE button in the bar. The runway and the stand are blue signs in the bars: a click lists all runways, best wind first, or the stands that suit your aircraft. Departure and Arrival are no longer in the settings.
 - **Plugin 1.2.11:** a warning icon in the taxi bar while you are parked on another stand than your SimBrief plan says. The plan is read at once when you load an airport or an aircraft. No real arrival gate? Then a stand of your own scenery that fits your aircraft and airline.
 - **Plugin 1.2.10:** the text on the map grows along with the taxi bar, its text size setting and zooming in. The aircraft on the map is the one of the bar.

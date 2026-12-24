@@ -35,7 +35,7 @@ from .TarmacSync_lib import airmap, aptdata, barcanvas, choices, glui, ownroute,
 from .TarmacSync_lib.route import gearlayout, localtraffic, presence, trafficsource
 from .TarmacSync_lib.route.config import FLOW_FOLLOW_MIN_PIECES
 
-VERSION = "1.2.12"
+VERSION = "1.2.13"
 NAME = "TarmacSync"
 HOST = "127.0.0.1"
 PORT = 8737
@@ -953,6 +953,10 @@ def write_prefs(path, values):
     os.replace(tmp, path)
 
 
+LOOK_AGAIN_M = 500.0                # so far from the last look the airport is looked up again
+STAY_M = 10000.0                    # still at the same airport, also on its farthest runway
+
+
 def empty_selection(key=None):
     return {"key": key, "dep": {}, "arr": {}, "remarks_done": False}
 
@@ -996,6 +1000,9 @@ class PythonInterface:
         self.lined_up = False                       # past the holding point before the take-off (standalone.lined_up)
         self.hold_end = (None, None)                # (our route's key, where its line ends: the holding position)
         self.bar_grab = None
+        self.at: str | None = None                  # the airport the aircraft is at
+        self.looked: tuple | None = None            # for what and where that was looked up
+        self.no_runway: set[str] = set()            # heliports: never the airport of the taxi bar
         self.bar_geo_now = ""
         self.bar_screen: dict[str, tuple[int, ...]] = {}    # per bar the screen it was placed on
         self.bar_next = 0.0
@@ -1109,17 +1116,17 @@ class PythonInterface:
             stand = self.own.stand or (found[0][1] if found else None)
         ask = None                                  # what a click on the line lists; None: it opens the settings
         if not icao:
-            say = "No flight plan yet"
+            say = "Waiting for X-Plane..."          # the airport comes from X-Plane, a flight plan is not needed
         elif apt == "loading":
             say = "Reading %s..." % icao
         elif not isinstance(apt, dict):
             say = "%s is not in any apt.dat" % icao
         elif not here:
-            say = "Not at %s" % icao if self.state.plan else "No flight plan yet"
+            # just started, X-Plane gives no place yet; else away from every airport.  Never "not at" that of the plan
+            say = "Waiting for X-Plane..." if abs(live["lat"]) < 0.01 and abs(live["lon"]) < 0.01 else "No airport here"
         elif not (stand if flown else rwy):
-            known = self.state.plan or (self.sel.get(side) or {}).get("icao")
-            say = "Choose a stand" if flown else "Choose a runway" if known else "No flight plan yet"
-            ask = (STAND if flown else RUNWAY) if flown or known else None
+            say = "Choose a stand" if flown else "Choose a runway"
+            ask = STAND if flown else RUNWAY
         elif self.own.key in self.own.done:
             say = "At stand %s" % stand if flown else "At the holding point of RWY %s" % rwy
         elif self.own.failed:
@@ -1163,7 +1170,13 @@ class PythonInterface:
         return os.path.join(self.root, "Output", "TarmacSync", "simbrief_latest.xml")
 
     def load_newest_plan(self):
-        """The newest OFP: our own download, or any SimBrief XML in Output/FMS plans (TarmacPilot keeps one there)."""
+        """The newest OFP: our own download, or any SimBrief XML in Output/FMS plans (TarmacPilot keeps one there).
+        Only with SimBrief in use, so with a Pilot ID: without it an old plan on the disk never counts."""
+        if not self.pilot_id().isdigit():
+            with self.state.lock:
+                self.state.plan = None
+            self.label_dirty = True
+            return False
         files = []
         if os.path.isfile(self.own_file()):
             files.append(self.own_file())
@@ -1287,15 +1300,96 @@ class PythonInterface:
         a = self.airport(self.side_icao(side), ask)
         return a if isinstance(a, dict) else None
 
-    def follow_plan(self):
-        """A new flight plan: new choices; the gates from the dispatcher remarks are filled in once the airports are read."""
+    # -- the airport the aircraft really is at
+    def field_near(self, lat: float, lon: float, icao: str | None = None) -> tuple[str, float] | None:
+        """(airport, metres) of the airport of X-Plane nearest to this place, or of the airport with this code."""
+        ref = xp.findNavAid(None, icao, lat, lon, None, xp.Nav_Airport)
+        if ref == xp.NAV_NOT_FOUND:
+            return None
+        info = xp.getNavAidInfo(ref)
+        if icao and info.navAidID != icao:              # X-Plane also finds a code that only holds these letters
+            return None
+        return info.navAidID.strip().upper(), aptdata.distance_m(lat, lon, info.latitude, info.longitude)
+
+    def field_with_runway(self, lat: float, lon: float) -> tuple[str, float] | None:
+        """The nearest airport that is not a heliport: only looked for when the nearest one of all had no runway."""
+        best = None
+        for ref in range(xp.findFirstNavAidOfType(xp.Nav_Airport), xp.findLastNavAidOfType(xp.Nav_Airport) + 1):
+            info = xp.getNavAidInfo(ref)
+            if abs(info.latitude - lat) > 0.1 or info.navAidID in self.no_runway:
+                continue
+            away = aptdata.distance_m(lat, lon, info.latitude, info.longitude)
+            if best is None or away < best[1]:
+                best = (info.navAidID.strip().upper(), away)
+        return best
+
+    def follow_place(self, live: dict | None) -> None:
+        """The airport loaded in X-Plane comes before that of the flight plan: the bar and the map are always of the airport
+        the aircraft is at.  Back at the airport of the plan, the plan counts again."""
+        if not live or not live.get("on_ground"):
+            return
+        side = "arr" if self.alone.airborne_seen else "dep"
+        lat, lon, current = live["lat"], live["lon"], self.side_icao(side).strip().upper()
+        if current and current not in self.no_runway:
+            apt = self.airports.get(current)
+            if self.at == current and apt != "loading" and current in self.airports and not (apt or {}).get("runways"):
+                self.no_runway.add(current)             # a heliport: the next one
+                self.looked = None
+        look = (side, self.sel.get("key"), current)
+        if self.looked and self.looked[0] == look and aptdata.distance_m(lat, lon, *self.looked[1]) < LOOK_AGAIN_M:
+            return
+        self.looked = (look, (lat, lon))
+        plan = self.state.plan
+        planned = str((plan or {}).get("origin" if side == "dep" else "destination") or "").strip().upper()
+        try:
+            for icao in dict.fromkeys((self.at, planned)):      # a big airport: still there on its farthest runway
+                found = self.field_near(lat, lon, icao) if icao and icao not in self.no_runway else None
+                if found and found[1] <= (STAY_M if icao == self.at else standalone.NEAR_FIELD_M):
+                    break
+            else:
+                found = self.field_near(lat, lon)
+                if found and found[0] in self.no_runway:
+                    found = self.field_with_runway(lat, lon)
+        except Exception as exc:                        # noqa - no list of airports: the plan, as before
+            print("TarmacSync: the airport here is not known:", repr(exc))
+            return
+        if not found or found[1] > (STAY_M if found[0] == self.at else standalone.NEAR_FIELD_M):
+            return
+        self.at = found[0]
+        if self.at == current:
+            return
+        self.sel[side] = {} if self.at == planned else {"icao": self.at}
+        if self.at == planned:                          # its gate and runway of the plan are filled in again
+            self.sel["remarks_done"] = False
+        self.sel["rwy_filled"] = [s for s in self.sel.get("rwy_filled") or () if s != side]
+        self.alone.reset()
+        self.alone.done.clear()
+        self.own.reset()
+        self.save_sel()
+        self.looked = ((side, self.sel.get("key"), self.at), (lat, lon))
+        print("TarmacSync: you are at %s%s" % (self.at, "" if self.at == planned or not planned else ", not at %s of the flight plan" % planned))
+
+    def adopt_plan(self) -> None:
+        """A new flight plan: new choices."""
         plan = self.state.plan
         key = plan.get("generated") or "%s-%s" % (plan["origin"], plan["destination"]) if plan else None
         if key and self.sel.get("key") != key:
             self.sel = empty_selection(key)
             self.alone = standalone.Standalone()
+            self.at, self.looked = None, None
             self.own.reset()
             self.save_sel()
+        elif not plan and self.sel.get("key") and not self.pilot_id().isdigit():     # what an old plan had chosen goes with it
+            self.sel = empty_selection()
+            self.at, self.looked = None, None
+            self.own.reset()
+            self.save_sel()
+
+    def follow_plan(self):
+        """The gates from the dispatcher remarks are filled in once the airports are read."""
+        self.adopt_plan()
+        plan = self.state.plan
+        key = self.sel.get("key")
         if plan and not self.sel.get("remarks_done"):
             dep, arr = self.airport(self.side_icao("dep")), self.airport(self.side_icao("arr"), False)
             if dep == "loading" or arr == "loading":    # the arrival is read after the departure (prefetch)
@@ -1334,6 +1428,55 @@ class PythonInterface:
             if name and not self.sel[side].get("rwy"):
                 self.sel[side]["rwy"] = name
             done.append(side)
+            self.save_sel()
+
+    def forget_now(self) -> None:
+        """The runway in use is looked up again (X-Plane started, or put at an airport); a runway the pilot chose stays."""
+        side = self.sel["dep"]
+        if side.pop("rwy_now", None):
+            side.pop("rwy", None)
+            side.pop("hp", None)
+
+    def wind_now(self, icao: str) -> str | None:
+        """The wind of the real weather report, else the wind X-Plane has at the aircraft."""
+        self.map_weather(icao)
+        report = self.weather.get(icao, (0.0, {}))[1].get("wind")
+        if report:
+            return report
+        try:
+            knots = round(xp.getDataf(self.refs["wind_ms"]) * 3600 / NM)
+            return "%03d/%02d" % (round(xp.getDataf(self.refs["wind_from"])) % 360, knots) if knots else "CALM"
+        except Exception:                           # noqa - not in this X-Plane: no wind
+            return None
+
+    def follow_now(self, live: dict | None) -> None:
+        """No runway in the plan for this airport, or no plan: the runway in use now, from real traffic, else VATSIM or IVAO, else
+        the wind.  Landed at another airport than planned: a stand that fits.  What the pilot chose is never changed."""
+        if not live or not live.get("on_ground"):
+            return
+        if self.alone.airborne_seen:
+            side = self.sel["arr"]
+            apt = self.ready_airport("arr") if side.get("icao") and not side.get("stand") else None
+            if apt:
+                plan = self.state.plan or {}
+                side["stand"] = aptdata.pick_stand(apt, self.state.aircraft or plan.get("aircraft"), plan.get("airline"), side["icao"]) or ""
+                self.save_sel()
+            return
+        side = self.sel["dep"]
+        sure = int(side.get("rwy_now") or 0)
+        if (side.get("rwy") and not sure) or sure >= 3 or float(live.get("gs_kt") or 0) >= 1 or self.own.pushed:
+            return
+        apt, icao = self.ready_airport("dep"), self.side_icao("dep").strip().upper()
+        if not apt:
+            return
+        seen = self.own.seen if self.own.seen and self.own.seen["icao"] == icao else {}
+        found = choices.runway_in_use(apt, self.wind_now(icao), seen.get("takeoffs") or {},
+                                      seen.get("online") or [], (live["lat"], live["lon"]))
+        if found and found[1] > sure:
+            if found[0] != side.get("rwy"):
+                side.pop("hp", None)
+                print("TarmacSync: runway in use at %s now: %s (%s)" % (icao, found[0], ("wind", "VATSIM or IVAO", "real take-offs")[found[1] - 1]))
+            side.update(rwy=found[0], rwy_now=found[1])
             self.save_sel()
 
     def stand_check(self, live):
@@ -1432,12 +1575,14 @@ class PythonInterface:
         self.state.root = self.root
         self.load_cfg()
         self.load_sel()
+        self.forget_now()
         for key, name in (("lat", "sim/flightmodel/position/latitude"), ("lon", "sim/flightmodel/position/longitude"),
                           ("elev", "sim/flightmodel/position/elevation"), ("gs", "sim/flightmodel/position/groundspeed"),
                           ("hdg", "sim/flightmodel/position/true_psi"), ("ias", "sim/flightmodel/position/indicated_airspeed"),
                           ("vs", "sim/flightmodel/position/vh_ind_fpm"), ("gnd", "sim/flightmodel/failures/onground_any"),
                           ("local", "sim/time/local_time_sec"), ("paused", "sim/time/paused"), ("acf", "sim/aircraft/view/acf_ICAO"),
-                          ("track", "sim/flightmodel/position/hpath"), ("gear", "sim/aircraft/parts/acf_gear_znodef")):
+                          ("track", "sim/flightmodel/position/hpath"), ("wind_from", "sim/weather/aircraft/wind_now_direction_degt"),
+                          ("wind_ms", "sim/weather/aircraft/wind_now_speed_msc"), ("gear", "sim/aircraft/parts/acf_gear_znodef")):
             self.refs[key] = xp.findDataRef(name)
         self.own.traffic_env = self.traffic_env
         self.on_ref = xp.registerDataAccessor(BAR_ON_REF, dataType=xp.Type_Int, writable=0, readInt=self.read_bar_on)
@@ -2075,7 +2220,10 @@ class PythonInterface:
             pass
         self.read_gear()
         try:
+            self.adopt_plan()
+            self.follow_place(live)
             self.follow_plan()
+            self.follow_now(live)
             t = self.taxi_now(live, local_s)
         except Exception as exc:                    # noqa - the taxi bar never stops X-Plane
             if not getattr(self, "taxi_err_logged", False):
@@ -2177,6 +2325,8 @@ class PythonInterface:
         elif name == "simbrief_id":
             self.cfg["simbrief_id"] = value
             self.save_cfg(simbrief_id=value)
+            if not self.pilot_id().isdigit():
+                self.load_newest_plan()             # no ID any more: the plan goes too
             if value:
                 self.start_fetch()
         elif name == "real_traffic":
@@ -2238,8 +2388,10 @@ class PythonInterface:
                 s[field] = value
                 if field == "rwy":                  # the holding point / exit belongs to the runway
                     s.pop("hp" if side == "dep" else "exit", None)
+                if field in ("rwy", "hp"):          # the pilot's own choice: real data does not change it any more
+                    s.pop("rwy_now", None)
                 if field == "icao":
-                    for k in ("gate", "gate_chosen", "rwy", "hp", "exit", "stand"):
+                    for k in ("gate", "gate_chosen", "rwy", "rwy_now", "hp", "exit", "stand"):
                         s.pop(k, None)
                 self.alone.reset()
                 self.own.soon()
@@ -2317,6 +2469,10 @@ class PythonInterface:
         """Another airport or another aircraft: read the newest SimBrief plan at once."""
         if inMessage == getattr(xp, "MSG_AIRPORT_LOADED", -1) or (inMessage == getattr(xp, "MSG_PLANE_LOADED", -1) and not inParam):
             self.flown = None
+            if inMessage == getattr(xp, "MSG_AIRPORT_LOADED", -1):      # put at an airport by the pilot: a new departure
+                self.alone = standalone.Standalone()
+                self.at, self.looked = None, None
+                self.forget_now()
             if time.time() - self.last_fetch > 10.0:
                 self.start_fetch()
 

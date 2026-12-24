@@ -12,7 +12,7 @@ import math
 import os
 import time
 
-from . import airmap, aptdata, routeworker, standalone, store, traffic, weather
+from . import airmap, aptdata, findpython, routeworker, standalone, store, traffic, weather
 from .route import arrivalplan, candidates, centerline, holding, netcache, pushback, pushpose, taxichoice, taxiexport
 from .route.config import (DEFAULT_NOSE_OFFSET, DEFAULT_WHEELBASE, DELTA_CAP_DEG, FLOW_FOLLOW_MIN_PIECES, FLOW_PLAN_AGAIN,
                            GATE_HEADING_DEG, GATE_RADIUS_M)
@@ -575,7 +575,7 @@ class Planner:
 
     def __init__(self):
         self.root = ""
-        self.backend = routeworker.Backend(handle, netcache.python_exe)
+        self.backend = routeworker.Backend(handle, findpython.find)
         self.wheelbase, self.nose_off = DEFAULT_WHEELBASE, DEFAULT_NOSE_OFFSET
         self.traffic_env = None             # the plugin's: (Frame or None, airborne) -> {"on", "ids", "xpilot", ...}
         self.traffic_on = False
@@ -641,6 +641,9 @@ class Planner:
         wanted = side.get("stand") if flown else side.get("rwy")
         if not apt or not wanted or not standalone.Standalone._at(apt, lat, lon):
             self.key, self.plan = None, None
+            if apt and not flown and standalone.Standalone._at(apt, lat, lon):
+                self.poll()                         # no runway yet: the real take-offs tell which one is in use
+                self._traffic(apt.get("icao"), now, False)
             return None
         track = live.get("track")
         event = self.push.update(now, gs, hdg if track is None else float(track), hdg) if mode == "departure" else None

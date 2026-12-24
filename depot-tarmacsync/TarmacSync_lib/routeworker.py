@@ -88,8 +88,10 @@ class Backend:
     def _next(self):
         if self.callback is not None or not self.queue:
             return
+        exe = self.find_exe(self.queue[0][0]["root"]) if self.failures < FAILURES else None
+        if exe == "wait":                               # findpython.WAIT: poll() asks again
+            return
         job, callback = self.queue.popleft()
-        exe = self.find_exe(job["root"]) if self.failures < FAILURES else None
         self.callback, self.since, self.doing = callback, time.monotonic(), job["do"]
         if exe:
             try:
@@ -106,7 +108,9 @@ class Backend:
             self.kill()
             self.out, theirs = _pipe()
             try:
-                self.proc = subprocess.Popen([exe, "-B", os.path.abspath(__file__), "--serve"], stdin=subprocess.PIPE,
+                from . import findpython            # here: the separate process runs this file by itself
+                self.proc = subprocess.Popen([exe, *findpython.options(), os.path.abspath(__file__), "--serve"], stdin=subprocess.PIPE,
+                                             env=findpython.environment(),
                                              stdout=theirs, stderr=subprocess.DEVNULL, bufsize=0, creationflags=FLAGS)
             finally:
                 os.close(theirs)
@@ -162,6 +166,7 @@ class Backend:
 
     def poll(self):
         """True when something was handed to the callback."""
+        self._next()
         if self.callback is None:
             return False
         messages = self._arrived()

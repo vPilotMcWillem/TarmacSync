@@ -284,7 +284,7 @@ def ready(p, live=GATE):
 def test_the_bar_is_always_there_on_the_ground_and_says_what_is_missing(tmp_path, monkeypatch):
     p = bar_plugin(tmp_path, monkeypatch, "none")
     p.state.plan = None
-    assert ready(p) == {"waiting": "No flight plan yet", "icao": "", "stand": "", "kind": "departure", "ask": None, "rwy": ""}
+    assert ready(p) == {"waiting": "Waiting for X-Plane...", "icao": "", "stand": "", "kind": "departure", "ask": None, "rwy": ""}
     assert p.state.taxi is None                                         # nothing made up for OBS
     p.sel["dep"] = {"icao": "EHAM"}
     p.state.plan = TS.parse_ofp("<OFP><params><time_generated>7</time_generated></params><origin><icao_code>EHAM</icao_code>"

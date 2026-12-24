@@ -311,6 +311,7 @@ Both bars can be switched in the TarmacSync settings window, and also in the **T
 TarmacSync works fully on its own. You get the same taxi bar, map and blue route line with only TarmacSync installed.
 
 - **Weather on the map:** at the bottom left the QNH, temperature and wind of that airport, from its real METAR of at most two hours old (nothing when there is none).
+- **X-Plane comes first:** the bar and the map show the airport where your aircraft is, also when your SimBrief plan starts somewhere else. Without a runway from the plan the bar takes the runway in use now: from the real take-offs, else from VATSIM or IVAO, else from the wind (the weather report, or the wind in X-Plane), and shows the route from your stand. So it also works without SimBrief: after the landing you get the airport where you are and a stand that fits your aircraft. Click the runway to choose another one; your choice stays. Back at the airport of the plan, its gate and runway count again.
 - **Without TarmacPilot:** TarmacSync plans the route itself from the airport data (`apt.dat`). Taxi out: from your stand (behind the pushback) to the holding point of your runway. The bar is there at once, also while you stand at the gate. After the pushback the route is planned again from where you are. Taxi in: from the runway exit to your stand; it is prepared in the air. If you leave the route clearly, a new one is planned.
 - **Your choices:** the runways come from your SimBrief plan and the stands from your dispatcher remarks. You choose another one in the bars themselves: click a blue sign and pick from the list. **RWY** lists all runways, the one with the most headwind first (runways with tailwind are greyed out, the chosen one is yellow; without a wind report the list says so). The **stand** lists the stands that suit your aircraft: big enough, at most one class bigger, and airline or general aviation to match; scroll with the mouse wheel. In the air the runway, exit and stand of your arrival are blue signs in the flight bar. What you choose is never overwritten. Without a flight plan you type the airports in the settings.
 
@@ -385,7 +386,7 @@ The window has four groups. All are closed the first time: click a heading to op
 
 | Group | Part | What you can do |
 |---|---|---|
-| **Flight** | SimBrief | Your SimBrief Pilot ID, and fetch the flight plan. Without a flight plan: the airports. Runway, exit and stand are chosen in the bars (chapter 10) |
+| **Flight** | SimBrief | Your SimBrief Pilot ID, and fetch the flight plan. Without the ID no flight plan is used. Without a flight plan: the airports. Runway, exit and stand are chosen in the bars (chapter 10) |
 | **Progress bars** | Taxi bar | On or off, opacity, text size, reset of size and place |
 | | Flight bar | On or off, opacity, text size, reset of size and place |
 | | Units | Metric or imperial for the taxi bar and its map (distances, temperature and pressure). Wind is always in knots; the flight bar keeps ft, kt and nm |
@@ -406,6 +407,7 @@ Drag a bar to move it. Drag the **three yellow stripes** in its bottom right cor
 
 | Message | Cause | Fix |
 |---|---|---|
+| Mac: "Reading the airport..." takes a minute | A Mac with an Apple chip stops the Python that comes with XPPython3 | Install the free Python (3.10 or newer) from [python.org](https://www.python.org/downloads/) and start X-Plane again. TarmacSync finds it by itself |
 | The taxi bar or flight bar is not on the screen | It is closed, minimised or moved out of view | **Plugins → TarmacSync → Settings... → Progress bars → Taxi bar** (or **Flight bar**): tick it, then click **Reset** next to **Size and place** |
 | "No AirLabs API key set" | No key loaded yet | Click "Load key" and paste your key |
 | `unknown_api_key` (in Debug log) | The key content is wrong (typo, extra characters, wrong file) | Copy the key again at airlabs.co, click "change key" and paste it. |
@@ -439,6 +441,7 @@ Please include:
 - **Script 2.3:** the SimBrief toolbar, the flight picker and the install page use the Tarmac colours and the TarmacXP icons. New install step for the X-Plane plugin. The search itself is unchanged.
 - **Script 2.2:** no gate in AirLabs? A real gate of that airport is taken from OpenStreetMap and goes into the remarks and into `ARRIVAL_STAND` for openSAM.
 - **Script 2.1:** one-click install page, automatic updates, openSAM support through `ARRIVAL_STAND=<stand>;`, and GitHub issue forms.
+- **Plugin 1.2.13:** the bar and the map always show the airport where your aircraft is in X-Plane, also without a SimBrief plan, with the runway in use now; an airport is read much faster on a Mac.
 - **Plugin 1.2.12:** TarmacSync plans the taxi route itself: taxi bar, map and blue line without TarmacPilot, also at the gate. The runways come from your SimBrief plan. Its route goes with the real taxi traffic. The bar is always there on the ground and says what is missing. A click on the holding point lists the other holding points. QNH, temperature and wind under the map, metric or imperial units. With TarmacPilot: a CLEARANCE button in the bar. (chapter 10) The runway and the stand are blue signs in the bars: a click lists all runways, best wind first, or the stands that suit your aircraft. Departure and Arrival are no longer in the settings.
 - **Plugin 1.2.11:** a warning icon in the taxi bar while you are parked on another stand than your SimBrief plan says. The plan is read at once when you load an airport or an aircraft. No real arrival gate? Then a stand of your own scenery that fits your aircraft and airline. (chapters 7 and 10)
 - **Plugin 1.2.10:** the text on the map grows along with the taxi bar, its text size setting and zooming in. The aircraft on the map is the one of the bar.

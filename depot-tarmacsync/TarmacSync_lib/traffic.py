@@ -97,5 +97,6 @@ def tick(net, job, now=None):
     lines = list(_LINES)
     del _LINES[:]
     return {"icao": net.icao, "source": watcher.source, "pieces": len(flow), "stamp": hash(frozenset(flow)),
-            "wants_local": wants_local, "lines": lines,
+            "wants_local": wants_local, "lines": lines, "online": list(getattr(net, "runways_in_use", None) or ()),
+            "takeoffs": {end: len(who) for (end, what), who in (getattr(net, "runway_use", None) or {}).items() if what == "take-off"},
             "frame": (net.icao, net.lat0, net.lon0, net.kx, net.ky, tuple(net.bbox))}
