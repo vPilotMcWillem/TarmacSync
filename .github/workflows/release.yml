@@ -16,7 +16,10 @@ jobs:
         uses: actions/checkout@v4
 
       - name: Zip the X-Plane plugin
-        run: cd plugin && zip -r ../TarmacSync_plugin.zip PI_TarmacSync.py TarmacSync -x '*__pycache__*' -x '*/tests/*'
+        run: |
+          python3 tools/shipped_docs.py "$RUNNER_TEMP/docs/TarmacSync"
+          (cd plugin && zip -r ../TarmacSync_plugin.zip PI_TarmacSync.py TarmacSync -x '*__pycache__*' -x '*/tests/*')
+          (cd "$RUNNER_TEMP/docs" && zip -r "$GITHUB_WORKSPACE/TarmacSync_plugin.zip" TarmacSync)
 
       - name: Create GitHub release
         env:

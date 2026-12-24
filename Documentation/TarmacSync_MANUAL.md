@@ -315,6 +315,8 @@ X-Plane 12/Resources/plugins/PythonPlugins/
     ├── TarmacSync_lib/     <- code
     ├── TarmacSync_web/     <- the pages for OBS (chapter 20)
     ├── changelog.txt
+    ├── TarmacSync_Guide.pdf   <- the guide
+    ├── TarmacSync_MANUAL.md   <- this manual
     └── LICENSE
 ```
 

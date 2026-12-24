@@ -6,10 +6,13 @@ Usage:  python3 make_depot.py <product folder TarmacSync> <output depot folder>
 Writes into the depot: all product files (minus ignorelist), the CRC32
 whitelist (path|crc32, oncelist -> -1), the sizes list, the blacklist,
 changelog.txt / readme.txt and, LAST, skunkcrafts_updater.cfg (from
-skunkcrafts_updater_config.txt with locked|false). Format per
+skunkcrafts_updater_config.txt with locked|false). The guide (PDF) and the
+manual from Documentation/ go into the depot too (see shipped_docs.py). Format per
 https://updater.skunkcrafts.com/PUBLISHING.html
 """
 import fnmatch, os, shutil, sys, zlib
+
+from shipped_docs import shipped_docs
 
 LOCAL_ONLY = {"skunkcrafts_updater_config.txt", "skunkcrafts_updater_ignorelist.txt",
               "skunkcrafts_updater_oncelist.txt", "skunkcrafts_updater_blacklist.txt",
@@ -55,6 +58,11 @@ def main(product, out):
             dst = os.path.join(out, rel)
             os.makedirs(os.path.dirname(dst), exist_ok=True)
             shutil.copy2(full, dst)
+    for name, data in shipped_docs().items():
+        white.append("%s|%d" % (name, zlib.crc32(data) & 0xFFFFFFFF))
+        sizes.append("%s|%d" % (name, len(data)))
+        with open(os.path.join(out, name), "wb") as f:
+            f.write(data)
     nl = "\n"
     open(os.path.join(out, "skunkcrafts_updater_whitelist.txt"), "w", newline=nl).write(nl.join(white) + nl)
     open(os.path.join(out, "skunkcrafts_updater_sizeslist.txt"), "w", newline=nl).write(nl.join(sizes) + nl)

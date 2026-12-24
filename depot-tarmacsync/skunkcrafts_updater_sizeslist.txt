@@ -68,3 +68,5 @@ TarmacSync_web/common.js|960
 TarmacSync_web/flight.html|4073
 TarmacSync_web/index.html|1588
 TarmacSync_web/route.html|7573
+TarmacSync_Guide.pdf|2676860
+TarmacSync_MANUAL.md|45646
