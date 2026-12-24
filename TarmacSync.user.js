@@ -1,8 +1,8 @@
 // ==UserScript==
 // @name         TarmacSync (for SimBrief)
 // @namespace    https://dispatch.simbrief.com/
-// @version      2.4
-// @description  Vult Flight Number op dispatch.simbrief.com. Cascade: 1) echt AirLabs-nummer voor dep->arr, 2) anders omgekeerde richting met pariteit-omklap, 3) anders SBRF-formaat (601A). Vult ook Gate/Terminal/Baggage/Status/Delay. API key instellen via de knop op de pagina - werkt met elke userscript-extensie (Tampermonkey, Userscripts, etc.).
+// @version      2.5
+// @description  Fills in a real flight number on dispatch.simbrief.com (AirLabs data), with gate, terminal, baggage, status and delay. Load your API key with the button on the page.
 // @match        https://dispatch.simbrief.com/*
 // @updateURL    https://raw.githubusercontent.com/vPilotMcWillem/TarmacSync/main/TarmacSync.user.js
 // @downloadURL  https://raw.githubusercontent.com/vPilotMcWillem/TarmacSync/main/TarmacSync.user.js
@@ -48,7 +48,7 @@
   function downloadDebugLog() {
     const header = [
       'TarmacSync - debug log',
-      'Gegenereerd: ' + new Date().toISOString(),
+      'Generated: ' + new Date().toISOString(),
       'URL: ' + location.href,
       '----------------------------------------',
     ];
@@ -254,7 +254,7 @@
       }
     }
     if (!labelEl) {
-      console.warn('[SBRF] Label niet gevonden:', labelText);
+      console.warn('[SBRF] Label not found:', labelText);
       return null;
     }
     // Loop omhoog en pak het veld pas uit de KLEINSTE cel die precies één invoerveld bevat.
@@ -268,7 +268,7 @@
       if (inputs.length > 1) break; // te grote container -> stop, niet gokken
       container = container.parentElement;
     }
-    console.warn('[SBRF] Geen uniek veld voor label:', labelText);
+    console.warn('[SBRF] No unique field for label:', labelText);
     return null;
   }
 
@@ -335,14 +335,14 @@
       if (field) {
         setFieldValue(field, String(f.value));
         setDirectly[f.key] = true;
-        console.log('[SBRF] ' + f.tag + ' gezet:', f.value);
+        console.log('[SBRF] ' + f.tag + ' set:', f.value);
       }
     }
 
     // 2) Bouw de remarks-regel met alles wat geen eigen veld kreeg, plus status/delay.
     const remarksField = document.getElementById('manualrmk');
     if (!remarksField) {
-      console.warn('[SBRF] #manualrmk niet gevonden (DOM nog niet geladen?)');
+      console.warn('[SBRF] #manualrmk not found (page not loaded yet?)');
       return;
     }
 
@@ -366,7 +366,7 @@
     if (flight.arr_delayed) parts.push('Delay arr: ' + flight.arr_delayed + 'm');
 
     if (!parts.length) {
-      console.warn('[SBRF] Geen gate/terminal/baggage/status data beschikbaar');
+      console.warn('[SBRF] No gate/terminal/baggage/status data available');
       // Alleen zichtbaar melden na een echte, bewuste lookup (klik op "Real
       // Flights") — niet bij de passieve check die al bij het laden van de
       // pagina draait, want dan zou remarks al overschreven worden vóórdat
@@ -394,7 +394,7 @@
     remarksField.dispatchEvent(new Event('input', { bubbles: true }));
     remarksField.dispatchEvent(new Event('change', { bubbles: true }));
 
-    console.log('[SBRF] manualrmk gezet:', value);
+    console.log('[SBRF] manualrmk set:', value);
   }
 
   // ----------------------------------------------------------------------
@@ -629,7 +629,7 @@
     if (!rows || !rows.length) return null;
 
     // Log alle kandidaten zodat we kunnen controleren.
-    console.log('[SBRF] Kandidaten:', rows.map(r => ({
+    console.log('[SBRF] Candidates:', rows.map(r => ({
       f: r.flight_iata,
       al: r.airline_iata,
       dep: r.dep_time, dep_utc: r.dep_time_utc, days: r.days,
@@ -654,7 +654,7 @@
     if (airlineIata && CONFIG.strictAirline) {
       pool = rows.filter(r => matchesAirline(r, airlineIata));
       if (!pool.length) {
-        console.log('[SBRF] Geen exacte airline-match voor', airlineIata, '-> overslaan.');
+        console.log('[SBRF] No exact airline match for', airlineIata, '-> skipped.');
         return null;
       }
     } else if (airlineIata) {
@@ -678,7 +678,7 @@
       const chosen = await showFlightPicker(pool);
       if (chosen === 'CANCEL') return 'CANCEL';
       if (chosen && chosen !== 'AUTO') return chosen;
-      console.log('[SBRF] Gebruiker koos "automatisch" -> valt terug op', CONFIG.pickStrategy);
+      console.log('[SBRF] User chose "automatic" -> falling back to', CONFIG.pickStrategy);
     }
 
     if (CONFIG.pickStrategy === 'first') return pool[0];
@@ -692,7 +692,7 @@
         if (diff < bestDiff) { bestDiff = diff; best = r; }
       }
       if (best) {
-        console.log('[SBRF] Beste tijd-match diff', bestDiff, 'min ->', best.flight_iata);
+        console.log('[SBRF] Best time match, diff', bestDiff, 'min ->', best.flight_iata);
         return best;
       }
     }
@@ -737,8 +737,8 @@
       const res = await fetch(url, { method: 'GET' });
       data = await res.json();
     } catch (e) {
-      console.error('[SBRF] Fetch faalde (waarschijnlijk CORS/iOS):', e);
-      return { ok: false, reason: 'CORS/netwerk', fatal: true };
+      console.error('[SBRF] Fetch failed (probably CORS/iOS):', e);
+      return { ok: false, reason: 'CORS/network', fatal: true };
     }
     if (data && data.error) {
       console.error('[SBRF] AirLabs error:', data.error);
@@ -756,14 +756,14 @@
 
     const rows = (data && data.response) || [];
     const pick = await pickFlight(rows, airline, depMinutes, weekday);
-    if (pick === 'CANCEL') return { ok: false, reason: 'geannuleerd door gebruiker', cancelled: true };
-    if (!pick) return { ok: false, reason: 'geen vlucht' };
+    if (pick === 'CANCEL') return { ok: false, reason: 'cancelled by user', cancelled: true };
+    if (!pick) return { ok: false, reason: 'no flight' };
 
     // Neem flight_iata, anders flight_icao. Split airline (2-3 tekens) / nummer (de rest).
     const code = (pick.flight_iata || pick.flight_icao || '').toUpperCase().replace(/\s+/g, '');
-    if (!code) return { ok: false, reason: 'geen flight code in data' };
+    if (!code) return { ok: false, reason: 'no flight code in data' };
     const { airline: al, number } = splitAirlineAndNumber(code);
-    if (!number) return { ok: false, reason: 'kon vluchtnummer niet splitsen uit "' + code + '"' };
+    if (!number) return { ok: false, reason: 'no flight number in "' + code + '"' };
 
     return {
       ok: true,
@@ -794,7 +794,7 @@
   // De volledige cascade.
   async function resolve(apiKey) {
     // Diagnose: wat leest hij per veld?
-    console.log('[SBRF] Veld-check:',
+    console.log('[SBRF] Field check:',
       'Airline=', JSON.stringify(readKey('airline', CONFIG.airlineLabel)),
       '| FlightNumber=', JSON.stringify(readKey('flightNumber', CONFIG.flightNumberLabel)),
       '| Depart=', JSON.stringify(readKey('depart', CONFIG.departLabel)),
@@ -829,19 +829,19 @@
     }
 
     const weekday = depDate ? weekdayCode(depDate) : null;
-    console.log('[SBRF] Departure: date=', JSON.stringify(dateText), '-> minuten=', depMinutes, ', weekday=', weekday);
+    console.log('[SBRF] Departure: date=', JSON.stringify(dateText), '-> minutes=', depMinutes, ', weekday=', weekday);
 
     if (!dep || !arr) {
       if (CONFIG.enableSbrfFallback) {
         const n = sbrfNumber(depDate);
         if (n) return { ok: true, value: n, airline, source: 'sbrf' };
       }
-      return { ok: false, reason: 'Depart/Arrive leeg' };
+      return { ok: false, reason: 'Depart/Arrive empty' };
     }
 
     // --- Scenario 1: echte vlucht voor déze dep->arr ---
     const fwd = await queryDirection(dep, arr, airline, depMinutes, weekday, apiKey);
-    if (fwd.cancelled) return { ok: false, reason: 'geannuleerd door gebruiker' };
+    if (fwd.cancelled) return { ok: false, reason: 'cancelled by user' };
     if (fwd.ok) {
       return { ok: true, value: fwd.number, airline: fwd.airline, source: 'airlabs', count: fwd.count, raw: fwd.raw };
     }
@@ -849,10 +849,10 @@
     // --- Scenario 2: niets voor deze richting, wel voor de omgekeerde -> pariteit omklappen ---
     if (CONFIG.enableReverseFallback && !fwd.fatal) {
       const rev = await queryDirection(arr, dep, airline, depMinutes, weekday, apiKey);
-      if (rev.cancelled) return { ok: false, reason: 'geannuleerd door gebruiker' };
+      if (rev.cancelled) return { ok: false, reason: 'cancelled by user' };
       if (rev.ok) {
         const flipped = flipParity(rev.number);
-        console.log('[SBRF] Omgekeerde richting', rev.number, '-> pariteit', flipped);
+        console.log('[SBRF] Reverse direction', rev.number, '-> parity flip', flipped);
         return { ok: true, value: flipped, airline: rev.airline, source: 'reverse' };
       }
     }
@@ -861,12 +861,12 @@
     if (CONFIG.enableSbrfFallback) {
       const n = sbrfNumber(depDate);
       if (n) {
-        console.log('[SBRF] Niets gevonden -> SBRF', n);
+        console.log('[SBRF] Nothing found -> SBRF', n);
         return { ok: true, value: n, airline, source: 'sbrf' };
       }
     }
 
-    return { ok: false, reason: fwd.reason || 'niets gevonden' };
+    return { ok: false, reason: fwd.reason || 'nothing found' };
   }
 
   // Draait X-Plane met de TarmacSync-plugin, dan kiest die een stand uit de eigen
@@ -901,15 +901,15 @@
         method: 'POST', body: 'data=' + encodeURIComponent(q),
         headers: { 'Content-Type': 'application/x-www-form-urlencoded' }
       });
-      if (!res.ok) { console.warn('[SBRF] OpenStreetMap gaf', res.status, 'voor', icao); return null; }
+      if (!res.ok) { console.warn('[SBRF] OpenStreetMap returned', res.status, 'for', icao); return null; }
       const els = ((await res.json()).elements || []).filter(e => e.tags && String(e.tags.ref || '').trim());
       const gates = els.filter(e => e.tags.aeroway === 'gate');
       const pool = gates.length ? gates : els;
-      if (!pool.length) { console.warn('[SBRF] Geen gates in OpenStreetMap voor', icao); return null; }
+      if (!pool.length) { console.warn('[SBRF] No gates in OpenStreetMap for', icao); return null; }
       const t = pool[Math.floor(Math.random() * pool.length)].tags;
       return { ref: String(t.ref).trim(), terminal: String(t.terminal || '').trim() };
     } catch (e) {
-      console.warn('[SBRF] OpenStreetMap niet bereikbaar:', e);
+      console.warn('[SBRF] OpenStreetMap not reachable:', e);
       return null;
     }
   }
@@ -922,14 +922,14 @@
     }
     // Diagnose zonder de key zelf te loggen: lengte + eerste/laatste 2 tekens
     // (als tekencodes, zodat onzichtbare spaties/newlines/BOM zichtbaar worden).
-    console.log('[SBRF] API key check: lengte=', apiKey.length,
-      '| eerste2 codes=', JSON.stringify(Array.from(apiKey.slice(0, 2)).map(c => c.charCodeAt(0))),
-      '| laatste2 codes=', JSON.stringify(Array.from(apiKey.slice(-2)).map(c => c.charCodeAt(0))));
+    console.log('[SBRF] API key check: length=', apiKey.length,
+      '| first2 codes=', JSON.stringify(Array.from(apiKey.slice(0, 2)).map(c => c.charCodeAt(0))),
+      '| last2 codes=', JSON.stringify(Array.from(apiKey.slice(-2)).map(c => c.charCodeAt(0))));
 
     const fnField = getField('flightNumber', CONFIG.flightNumberLabel);
     if (!fnField) {
-      console.warn('[SBRF] Flight Number veld niet gevonden.');
-      return { ok: false, reason: 'veld niet gevonden' };
+      console.warn('[SBRF] Flight Number field not found.');
+      return { ok: false, reason: 'field not found' };
     }
     const r = await resolve(apiKey);
     if (!r.ok) return r;
@@ -941,7 +941,7 @@
     }
 
     setFieldValue(fnField, r.value);
-    console.log('[SBRF] Flight Number:', r.value, '| bron:', r.source);
+    console.log('[SBRF] Flight Number:', r.value, '| source:', r.source);
 
     // Alleen bij scenario 1 (echte AirLabs-match voor déze dep->arr) hebben we
     // betrouwbare terminal/gate/baggage/status/delay-data voor deze vlucht.
@@ -997,7 +997,7 @@
         parts.push(side + 'Gate: ' + g.ref);
         setFieldValue(osmRmk, (osmRmk.value ? osmRmk.value + '\n' : '') + parts.join(' | '));
         if (side === 'Arr') osmArrGate = g.ref;
-        console.log('[SBRF] ' + side + 'Gate gekozen uit ' + (own ? 'de scenery van X-Plane' : 'OpenStreetMap') + ' voor', icao + ':', g.ref);
+        console.log('[SBRF] ' + side + 'Gate picked from ' + (own ? 'the X-Plane scenery' : 'OpenStreetMap') + ' for', icao + ':', g.ref);
       }
       const sides = Object.keys(picked);
       if (sides.length) {
@@ -1048,16 +1048,16 @@
     const raw = CONFIG.simbriefTimeIsUtc ? flight.dep_time_utc : flight.dep_time;
     const formatted = formatSimbriefDateTime(raw);
     if (!formatted) {
-      console.warn('[SBRF] Kon vertrektijd niet omzetten voor Departure Time:', raw);
+      console.warn('[SBRF] Could not convert departure time for Departure Time:', raw);
       return;
     }
     const dateField = getField('date', '');
     if (!dateField) {
-      console.warn('[SBRF] Departure Time/EOBT-veld niet gevonden — datum/tijd niet bijgewerkt.');
+      console.warn('[SBRF] Departure Time/EOBT field not found — date/time not updated.');
       return;
     }
     setFieldValue(dateField, formatted);
-    console.log('[SBRF] Departure Time/EOBT bijgewerkt naar:', formatted);
+    console.log('[SBRF] Departure Time/EOBT updated to:', formatted);
   }
 
   // ----------------------------------------------------------------------
@@ -1097,7 +1097,7 @@
     off.id = 'tsync-rfd-off';
     off.textContent = '[id^="sbrf-"]{display:none!important}';
     document.head.appendChild(off);
-    console.warn('[SBRF] Oude versie RFD gevonden: knoppen verborgen.');
+    console.warn('[SBRF] Old RFD version found: its buttons are hidden.');
     if (sessionStorage.getItem(LS_RFD_LATER)) return;
     const box = document.createElement('div');
     box.id = 'tsync-rfd-note';
@@ -1128,7 +1128,7 @@
     btn.addEventListener('click', async () => {
       setButtonLabel(btn, '...');
       const r = await apply();
-      setButtonLabel(btn, r.ok ? ('✓ ' + r.value) : ('x ' + (r.reason || 'fout')));
+      setButtonLabel(btn, r.ok ? ('✓ ' + r.value) : ('x ' + (r.reason || 'error')));
       setTimeout(() => setButtonLabel(btn, 'Real Flights'), 2500);
     });
     getToolbar().appendChild(btn);

@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>TarmacSync OBS overlay</title>
+<link rel="icon" href="TarmacSync_icon.svg">
+<!--
+  OBS Browser Source, 1920 x 1080 (or 3840 x 2160 for a 4K canvas: the page scales itself and stays sharp). Untick "Local file" and use a URL such as:
+    file:///C:/path/to/TarmacSync/Streaming/overlay.html?p=sync&mode=lower
+  Keep the folder layout of the repository: the colours and the wordmark come from ../brand.
+  p     = sync                                          (default sync, the only product here)
+  mode  = scene | lower | bug | flight                  (default scene)
+  title = headline in scene mode                        (default "Starting soon")
+  min   = countdown in minutes in scene mode, 0 = none  (default 0)
+  hold  = seconds the lower third stays, 0 = always     (default 12)
+  every = seconds between lower-third shows, 0 = once   (default 0)
+  corner= tl | tr | bl | br for the logo bug             (default tr)
+  flight mode: dep, arr (ICAO), ac (aircraft), cs (callsign), extra (free text),
+               utc = 1 | 0 (UTC clock, default 1), pos = bottom | top (default bottom)
+-->
+<link rel="stylesheet" href="../brand/brand.css"><!-- house-style colours: brand/brand.json -->
+<style>
+  html, body { margin: 0; width: 1920px; height: 1080px; overflow: hidden; background: transparent; }
+  body { font-family: "Inter Display", Inter, "Segoe UI", Arial, sans-serif; }
+  .scene { position: absolute; inset: 0; background: linear-gradient(var(--tarmac-navy-top), var(--tarmac-navy-bottom)); }
+  .scene svg.taxi { position: absolute; inset: 0; }
+  .scene .dash { stroke-dasharray: 44 30; animation: roll 2.4s linear infinite; }
+  @keyframes roll { to { stroke-dashoffset: -74; } }
+  .scene .icon { position: absolute; left: 845px; top: 140px; width: 230px; height: 230px;
+                 border-radius: 50px; box-shadow: 0 0 0 2px var(--tarmac-edge); animation: float 6s ease-in-out infinite; }
+  @keyframes float { 50% { transform: translateY(-10px); } }
+  .scene .wordmark { position: absolute; left: 50%; top: 400px; transform: translateX(-50%); height: 250px; }
+  .scene .title { position: absolute; left: 0; right: 0; top: 760px; text-align: center; color: var(--tarmac-ink);
+                  font-weight: 900; font-size: 118px; letter-spacing: 4px; text-transform: uppercase;
+                  font-style: italic; text-shadow: 0 0 22px var(--tarmac-glow-blue); }
+  .scene .clock { position: absolute; left: 0; right: 0; top: 920px; text-align: center; color: var(--tarmac-yellow);
+                  font-weight: 700; font-size: 64px; letter-spacing: 6px; font-variant-numeric: tabular-nums; }
+  .lower { position: absolute; left: 60px; bottom: 80px; transform: translateX(-120%); transition: transform .8s cubic-bezier(.2,.8,.2,1); }
+  .lower.show { transform: none; }
+  .bug { position: absolute; opacity: 0; transition: opacity 1.2s; }
+  .bug.show { opacity: 1; }
+  .flight { position: absolute; left: 50%; display: flex; align-items: stretch; height: 96px;
+            background: linear-gradient(var(--tarmac-navy-top), var(--tarmac-navy-bottom)); border: 2px solid var(--tarmac-edge); border-radius: 26px;
+            box-shadow: 0 8px 30px var(--tarmac-shadow); transform: translate(-50%, 160px); opacity: 0;
+            transition: transform .9s cubic-bezier(.2,.8,.2,1), opacity .6s; overflow: hidden; }
+  .flight.bottom { bottom: 36px; } .flight.top { top: 36px; transform: translate(-50%, -160px); }
+  .flight.show { transform: translate(-50%, 0); opacity: 1; }
+  .flight img { width: 72px; height: 72px; margin: 12px 6px 12px 12px; border-radius: 16px; }
+  .flight .seg { display: flex; flex-direction: column; justify-content: center; padding: 0 28px; border-left: 2px solid var(--tarmac-edge); }
+  .flight .seg:first-of-type { border-left: 0; }
+  .flight .lab { font: 600 15px Inter, "Segoe UI", Arial, sans-serif; letter-spacing: 4px; color: var(--tarmac-grey); text-transform: uppercase; }
+  .flight .val { font-weight: 900; font-style: italic; font-size: 40px; color: var(--tarmac-ink); white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .flight .arrow { color: var(--tarmac-yellow); padding: 0 10px; font-style: normal; }
+  .flight .blue { color: var(--tarmac-route-b); }
+  .flight .stripe { width: 10px; background: var(--tarmac-yellow); }
+  .tl { left: 40px; top: 40px; } .tr { right: 40px; top: 40px; } .bl { left: 40px; bottom: 40px; } .br { right: 40px; bottom: 40px; }
+</style>
+</head>
+<body>
+<script>
+  // Designed at 1920 x 1080; in a bigger browser source (4K) everything scales up and is drawn sharp.
+  const fit = () => document.documentElement.style.zoom = Math.min(innerWidth / 1920, innerHeight / 1080);
+  fit(); addEventListener('resize', fit);
+  const q = new URLSearchParams(location.search);
+  const N = 'TarmacSync';
+  const mode = (q.get('mode') || 'scene').toLowerCase();
+  const add = (html) => { document.body.insertAdjacentHTML('beforeend', html); return document.body.lastElementChild; };
+
+  if (mode === 'lower') {
+    const el = add(`<img class="lower" src="${N}_lower_third.png" alt="">`);
+    const hold = +(q.get('hold') ?? 12), every = +(q.get('every') ?? 0);
+    const show = () => {
+      el.classList.add('show');
+      if (hold > 0) setTimeout(() => el.classList.remove('show'), hold * 1000);
+    };
+    setTimeout(show, 300);
+    if (every > 0) setInterval(show, every * 1000);
+  } else if (mode === 'flight') {
+    const esc = (v) => String(v ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+    const dep = esc((q.get('dep') || '----').toUpperCase()), arr = esc((q.get('arr') || '----').toUpperCase());
+    const segs = [`<div class="seg"><div class="lab">Route</div><div class="val">${dep}<span class="arrow">→</span>${arr}</div></div>`];
+    if (q.get('ac')) segs.push(`<div class="seg"><div class="lab">Aircraft</div><div class="val">${esc(q.get('ac'))}</div></div>`);
+    if (q.get('cs')) segs.push(`<div class="seg"><div class="lab">Callsign</div><div class="val blue">${esc(q.get('cs').toUpperCase())}</div></div>`);
+    if (q.get('extra')) segs.push(`<div class="seg"><div class="lab">Info</div><div class="val">${esc(q.get('extra'))}</div></div>`);
+    if (q.get('utc') !== '0') segs.push(`<div class="seg"><div class="lab">UTC</div><div class="val" id="utc"></div></div>`);
+    const pos = q.get('pos') === 'top' ? 'top' : 'bottom';
+    const el = add(`<div class="flight ${pos}"><img src="${N}_icon.svg" alt="">${segs.join('')}<div class="stripe"></div></div>`);
+    const utc = el.querySelector('#utc');
+    const tick = () => { if (utc) utc.textContent = new Date().toISOString().slice(11, 16) + 'Z'; };
+    tick(); setInterval(tick, 1000);
+    setTimeout(() => el.classList.add('show'), 300);
+  } else if (mode === 'bug') {
+    const c = ['tl', 'tr', 'bl', 'br'].includes(q.get('corner')) ? q.get('corner') : 'tr';
+    const el = add(`<img class="bug ${c}" src="${N}_logo_bug.png" alt="">`);
+    setTimeout(() => el.classList.add('show'), 300);
+  } else {
+    const title = q.get('title') || 'Starting soon';
+    const scene = add(`<div class="scene">
+      <svg class="taxi" viewBox="0 0 1920 1080" fill="none">
+        <path d="M-260 1180 C 380 620, 1000 410, 2020 360" stroke="var(--tarmac-yellow)" stroke-width="6" opacity=".14"/>
+        <path d="M60 1180 C 620 790, 1200 630, 2020 580" stroke="var(--tarmac-yellow)" stroke-width="6" opacity=".14"/>
+        <path class="dash" d="M-100 1180 C 500 700, 1100 520, 2020 470" stroke="var(--tarmac-yellow)" stroke-width="8" opacity=".22"/>
+      </svg>
+      <img class="icon" src="${N}_icon.svg" alt="">
+      <img class="wordmark" src="../brand/${N}_wordmark_dark.svg" alt="">
+      <div class="title"></div><div class="clock"></div></div>`);
+    scene.querySelector('.title').textContent = title;
+    const min = +(q.get('min') ?? 0);
+    if (min > 0) {
+      const end = Date.now() + min * 60000, clock = scene.querySelector('.clock');
+      const tick = () => {
+        const s = Math.max(0, Math.round((end - Date.now()) / 1000));
+        clock.textContent = `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
+      };
+      tick(); setInterval(tick, 1000);
+    }
+  }
+</script>
+</body>
+</html>

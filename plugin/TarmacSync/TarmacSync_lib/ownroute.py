@@ -1,0 +1,866 @@
+# -*- coding: utf-8 -*-
+"""TarmacSync's own taxi route, without TarmacPilot: from the stand (behind the pushback) to the holding point, and from
+the runway exit to the stand.  The route itself is TarmacPilot's (TarmacSync_lib/route: generated copies); this file
+only decides when to plan and turns the answer into the dicts of taxi_route.json and taxi_line.json.
+
+All planning runs outside X-Plane's Python (routeworker.py: one separate process, as TarmacPilot has): handle() is the
+work done there, Planner is what stays in the plugin and only looks where the aircraft is on the finished route.
+Real traffic weighs in the choice of the route as in TarmacPilot (traffic.py, in the same separate process).
+
+No X-Plane calls; the only network is the traffic's, never in X-Plane's own Python."""
+import math
+import os
+import re
+import time
+
+from . import airmap, aptdata, routeworker, standalone, store, traffic, weather
+from .route import arrivalplan, candidates, centerline, holding, netcache, pushback, pushpose, taxichoice, taxiexport
+from .route.config import (DEFAULT_NOSE_OFFSET, DEFAULT_WHEELBASE, DELTA_CAP_DEG, FLOW_FOLLOW_MIN_PIECES, FLOW_PLAN_AGAIN,
+                           GATE_HEADING_DEG, GATE_RADIUS_M)
+from .route.airport import Net
+from .route.hpflow import crossed_runways
+from .route.router import Router, build_instructions
+from .route.speed import path_physical_screen
+
+HIDE = "hide"               # update(): this taxi is over, show nothing (None: no route of our own, the simple bar)
+OFF_ROUTE_M = 60.0          # clearly off the route: plan again ...
+ROLLOUT_DEG = 45.0          # nose within this of the runway heading: still rolling out
+ON_PIECE_M = 15.0           # this close to a piece of the chosen route, nose along it: we are on it
+AGAIN_S = 4.0               # ... but not more often than this
+RETRY_MOVE_M = 50.0         # no route from here: try again after the aircraft has moved this far
+PREPARE_M = 80000.0         # in the air: this close to the destination its airport is read and the exits are worked out
+KEEP_AIRPORTS = 3
+CHUNK = 128 * 1024
+TRAFFIC_ASK_S = 5.0         # so often the traffic is asked after (the services themselves: TarmacPilot's intervals)
+STILL_KT = 1.0              # a new plan because of the traffic only below this speed
+
+
+# ---------------------------------------------------------------- apt.dat and the taxi network, kept for the next time
+_ROOT = [""]
+
+
+def find_block(path, icao):
+    """The same text as TarmacPilot's airport.find_airport_block, but read where it was found before."""
+    found = aptdata.locate(path, icao, store.folder(_ROOT[0]) if _ROOT[0] else None)
+    return found[0].decode("utf-8", "replace") + "\n" if found else None
+
+
+def read_block(root, icao, paths):
+    """(apt.dat, the lines of the airport) from the same file the settings lists come from."""
+    airport = aptdata.load(root, icao)
+    if not airport:
+        return None, None
+    found = aptdata.locate(airport["source"], icao, store.folder(root), airport.get("at"))
+    return (airport["source"], found[0].decode("utf-8", "replace") + "\n") if found else (None, None)
+
+
+netcache.load_airport_cache = read_block
+netcache.find_airport_block = find_block
+
+
+def _net_from(root, airport):
+    glob = os.path.join(root, "Global Scenery", "Global Airports", "Earth nav data", "apt.dat")
+    return [airport.get("signature"), store.file_signature(glob), store.code("route")]
+
+
+def load_net(root, icao):
+    """TarmacPilot's taxi network of an airport, or None."""
+    _ROOT[0] = root
+    airport = aptdata.load(root, icao)
+    if not airport:
+        return None
+    made_from = _net_from(root, airport)
+    found = store.load(root, icao, "net")
+    if found and found[0] == made_from:
+        return found[1]
+    built = netcache.build(root, icao)
+    if not built:
+        return None
+    store.save(root, icao, "net", made_from, built[0])
+    return built[0]
+
+
+# ---------------------------------------------------------------- geometry
+def _metres(a, b):
+    return math.hypot(a[0] - b[0], a[1] - b[1])
+
+
+def nearest_on(pts, p, lo=0.0, hi=float("inf")):
+    """(distance, metres along pts) of the point of the line nearest to p; only pieces between lo and hi along it."""
+    best, s = (float("inf"), 0.0), 0.0
+    for a, b in zip(pts, pts[1:]):
+        length = _metres(a, b)
+        if length > 1e-9 and s + length >= lo and s <= hi:
+            dx, dy = b[0] - a[0], b[1] - a[1]
+            t = max(0.0, min(1.0, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / (length * length)))
+            d = math.hypot(p[0] - a[0] - t * dx, p[1] - a[1] - t * dy)
+            if d < best[0]:
+                best = (d, s + t * length)
+        s += length
+    return best
+
+
+def length_of(pts):
+    return sum(_metres(a, b) for a, b in zip(pts, pts[1:]))
+
+
+def cut(pts, lo, hi):
+    """The part of the line between lo and hi metres along it."""
+    out, s = [], 0.0
+    for a, b in zip(pts, pts[1:]):
+        length = _metres(a, b)
+        if length > 1e-9 and s + length >= lo and s <= hi:
+            at = lambda m: (a[0] + (b[0] - a[0]) * (m - s) / length, a[1] + (b[1] - a[1]) * (m - s) / length)
+            if not out:
+                out.append(at(max(s, lo)))
+            out.append(at(min(s + length, hi)))
+        s += length
+    return out
+
+
+def gate_cut(net, pts, rwy):
+    """A departure line ends at the holding position of its runway, as far as the airport data has one."""
+    gates = getattr(net, "hold_gates", None) or []
+    total = length_of(pts)
+    tail = cut(pts, max(0.0, total - 700.0), total)
+    if len(tail) < 2:
+        return pts
+    other = {g.runway for g in gates if rwy not in g.runway.split("/")}
+    heading = math.degrees(math.atan2(tail[1][0] - tail[0][0], tail[1][1] - tail[0][1]))
+    ahead, _gate = holding.last_before_runway(gates, tail[0][0], tail[0][1], heading, tail, 800.0, other)
+    if ahead is None or ahead <= 0.0:
+        return pts
+    return cut(pts, 0.0, total - length_of(tail) + ahead)
+
+
+def build_line(net, path, nose, wheelbase, at_stand_push):
+    """(SmoothPath, points from where the aircraft joins it) on the yellow line, or (None, None)."""
+    smooth = centerline.green_centerline_path(net, path, wheelbase, True)[0] \
+        or centerline.green_centerline_path(net, path, wheelbase, False)[0]
+    if smooth is None:
+        return None, None
+    pts = list(smooth.p)
+    first = net.trav(*path[0])[4]
+    start = at_stand_push or nose
+    d, s = nearest_on(pts, start, 0.0, first + 5.0)
+    if d < 25.0:
+        pts = cut(pts, s, float("inf")) or pts
+        if not at_stand_push and _metres(nose, pts[0]) > 1.0:
+            pts.insert(0, nose)
+    return smooth, pts
+
+
+# ---------------------------------------------------------------- one plan (background thread, pure)
+def push_start(net, nose, heading, gs_kt, nose_off):
+    """TarmacPilot's gate_push_point: where the pushback ends, else None (the route starts in front of the nose)."""
+    nx, ny = nose
+    for name, st in net.stands.items():
+        x, y = net.proj(st[0], st[1])
+        if (st[3] != "tie_down" and math.hypot(nx - x, ny - y) <= GATE_RADIUS_M
+                and abs((heading - st[2] + 180.0) % 360.0 - 180.0) <= GATE_HEADING_DEG):
+            return pushpose.push_point(net, name)
+    if gs_kt < 1.0:
+        h = math.radians(heading)
+        rx, ry = nx - nose_off * math.sin(h), ny - nose_off * math.cos(h)
+        if pushpose.taxi_line_behind(net, rx, ry, heading):
+            return pushpose.push_point_pose(net, rx, ry, heading)
+    return None
+
+
+OTHER_PLACE_M = 400.0                   # a holding point of the same name further than this from the place in the list: another one
+
+
+def departure_goals(router, rwy, hp, airport):
+    """As TarmacPilot's plan_route: the chosen holding point, else every named entry of the runway."""
+    if rwy not in router.runway_ends():
+        return None
+    if hp:                                  # where its own taxiway holds, also when the last piece to the runway has no name
+        entries = router.departure_entries(rwy)
+        own = {tr for label, tr in entries if label.split(" (")[0] == hp}
+        spot = aptdata.item(((airport or {}).get("holds") or {}).get(rwy), hp)
+        p = router.net.proj(spot["lat"], spot["lon"]) if spot else None
+        near = sorted((nearest_on([router.net.trav(*tr)[:2], router.net.trav(*tr)[2:4]], p)[0], tr) for _l, tr in entries) if p else []
+        there = {near[0][1]} if near and near[0][0] <= 150.0 else set()      # the entry that begins at the place in the list
+        if own and there and min(d for d, tr in near if tr in own) > OTHER_PLACE_M:
+            return there                    # the same name again, far from the place in the list
+        if own:
+            return own
+        found = {tr for label, tr in router.holds(rwy, near_threshold=True) if label.split(" (")[0] == hp}
+        if not found:                       # the settings name it after the neighbouring taxiway: the entry at that place
+            if spot:
+                near = [(_metres(p, router.net.trav(*tr)[2:4]), tr) for _l, tr in router.holds(rwy, near_threshold=True)]
+                found = {min(near)[1]} if near and min(near)[0] <= 150.0 else set()
+                found = found or there      # a long last piece with another name
+        return found or None
+    entries = [tr for _label, tr in router.holds(rwy, near_threshold=True)] or router.unnamed_entries(rwy)
+    axis = router.runway_axis(rwy)
+    if axis:                                # only the entries of this direction, as in the list: never one near the far end
+        (tx, ty), (ux, uy), length = axis
+        own = []
+        for tr in entries:
+            t = router.net.trav(*tr)
+            if (t[2] - tx) * ux + (t[3] - ty) * uy <= length / 2.0:
+                own.append(tr)
+        entries = own or entries            # a field with its only entry at the far end: that one
+    return router.departure_goals(rwy, entries) or None
+
+
+def departure_starts(net, router, q, nose):
+    """(where the pushback ends or None, the pieces a departure can start on)."""
+    push = None if q["pushed"] else push_start(net, nose, q["hdg"], q["gs_kt"], q["nose_off"])
+    starts = router.near_trav(push[0], push[1], None) if push else []
+    if not starts:
+        push, starts = None, router.near_trav(nose[0], nose[1], q["hdg"])
+    return push, starts
+
+
+def solver(net, via, nx, ny, kind="arrival"):
+    return lambda starts, goals: candidates._bg_route_candidates(net, starts, goals, tuple(via), kind, nx, ny)
+
+
+def prepared_path(net, prepared, x, y, rwy, exit_name):
+    """On the runway after landing: the prepared route of the chosen exit, else of the first exit still ahead."""
+    axis = Router(net).runway_axis(rwy)
+    if axis is None:
+        return None
+    (tx, ty), (ux, uy), _length = axis
+    ahead = (x - tx) * ux + (y - ty) * uy
+    routes = [r for r in prepared if r["path"]]
+    chosen = [r for r in routes if r["exit"] == exit_name and r["along"] > ahead - 30.0]
+    routes = chosen or [r for r in routes if r["along"] > ahead]
+    return list(routes[0]["path"]) if routes else None
+
+
+def on_piece(net, path, x, y, heading):
+    """The chosen route from the piece the aircraft really stands on (also a runway piece, which is no start for a new
+    search), or None."""
+    for i, tr in enumerate(path):
+        t = net.trav(*tr)
+        if (nearest_on([t[:2], t[2:4]], (x, y))[0] <= ON_PIECE_M
+                and abs((t[5] - heading + 180.0) % 360.0 - 180.0) <= ROLLOUT_DEG):
+            return list(path[i:])
+    return None
+
+
+def exit_ahead(net, router, rwy, path, x, y, heading):
+    """True when we roll out on runway rwy and the exit of this route still lies ahead: it starts on that runway and
+    the piece that leaves the strip begins beyond (or just at) the aircraft."""
+    axis = router.runway_axis(rwy)
+    on = lambda px, py: rwy in str(net.runway_at(px, py, None, 0.0) or "").split("/")
+    if axis is None or not path or not on(x, y) or not on(*net.trav(*path[0])[:2]):
+        return False
+    (tx, ty), (ux, uy), _length = axis
+    if abs((heading - math.degrees(math.atan2(ux, uy)) + 180.0) % 360.0 - 180.0) > ROLLOUT_DEG:
+        return False                        # turned off already, or only crossing this runway
+    for tr in path:
+        t = net.trav(*tr)
+        if not on(t[2], t[3]):
+            return (t[0] - tx) * ux + (t[1] - ty) * uy > (x - tx) * ux + (y - ty) * uy - 30.0
+    return False
+
+
+def make(q, early=None):
+    """The plan for one request, or None when there is no route.  q: see Planner.request.  early(plan): called at once
+    with the route over the taxiways, before its line on the yellow paint is worked out (that takes seconds)."""
+    net, kind = q["net"], q["kind"]
+    router = Router(net)
+    heading, nose_off = q["hdg"], q["nose_off"]
+    x, y = net.proj(q["lat"], q["lon"])
+    nose = (x + nose_off * math.sin(math.radians(heading)), y + nose_off * math.cos(math.radians(heading)))
+    push, on_runway, stand_xy, rest = None, False, None, []
+    if kind == "departure":
+        goals = departure_goals(router, q["rwy"], q["hp"], q["airport"])
+        if not goals:
+            return None
+        push, starts = departure_starts(net, router, q, nose)
+    else:
+        stand = q["stand"]
+        goals, near = router.stand_goals(stand)
+        line = router.stand_line_distance(stand)
+        if not goals or near is None or line is None or min(near, line) > 400.0:
+            return None
+        st = net.stands[stand]
+        stand_xy = net.proj(st[0], st[1])
+        on_runway = bool(net.runway_at(x, y, None, 0.0))
+        starts = router.near_trav(nose[0], nose[1], heading)
+        if on_runway and q["rwy"] in router.runway_ends():
+            prepared = q["prepared"]
+            if prepared is None:
+                prepared = arrivalplan.prepare(net, q["rwy"], stand, solver(net, q["via"], *stand_xy))
+            rest = prepared_path(net, prepared, x, y, q["rwy"], q["exit"])
+    starts = [(tuple(tr), float(c)) for tr, c in starts]
+    chosen, whole = None, False
+    if q["choice"]:
+        choice = [tuple(tr) for tr in q["choice"]]
+        if kind == "arrival" and exit_ahead(net, router, q["rwy"], choice, x, y, heading):
+            chosen, whole = choice, True    # before its exit the route chosen there counts as a whole
+        else:
+            under = on_piece(net, choice, x, y, heading)
+            # on a runway only where we really are on the chosen route: its exit behind us means a normal route further on
+            chosen = under if rest else taxichoice.from_here(choice, starts) or under
+    if chosen:
+        paths = [chosen]
+    elif rest:
+        paths = [rest]
+    else:
+        paths = candidates._bg_route_candidates(net, starts, goals, q["via"], kind, *nose) if starts else []
+    paths = [[tuple(tr) for tr in path] for path in paths]
+
+    def from_exit(path):                    # the route starts at a runway exit still ahead, not at the nose
+        return whole or (bool(rest) and rest == path)
+
+    def done(path, pts):
+        return assemble(net, kind, q["rwy"], path, pts, push or nose, push, stand_xy, on_runway, from_exit(path), (x, y))
+    if early and paths:
+        rough = [tuple(net.trav(*paths[0][0])[:2])] + [tuple(net.trav(*tr)[2:4]) for tr in paths[0]]
+        start = push or nose
+        if not from_exit(paths[0]):
+            s = nearest_on(rough, start, 0.0, net.trav(*paths[0][0])[4])[1]
+            rough = cut(rough, s, float("inf")) or rough
+        plan = done(paths[0], rough)
+        if plan:
+            early(plan)
+    best = None
+    for path in paths[:6]:                              # the first one an aircraft can drive, else the first one
+        smooth, pts = build_line(net, path, nose, q["wheelbase"], push)
+        if pts and len(pts) > 1:
+            good = path_physical_screen(smooth, q["wheelbase"], DELTA_CAP_DEG)[0]
+            if best is None or good:
+                best = (path, pts)
+            if good:
+                break
+    return done(*best) if best else None
+
+
+def assemble(net, kind, rwy, path, pts, start, push, stand_xy, on_runway, from_exit, at):
+    """The plan from a route and the points of its line."""
+    if kind == "departure":
+        pts = gate_cut(net, pts, rwy)
+    else:
+        total = length_of(pts)
+        d, s = nearest_on(pts, stand_xy, max(0.0, total - 400.0))
+        pts = cut(pts, 0.0, s)
+        if d <= 80.0:                                   # the last metres into the stand
+            pts.append(stand_xy)
+    if len(pts) < 2:
+        return None
+    # the taxi bar measures along the taxiways of the route, from where the line starts to where it ends
+    chain = [tuple(net.trav(*path[0])[:2])] + [tuple(net.trav(*tr)[2:4]) for tr in path]
+    cum = build_instructions(net, path)[0]
+    s0 = 0.0 if from_exit else nearest_on(chain, start, 0.0, net.trav(*path[0])[4])[1]
+    end = pts[-2] if kind == "arrival" and pts[-1] == stand_xy else pts[-1]
+    s1 = nearest_on(chain, end, max(s0, length_of(chain) - 700.0))[1]
+    total = max(1.0, s1 - s0)
+    route_id = taxiexport.route_id(path)
+    line = taxiexport.line_data(net, list(zip(pts, pts[1:])), route_id)
+    line["lines"] = [[tuple(p) for p in part] for part in line["lines"]]
+    return {"net": net, "kind": kind, "path": path, "points": pts, "line": line, "route_id": route_id,
+            "chain": chain, "s0": s0, "total": total, "cum": [max(0.0, min(total, c - s0)) for c in cum],
+            "on_runway": on_runway, "from_push": bool(push), "origin": at, "joined": False, "s": s0}
+
+
+# ---------------------------------------------------------------- the work, in the separate process
+_NETS, _PREPARED = {}, {}           # of this process: ICAO -> network or None; (ICAO, rwy, stand, via) -> routes from the exits
+
+
+def _net(root, icao, send):
+    if icao not in _NETS:
+        began = time.monotonic()
+        net = load_net(root, icao)
+        while len(_NETS) >= KEEP_AIRPORTS:
+            _NETS.pop(next(iter(_NETS)))
+        _NETS[icao] = net
+        send({"stage": "airport %s %s in %.1f s" % (icao, "read for the route" if net else "has no taxi network", time.monotonic() - began)})
+    return _NETS[icao]
+
+
+def wire(plan):
+    """A plan as plain data: the airport network stays where it is, only what the taxi bar asks of it goes along."""
+    if plan is None:
+        return None
+    net = plan["net"]
+    if isinstance(net, View):
+        return plan
+    pieces = {}
+    for tr in plan["path"]:
+        t = net.trav(*tr)
+        pieces[tr] = (t[0], t[1], t[8])
+    return dict(plan, net=(net.icao, net.lat0, net.lon0, net.kx, net.ky, [tuple(r) for r in net.runways], pieces))
+
+
+class View:
+    """What the plugin still asks of the network, for one route."""
+    proj, runway_at = Net.proj, Net.runway_at
+
+    def __init__(self, data):
+        self.icao, self.lat0, self.lon0, self.kx, self.ky, self.runways, self.pieces = data
+
+    def trav(self, edge, forward):
+        x, y, name = self.pieces[(edge, forward)]
+        return (x, y, None, None, None, None, None, None, name)
+
+
+def _map(job, airport, pause):
+    data, current = airmap.kept(job["root"], airport)
+    if not current:
+        data = airmap.build(job["root"], airport, pause)
+        if data:
+            airmap.keep(job["root"], airport, data)
+    return data
+
+
+def handle(job, send):
+    """One request of the plugin: "airport" (stands, runways), "map", "warm" (everything of the arrival airport, kept for
+    later), "index" (where the airports stand in the big apt.dat), "plan", "prepare" (the exits, in the air), "choose"
+    (another taxiway, holding point or exit) or "traffic" (the real traffic there, traffic.py)."""
+    pause = airmap.Pause() if job.get("thread") else lambda: None
+    if job["do"] == "airport":
+        return aptdata.load(job["root"], job["icao"])
+    if job["do"] == "map":
+        airport = aptdata.load(job["root"], job["icao"])
+        return airport and _map(job, airport, pause)
+    if job["do"] == "metar":
+        return weather.from_files(job["root"], job["icao"])
+    if job["do"] == "index":
+        return [aptdata.index(path, store.folder(job["root"]), pause) for path in aptdata.apt_files(job["root"])]
+    if job["do"] == "warm":
+        airport = aptdata.load(job["root"], job["icao"])
+        if airport:
+            _net(job["root"], job["icao"], send)
+            _map(job, airport, pause)
+        return bool(airport)
+    net = _net(job["root"], job["icao"], send)
+    if net is None:
+        return None
+    if job["do"] == "traffic":
+        return traffic.tick(net, job)
+    if not job.get("traffic"):
+        traffic.clear(net)                  # switched off: nothing of what was seen weighs any more
+    key = (job["icao"], job.get("rwy"), job.get("stand"), job.get("via"))
+    if job["do"] == "prepare":
+        st = net.stands.get(job["stand"])
+        if st:
+            _PREPARED[key] = arrivalplan.prepare(net, job["rwy"], job["stand"], solver(net, job["via"], *net.proj(st[0], st[1])))
+        return True
+    q = dict(job, net=net, airport=aptdata.load(job["root"], job["icao"]), prepared=_PREPARED.get(key))
+    if job["do"] == "choose":
+        return choose(q, lambda answer: send({"early": answer}))
+    return wire(make(q, lambda rough: send({"early": wire(rough)})))
+
+
+def holding_points(q):
+    """The box of the holding point: the other holding points of this runway and direction, those of the list in the
+    settings, that there is a way to - the nearest to the start of the take-off run first."""
+    net, airport, rwy = q["net"], q["airport"], q["rwy"]
+    router = Router(net)
+    heading = q["hdg"]
+    x, y = net.proj(q["lat"], q["lon"])
+    nose = (x + q["nose_off"] * math.sin(math.radians(heading)), y + q["nose_off"] * math.cos(math.radians(heading)))
+    starts = departure_starts(net, router, q, nose)[1]
+    path = [tuple(tr) for tr in q["path"]]
+    points = sorted((airport.get("holds") or {}).get(rwy) or (), key=lambda h: -h["left"])
+    end = net.trav(*path[-1])
+    current = q["hp"] or (end[8] or "").split(" (")[0].strip()
+    if points and current not in [h["name"] for h in points]:          # named otherwise there: the point at the route's end
+        near = min(points, key=lambda h: _metres(net.proj(h["lat"], h["lon"]), end[2:4]))
+        if _metres(net.proj(near["lat"], near["lon"]), end[2:4]) <= 150.0:
+            current = near["name"]
+    old = crossed_runways(net, path, rwy)
+    on_rwy = any(net.trav(*tr)[9] for tr in path)
+    options = []
+    for h in points:
+        if h["name"] == current:
+            continue
+        goals = departure_goals(router, rwy, h["name"], airport)
+        found = goals and starts and candidates._bg_route_candidates(net, starts, goals, q["via"], "departure", *nose)
+        if not found:
+            continue
+        new = [tuple(tr) for tr in found[0]]
+        if not on_rwy and any(net.trav(*tr)[9] for tr in new):
+            continue                                                    # never along a runway to get there
+        options.append({"name": h["name"], "left": h["left"],
+                        "crosses": [r for r in crossed_runways(net, new, rwy) if r not in old]})
+    if not options:
+        return {"state": "no", "hold": True, "text": "No other holding point to reach"}
+    return {"state": "list", "hold": True, "title": "Holding point RWY %s:" % rwy, "options": options}
+
+
+def runway_exits(q):
+    """The box of the exit, still on the runway: the other exits of this runway that lie ahead and lead to the stand."""
+    net, rwy = q["net"], q["rwy"]
+    router = Router(net)
+    axis = router.runway_axis(rwy)
+    listed = ((q["airport"] or {}).get("exits") or {}).get(rwy) or ()
+    out = {"state": "no", "exit": True, "text": "No other exit ahead"}
+    if axis is None or not listed:
+        return out
+    (tx, ty), (ux, uy), _length = axis
+    x, y = net.proj(q["lat"], q["lon"])
+    ahead = (x - tx) * ux + (y - ty) * uy
+    prepared = q["prepared"]
+    if prepared is None:
+        st = net.stands[q["stand"]]
+        prepared = arrivalplan.prepare(net, rwy, q["stand"], solver(net, q["via"], *net.proj(st[0], st[1])))
+    need = taxichoice.ahead_needed(q["gs_kt"] * 0.514444)
+    current = (net.trav(*q["path"][0])[8] or "").split(" (")[0].strip()
+    options = [{"name": r["exit"], "ahead": r["along"] - ahead, "crosses": []} for r in prepared
+               if r["path"] and r["exit"] in listed and r["exit"] not in (current, q["exit"]) and r["along"] - ahead >= need]
+    return dict(out, state="list", title="Exit RWY %s:" % rwy, options=options) if options else out
+
+
+def choose(q, early=None):
+    """Another taxiway (as TarmacPilot's pi_choice), at the last box of a departure another holding point, at the first box
+    on the runway another exit: (the answer for the list, the new plan or None)."""
+    if q.get("list") == "hold":
+        return holding_points(q), None
+    if q.get("list") == "exit":
+        return runway_exits(q), None
+    net, path, kind, pick = q["net"], q["path"], q["kind"], q["pick"]
+    prog = max(q["s0"], q["s"])
+    need = taxichoice.ahead_needed(q["gs_kt"] * 0.514444)
+    box = taxichoice.box_at(net, path, q["box"] + q["s0"])
+    if box is None:
+        return {"state": "no", "text": "The route has changed"}, None
+    found = taxichoice.options(net, path, box, prog, need, {path[-1]: 0.0}, kind, q["rwy"] if kind == "departure" else None)
+    if not pick:
+        if not found:
+            return {"state": "no", "text": "No other way here"}, None
+        return {"state": "list", "options": [{"name": o["name"], "extra": taxichoice.extra_text(o["extra_m"]),
+                                              "crosses": list(o["crosses"])} for o in found]}, None
+    option = next((o for o in found if o["name"] == pick), None)
+    if option is None:
+        return {"state": "no", "text": "Too close to turn"}, None
+    done = {"state": "done", "text": "Route over " + pick}
+    takes = lambda plan: plan is not None and pick in [b[0] for b in taxichoice.boxes(net, plan["path"])]
+
+    def rough(plan):                        # over the taxiways, before the line on the paint: seconds sooner
+        if takes(plan):
+            early((done, wire(plan)))
+    new = make(dict(q, choice=[tuple(tr) for tr in option["path"]]), rough if early else None)
+    if not takes(new):
+        return {"state": "no", "text": "%s not possible, route unchanged" % pick}, None
+    return done, wire(new)
+
+
+# ---------------------------------------------------------------- the last route, there at once the next time
+SAVED_NEAR_M, SAVED_NEAR_DEG = 15.0, 30.0
+
+
+def _route_from(apt):
+    return [apt.get("signature"), store.code("route", "ownroute.py")]
+
+
+def save_route(root, apt, key, live, plan):
+    store.save(root, apt.get("icao"), "route", _route_from(apt),
+               {"key": key, "at": (live["lat"], live["lon"], float(live.get("hdg") or 0.0)), "plan": plan})
+
+
+def saved_route(root, apt, key, live):
+    """The plan made last time for the same choices with the aircraft in the same place, or None."""
+    found = store.load(root, apt.get("icao"), "route")
+    if not found or found[0] != _route_from(apt):
+        return None
+    try:
+        data = found[1]
+        lat, lon, hdg = data["at"]
+        if (data["key"] != key or aptdata.distance_m(lat, lon, live["lat"], live["lon"]) > SAVED_NEAR_M
+                or abs((hdg - float(live.get("hdg") or 0.0) + 180.0) % 360.0 - 180.0) > SAVED_NEAR_DEG):
+            return None
+        return data["plan"]
+    except (KeyError, TypeError, ValueError):
+        return None
+
+
+# ---------------------------------------------------------------- the plugin's side
+class Planner:
+    """update() once a second (flight loop): the taxi dict of our own route, HIDE, or None.  poll() more often."""
+
+    def __init__(self):
+        self.root = ""
+        self.backend = routeworker.Backend(handle, netcache.python_exe)
+        self.wheelbase, self.nose_off = DEFAULT_WHEELBASE, DEFAULT_NOSE_OFFSET
+        self.traffic_env = None             # the plugin's: (Frame or None, airborne) -> {"on", "ids", "xpilot", ...}
+        self.traffic_on = False
+        self.reset()
+
+    def reset(self):
+        """A new flight plan: everything of the last one is forgotten (the airports are kept)."""
+        self.key, self.plan, self.done = None, None, set()
+        self.stand, self.pushed, self.push = None, False, pushback.PushWatch()
+        self.choice, self.failed, self.next_at = None, None, 0.0
+        self.prepared, self.question, self.answered = None, None, None
+        self.live, self.tried, self.check = None, None, False
+        self.seen, self.traffic_next, self.traffic_planned, self.still_due = None, 0.0, None, False
+
+    def traffic_changed(self):
+        """The pilot switched real traffic or typed an ID: looked at again, and planned again once standing still."""
+        self.seen, self.traffic_next, self.traffic_planned, self.prepared = None, 0.0, None, None
+        self.still_due = self.plan is not None
+
+    def soon(self):
+        """The pilot changed a choice: plan at once."""
+        self.failed, self.next_at = None, 0.0
+
+    def busy(self):
+        return self.backend.busy()
+
+    def poll(self):
+        """Take what the planner has sent; True when there was something."""
+        return self.backend.poll()
+
+    def wait(self, seconds=60.0):
+        """Until the planner has answered (tests)."""
+        end = time.monotonic() + seconds
+        while self.backend.pending() and time.monotonic() < end:
+            self.poll()
+            time.sleep(0.005)
+
+    def stop(self):
+        self.backend.stop()
+
+    # -- what to plan
+    @staticmethod
+    def _side(sel, mode):
+        return (sel or {}).get("dep" if mode == "departure" else "arr") or {}
+
+    def update(self, live, sel, dep_apt, arr_apt, flown, now=None):
+        now = time.monotonic() if now is None else now
+        self.live = live
+        if not live:
+            return None
+        lat, lon, gs = live["lat"], live["lon"], float(live.get("gs_kt") or 0.0)
+        hdg = float(live.get("hdg") or 0.0)
+        if not live.get("on_ground"):
+            self.poll()
+            if self.plan and self.plan["kind"] == "departure":
+                self.plan = None
+            if flown:
+                self._prepare(lat, lon, self._side(sel, "arrival"), arr_apt)
+            return None
+        mode = "arrival" if flown else "departure"
+        apt = arr_apt if flown else dep_apt
+        side = aptdata.saved_choice(apt, self._side(sel, mode), mode)
+        wanted = side.get("stand") if flown else side.get("rwy")
+        if not apt or not wanted or not standalone.Standalone._at(apt, lat, lon):
+            self.key, self.plan = None, None
+            return None
+        track = live.get("track")
+        event = self.push.update(now, gs, hdg if track is None else float(track), hdg) if mode == "departure" else None
+        if event == "done":
+            self.pushed, self.next_at, self.failed = True, 0.0, None
+        if mode == "departure" and gs < 0.5 and not self.push.busy:
+            here = aptdata.stands_here(apt, lat, lon, hdg)
+            if here and self.stand not in [n for d, n in here if d <= here[0][0] + 10.0]:     # two names, one place
+                self.stand, self.pushed = here[0][1], False
+        stand = side.get("stand") if flown else self.stand
+        key = (mode, apt.get("icao"), stand, side.get("rwy"), side.get("hp"), tuple(standalone.via_list(side.get("via"))),
+               side.get("exit"))
+        if key != self.key:
+            self.key, self.plan, self.choice, self.failed, self.next_at = key, None, None, None, 0.0
+        if key in self.done:
+            return HIDE
+        self.poll()
+        if self.tried == key or self.plan:          # the route first: the traffic never makes it later
+            self._traffic(apt.get("icao"), now, False)
+        if self.plan is None and self.tried != key and gs < 0.5:
+            self.tried = key
+            saved = saved_route(self.root, apt, key, live)
+            if saved:                                   # shown at once, then planned anew and replaced if different
+                self._take(dict(saved, net=View(saved["net"])))
+                self.check, self.next_at = True, 0.0
+        plan, again = self.plan, self.plan is None or self.check
+        if plan:
+            net = plan["net"]
+            x, y = net.proj(lat, lon)
+            off = nearest_on(plan["points"], (x, y))[0]
+            plan["joined"] = plan["joined"] or off < 25.0
+            if off > OFF_ROUTE_M and (plan["joined"] or _metres((x, y), plan["origin"]) > OFF_ROUTE_M):
+                again = True
+            if plan["on_runway"] and not net.runway_at(x, y, None, 0.0):
+                again = True
+            if event == "done":
+                again = True
+        if self.failed and aptdata.distance_m(lat, lon, *self.failed) < RETRY_MOVE_M:
+            again = False
+        if again and now >= self.next_at and not self.push.busy and not self.busy():
+            self._send_plan(key, live, apt, self.check and self.plan is not None)
+            self.check, self.next_at = False, now + AGAIN_S
+        elif (not self.busy() and self.plan and gs < STILL_KT and not self.push.busy
+              and (self.still_due or self._traffic_news(mode, side))):
+            self.still_due = False
+            self._send_plan(key, live, apt, True)
+        plan = self.plan
+        if plan is None:
+            return None
+        return self._model(plan, side, live, *plan["net"].proj(lat, lon))
+
+    def request(self, do, key, live):
+        mode, icao, stand, rwy, hp, via, exit_name = key
+        return {"do": do, "root": self.root, "icao": icao, "kind": mode, "stand": stand, "rwy": rwy, "hp": hp, "via": via,
+                "exit": exit_name, "lat": live["lat"], "lon": live["lon"], "hdg": float(live.get("hdg") or 0.0),
+                "gs_kt": float(live.get("gs_kt") or 0.0), "wheelbase": self.wheelbase, "nose_off": self.nose_off,
+                "pushed": self.pushed, "choice": self.choice, "traffic": self.traffic_on}
+
+    # -- the real traffic (TarmacPilot's replan_with_traffic)
+    def _traffic(self, icao, now, airborne):
+        if not self.traffic_env or now < self.traffic_next or self.backend.pending("traffic"):
+            return
+        seen = self.seen if self.seen and self.seen["icao"] == icao else None
+        env = self.traffic_env(traffic.Frame(seen["frame"]) if seen and seen["wants_local"] else None, airborne)
+        self.traffic_on = bool(env["on"])
+        if not self.traffic_on:
+            self.seen = None
+            return
+        self.traffic_next = now + TRAFFIC_ASK_S
+
+        def got(message):
+            answer = message.get("answer")
+            if "error" in message:
+                self.backend.say("traffic: %s" % message["error"], "traffic error")
+            elif answer and self.traffic_on:
+                self.seen = answer
+                for line in answer["lines"]:
+                    self.backend.say(line)
+        self.backend.send(dict(env, do="traffic", root=self.root, icao=icao, airborne=airborne), got)
+
+    def _traffic_news(self, mode, side):
+        """Enough traffic has come in while we still stand: the departure route is planned again with it, and once more
+        when much more is known (FLOW_PLAN_AGAIN).  Never over the pilot's own holding point, VIA or taxiway."""
+        seen = self.seen
+        if (mode != "departure" or not seen or not self.plan or seen["icao"] != self.plan["net"].icao or not seen["source"]
+                or seen["pieces"] < FLOW_FOLLOW_MIN_PIECES or self.choice or side.get("hp")
+                or standalone.via_list(side.get("via"))):
+            return False
+        key = (seen["icao"], seen["source"], sum(seen["pieces"] >= n for n in FLOW_PLAN_AGAIN))
+        if self.traffic_planned == key:
+            return False
+        self.traffic_planned = key
+        self.backend.say("route planned again with the taxi traffic now known (%s)" % seen["source"])
+        return True
+
+    def _send_plan(self, key, live, apt, still=False):
+        """still: only to be taken while the aircraft stands (the traffic, or the check of the saved route)."""
+        began, at, fresh = time.monotonic(), (live["lat"], live["lon"]), self.plan is None
+        what = "%s %s %s %s" % (key[1], key[0], key[2] or "-", ("RWY " + key[3]) if key[3] else "")
+
+        def got(message):
+            if key != self.key:
+                return                      # the pilot chose something else meanwhile
+            if "error" in message:
+                self.failed = at            # not tried again from this spot
+                self.backend.say("no route %s: %s" % (what, message["error"]), ("error", key))
+                return
+            early = "early" in message
+            plan = message["early" if early else "answer"]
+            if early and not fresh:
+                return                      # never a rough line in place of a finished one
+            if not plan:
+                self.failed = at            # an older line, if there is one, simply stays
+                self.backend.say("no route %s: the simple bar" % what, ("none", key))
+                return
+            if still and not fresh and self.live and float(self.live.get("gs_kt") or 0.0) >= STILL_KT:
+                return                      # rolling meanwhile: the route we are on stays
+            self.failed = None
+            if not early and apt.get("signature"):
+                save_route(self.root, apt, key, live, plan)
+            self._take(dict(plan, net=View(plan["net"])))
+            self.backend.say("route %s %s in %.1f s" % (what, "found, line follows" if early else "ready",
+                                                       time.monotonic() - began), (early, key))
+        self.backend.send(self.request("plan", key, live), got)
+
+    def _take(self, plan):
+        old = self.plan
+        if old and old["path"] == plan["path"]:                  # the same route, now with its line: keep the place
+            plan["s"], plan["joined"] = old["s"], old["joined"]
+        self.plan = plan
+
+    def _prepare(self, lat, lon, side, apt):
+        """In the air near the destination: its airport and the routes from the exits, so they are there at touchdown."""
+        centre = aptdata.centre(apt)
+        stand, rwy = side.get("stand"), side.get("rwy")
+        if not centre or not stand or not rwy or aptdata.distance_m(lat, lon, *centre) > PREPARE_M:
+            return
+        via = tuple(standalone.via_list(side.get("via")))
+        self._traffic(apt.get("icao"), time.monotonic(), True)
+        seen = self.seen if self.seen and self.seen["icao"] == apt.get("icao") else None
+        key = (apt.get("icao"), rwy, stand, via, seen["stamp"] if seen else None)    # other traffic: worked out again
+        if self.prepared == key or self.busy():
+            return
+        self.prepared = key                                     # once, also when it fails
+        self.backend.send({"do": "prepare", "root": self.root, "icao": key[0], "rwy": rwy, "stand": stand, "via": via,
+                           "traffic": self.traffic_on}, lambda message: None)
+
+    # -- the dict the bars draw
+    def progress(self, plan, x, y):
+        """Metres along the chain, looked for near the last answer first (a route can pass close to itself)."""
+        d, s = nearest_on(plan["chain"], (x, y), plan["s"] - 100.0, plan["s"] + 600.0)
+        if d > OFF_ROUTE_M:
+            d, s = nearest_on(plan["chain"], (x, y))
+        if d <= OFF_ROUTE_M:
+            plan["s"] = s
+        return max(0.0, min(plan["total"], plan["s"] - plan["s0"]))
+
+    def _model(self, plan, side, live, x, y):
+        net, kind, path = plan["net"], plan["kind"], plan["path"]
+        prog = self.progress(plan, x, y)
+        gs = float(live.get("gs_kt") or 0.0)
+        end = plan["points"][-1]
+        if kind == "departure":
+            reached = _metres((x, y), end) <= standalone.HP_REACHED_M or \
+                (plan["total"] - prog <= standalone.HP_REACHED_M and _metres((x, y), end) <= OFF_ROUTE_M)
+        else:
+            reached = gs < 1.0 and (_metres((x, y), end) <= standalone.STAND_REACHED_M + self.nose_off)
+        if reached:
+            self.done.add(self.key)
+            self.plan = None
+            return HIDE
+        hp = side.get("hp") or (net.trav(*path[-1])[8] if kind == "departure" else "") or ""
+        data = taxiexport.model(net, path, (plan["cum"], plan["total"], None), kind, prog, stand=side.get("stand"),
+                                runway=side.get("rwy"), hp=hp.split(" (")[0].strip(),
+                                planned_arr_rwy=side.get("rwy"), dep=self.stand)
+        need = taxichoice.ahead_needed(gs * 0.514444)
+        taxiexport.add_choices(data, path, self.push.busy, need)
+        boxes = data["segments"]
+        plan["lists"] = {}
+        if boxes and kind == "departure":       # the last box is the holding point, whatever taxiway it is named after
+            boxes[-1]["change"] = bool(boxes[-1]["name"] and not self.push.busy
+                                       and data["total_m"] - data["progress_m"] >= need)
+            plan["lists"][boxes[-1]["from_m"]] = "hold"
+        elif boxes and plan["on_runway"] and net.runway_at(x, y, None, 0.0):
+            boxes[0]["change"] = bool(boxes[0]["name"])
+            plan["lists"][boxes[0]["from_m"]] = "exit"
+        data["source"] = "tarmacsync"
+        return data
+
+    def line(self, route_id):
+        """The route line for the map (as airmap.read_line), or None."""
+        plan = self.plan
+        return plan["line"] if plan and plan["route_id"] == route_id else None
+
+    # -- another taxiway, clicked in the taxi bar (as TarmacPilot's pi_choice)
+    def ask(self, n, route_id, box_m, pick):
+        self.question, self.answered = (n, route_id, box_m, pick), None
+
+    def answer(self, n):
+        """The answer to question n, or None as long as it is not there."""
+        self.poll()
+        if self.question and self.question[0] == n and self.plan and self.live and not self.busy():
+            (_n, route_id, box, pick), self.question = self.question, None
+            plan, key = self.plan, self.key
+            if route_id != plan["route_id"]:
+                self.answered = {"n": n, "state": "no", "text": "The route has changed"}
+            else:
+                before = plan, self.choice
+
+                def got(message):
+                    reply, new = message.get("early") or message.get("answer") or ({"state": "no", "text": "Not possible here"}, None)
+                    if key == self.key:
+                        if new:
+                            self.choice = new["path"]
+                            self._take(dict(new, net=View(new["net"])))
+                        else:               # also after a rough line that did not work out: the old route stays
+                            self.plan, self.choice = before
+                    self.answered = dict(reply, n=n)
+                self.backend.send(dict(self.request("choose", key, self.live), path=plan["path"], box=box, pick=pick,
+                                       s=plan["s"], s0=plan["s0"], list=plan.get("lists", {}).get(box)), got)
+        return self.answered if self.answered and self.answered.get("n") == n else None

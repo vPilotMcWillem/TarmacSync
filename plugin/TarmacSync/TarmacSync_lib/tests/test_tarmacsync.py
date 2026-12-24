@@ -6,6 +6,7 @@ import os
 import sys
 import threading
 import time
+import types
 import urllib.request
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -13,7 +14,7 @@ PLUGINS = os.path.dirname(os.path.dirname(os.path.dirname(HERE)))
 sys.path.insert(0, PLUGINS)
 
 from TarmacSync import main as TS                     # noqa: E402
-from TarmacSync.TarmacSync_lib import aptdata, settings_ui, standalone    # noqa: E402
+from TarmacSync.TarmacSync_lib import airmap, aptdata, barcanvas, settings_ui, standalone    # noqa: E402
 
 # a small airport: runway 18/36 north-south, taxiway A parallel to the west, links A1 (south) and A3 (north) with
 # hold-short zones of runway 18/36, one unnamed hold-short piece next to A3, stands "Gate D7" and "12"
@@ -27,7 +28,10 @@ APT = """1 100 0 0 TEST Test Field
 1201 52.0200 3.9980 both 4
 1201 52.0200 3.9990 both 5
 1201 52.0200 3.9995 both 6
+1201 52.0200 4.0000 both 7
 1202 1 2 twoway runway 18/36
+1202 1 7 twoway runway 18/36
+1202 6 7 twoway taxiway_C
 1202 2 3 twoway taxiway_C A1
 1204 departure 18,36
 1202 3 4 twoway taxiway_C A
@@ -51,9 +55,9 @@ def test_airport_from_apt_dat_only_real_data(tmp_path):
     a = aptdata.load(root, "TEST")
     assert [s["name"] for s in a["stands"]] == ["12", "Gate D7"]
     assert [r["name"] for r in a["runways"]] == ["18", "36"]
-    assert [h["name"] for h in a["holds"]["36"]] == ["A1", "A3"]        # from threshold 36 (south) northwards
-    assert [h["name"] for h in a["holds"]["18"]] == ["A3", "A1"]
-    a3 = aptdata.item(a["holds"]["36"], "A3")
+    assert [h["name"] for h in a["holds"]["36"]] == ["A1"]              # each end only the entry at its own threshold
+    assert [h["name"] for h in a["holds"]["18"]] == ["A3"]
+    a3 = aptdata.item(a["holds"]["18"], "A3")
     assert (a3["lat"], a3["lon"]) == (52.02, 3.998)                      # the zone node farthest from the runway
     assert a["taxiways"] == ["A", "A1", "A3"] and "18/36" not in a["taxiways"]
     assert aptdata.load(root, "NONE") is None
@@ -83,7 +87,7 @@ def test_standalone_taxi_out_gate_via_hp_rwy(tmp_path):
     a = aptdata.load(write_apt(tmp_path), "TEST")
     sa = standalone.Standalone()
     sel = {"dep": {"gate": "Gate D7", "rwy": "36", "hp": "A1", "via": "A"}, "arr": {}}
-    assert sa.update(live(52.0100, 3.9965, 0.0), sel, a, None) is None                  # standing at the gate: no bar
+    assert sa.update(live(52.0100, 3.9965, 0.0), sel, a, None)["kind"] == "departure"   # also standing at the gate
     t = sa.update(live(52.0100, 3.9975, 8.0), sel, a, None)
     assert t["kind"] == "departure" and t["start"] == {"label": "Gate D7", "sub": "STAND"}
     assert t["end"] == {"label": "RWY 36", "sub": "HOLD A1"}
@@ -232,11 +236,20 @@ def test_settings_window_lists_come_from_apt_dat(tmp_path):
     p = plugin(tmp_path)
     p.state.plan = {"origin": "TEST", "destination": "TEST", "callsign": "KL1014", "generated": "1"}
     wait_airport(p, "TEST")
-    p.sel = {"key": "1", "dep": {"rwy": "36"}, "arr": {}, "remarks_done": True}
+    p.sel = {"key": "1", "dep": {"rwy": "36"}, "arr": {"rwy": "36"}, "remarks_done": True}
     im = FakeImgui()
     settings_ui.draw(im, TS.SettingsView(p), lambda *a: None)
-    assert "Gate D7" in im.texts and "A1" in im.texts and "A3" in im.texts and "36" in im.texts
+    assert "Gate D7" in im.texts and "A3" in im.texts and "36" in im.texts
+    assert any(t.startswith("A1 - ") and t.endswith(" m") for t in im.texts)        # HP with the runway left
     assert any("TEST - TEST" in t for t in im.texts)
+
+
+def test_units_is_tarmacsyncs_own_row_above_tarmacpilot(tmp_path):
+    p = plugin(tmp_path)
+    p.cfg["sim_bar"], p.cfg["flight_bar"] = False, True                          # only the flight bar
+    im = FakeImgui()
+    settings_ui.draw(im, TS.SettingsView(p), lambda *a: None)
+    assert im.texts.index("Units (bars and map)") < im.texts.index("TarmacPilot")
 
 
 def test_taxi_bar_header_shows_chrono_time_to_go_and_arrival():
@@ -286,10 +299,10 @@ def test_the_menu_has_only_settings(tmp_path, monkeypatch):
 
 
 def test_close_never_deletes_the_window_while_it_is_drawn(tmp_path, monkeypatch):
-    """Deleting the ImGui window inside its own draw callback crashed X-Plane (imgui core, 14-12): the loop closes it."""
+    """Deleting a window inside its own draw callback crashed X-Plane (imgui core, 14-12): the loop closes it."""
     p = plugin(tmp_path)
     deleted = []
-    p.set_win = type("W", (), {"delete": lambda self: deleted.append(1), "windowID": 1})()
+    p.set_win = type("W", (), {"close": lambda self: deleted.append(1), "windowID": 1})()
     p.settings_act("close", None)
     assert deleted == [] and p.set_win is not None
     monkeypatch.setattr(TS, "xp", type("X", (), {"__getattr__": lambda self, n: (lambda *a, **k: 0)})())
@@ -368,7 +381,7 @@ def test_bar_geometry_default_and_validation():
 
 def test_flight_bar_settings_are_saved_and_loaded(tmp_path, monkeypatch):
     p = plugin(tmp_path)
-    assert p.cfg["flight_bar"] is False and p.cfg["fbar_opacity"] == TS.BAR_OPACITY and p.cfg["fbar_font"] == TS.BAR_FONT
+    assert p.cfg["flight_bar"] is True and p.cfg["fbar_opacity"] == TS.BAR_OPACITY and p.cfg["fbar_font"] == TS.BAR_FONT
     monkeypatch.setattr(TS, "xp", None)
     p.settings_act("flight_bar", True)
     p.settings_act("fbar_opacity", 55)
@@ -399,6 +412,7 @@ def test_taxi_bar_rows_and_margins_line_up():
         def calc_text_size(self, s): return 7.0 * len(s) * self.k, 13.0 * self.k
         def set_cursor_screen_pos(self, p): self.p = p
         def text_colored(self, s, *c): self.rows[s.strip()] = (self.p[0], self.p[1], self.p[0] + 7.0 * len(s) * self.k)
+        def add_rect_filled(self, *a): self.box = a          # the last one: the blue sign of the runway
 
     t = {"icao": "EHAM", "kind": "departure", "start": {"label": "E4", "sub": "STAND"}, "end": {"label": "RWY 24"}, "total_m": 1000.0,
          "segments": [{"name": "A", "from_m": 0.0, "to_m": 1000.0}], "times": {"chrono": "0:00", "ttg": "3:43", "eta": "15:42"}}
@@ -410,7 +424,8 @@ def test_taxi_bar_rows_and_margins_line_up():
         right = next(k for k in r if "TO GO" in k and "km" in k or " m" in k)
         assert len({round(r[k][1], 3) for k in ("TAXI OUT - EHAM", "LIVE", "CHRONO", right)}) == 1
         assert abs(r["E4"][0] - r["TAXI OUT - EHAM"][0]) < 0.01 and abs(r["STAND"][0] - r["E4"][0]) < 0.01
-        assert abs(r["RWY 24"][2] - r[right][2]) < 0.01 and abs(r["STAND"][1] - r["A"][1]) < 0.01
+        assert abs(im.box[2] - r[right][2]) < 0.01 and im.box[0] < r["RWY 24"][0] and r["RWY 24"][2] < im.box[2]
+        assert abs((r["RWY 24"][0] - im.box[0]) - (im.box[2] - r["RWY 24"][2])) < 0.01 and abs(r["STAND"][1] - r["A"][1]) < 0.01
         assert r["LIVE"][2] < r["CHRONO"][0] and r["RWY 24"][2] <= size[0]
 
 
@@ -426,9 +441,37 @@ class FakeXp:
     def getMouseLocationGlobal(self): return self.mouse
     def getDataf(self, ref): return 0.0
 
+    # a plain window, and what drawing in it asks for
+    MouseDown, MouseDrag, MouseUp = 1, 2, 3
+    CursorDefault = WindowDecorationNone = WindowLayerFlightOverlay = 0
+    def createWindowEx(self, *a): return 1
+    def destroyWindow(self, wid): pass
+    def bringWindowToFront(self, wid): pass
+    def findDataRef(self, name): return name
+    def getDatavf(self, ref, out, *a): out[:] = [1.0 if i % 5 == 0 else 0.0 for i in range(16)]
+    def getDatavi(self, ref, out, *a): out[:] = [0, 0, 2, 2]
+    def setGraphicsState(self, *a): pass
+
+
+def fake_gl(monkeypatch):
+    """OpenGL that only notes what is asked of it: gl.calls = [(name, arguments)]."""
+    calls = []
+
+    class GL(types.ModuleType):
+        def __getattr__(self, name):
+            if name.startswith("GL_"):
+                return 1 << (sum(map(ord, name)) % 20)
+            return lambda *a: calls.append((name, a)) or False
+    fake = types.ModuleType("OpenGL")
+    fake.GL = GL("OpenGL.GL")
+    fake.GL.calls = calls
+    monkeypatch.setitem(sys.modules, "OpenGL", fake)
+    monkeypatch.setitem(sys.modules, "OpenGL.GL", fake.GL)
+    return fake.GL
+
 
 def bar_rig(tmp_path, monkeypatch, which, geo):
-    """The real draw callback of a bar with a mouse: frame(position, button down)."""
+    """The real window and draw callback of a bar with a mouse: frame(position, button down) gives the texts it shows."""
     x = FakeXp(geo)
 
     class Im(FakeImgui):
@@ -438,29 +481,49 @@ def bar_rig(tmp_path, monkeypatch, which, geo):
         def is_mouse_down(self, b): return self.down
         def is_window_hovered(self): return x.geo[0] <= x.mouse[0] <= x.geo[2] and x.geo[3] <= x.mouse[1] <= x.geo[1]
 
-    im = Im()
+    im = Im()                                       # still ImGui: the list of taxiways
+    fake_gl(monkeypatch)
     monkeypatch.setattr(TS, "xp", x)
+    monkeypatch.setattr(airmap, "xp", x)
     monkeypatch.setitem(sys.modules, "imgui", im)
     p = plugin(tmp_path)
     p.refs = {"gs": None}
     p.cfg.update({"sim_bar": True, "flight_bar": True, which + "_geo": "%d %d %d %d" % tuple(geo)})
     p.bar_taxi = {"kind": "departure", "icao": "EHAM", "total_m": 1000.0, "t": time.time(), "here": "A",
                   "segments": [{"name": "A", "from_m": 0.0, "to_m": 1000.0}]}
-    setattr(p, which + "_win", type("W", (), {"windowID": 1})())
+    now = type("Now", (), {"__getattr__": lambda s, n: getattr(TS.xp, n)})()      # a test may bring its own xp later
+    win = barcanvas.Window(now, geo, getattr(p, which + "_draw"), which)
+    setattr(p, which + "_win", win)
     setattr(p, which + "_geo_now", "%d %d %d %d" % tuple(geo))
     draw = getattr(p, which + "_draw")
 
     def frame(pos, down):
+        x = TS.xp
         im.clicked, im.down, x.mouse = down and not im.down, down, pos
-        im.texts = []
+        g = x.getWindowGeometry(1)
+        inside = g[0] <= pos[0] <= g[2] and g[3] <= pos[1] <= g[1]
+        if im.clicked and inside:                    # as X-Plane: a press reaches only the window under the mouse
+            win.click(1, pos[0], pos[1], x.MouseDown, None)
+        elif not down and win.down:
+            win.click(1, pos[0], pos[1], x.MouseUp, None)
+        win.drawn = False
         draw(1, None)
-        return im.texts
+        return list(win.picture.texts) if win.drawn else []
 
     def at(name):
         q = TS.bar_controls(x.geo[1] - x.geo[3])[name]
         q = (q[0], q[1], q[0] + q[2], q[1] + q[2]) if name == "icon" else q
         return x.geo[0] + (q[0] + q[2]) / 2.0, x.geo[1] - (q[1] + q[3]) / 2.0
     return p, x, frame, at
+
+
+def test_both_bars_are_on_at_the_first_start(tmp_path):
+    """No TarmacSync.prf yet: the taxi bar and the flight bar are both on; a bar the pilot switched off stays off."""
+    p = plugin(tmp_path)
+    assert p.cfg["sim_bar"] is True and p.cfg["flight_bar"] is True
+    p.save_cfg(sim_bar="0", flight_bar="0")
+    p.load_cfg()
+    assert p.cfg["sim_bar"] is False and p.cfg["flight_bar"] is False
 
 
 BARS = [("bar", "sim_bar", (1399, 157, 2487, 41)), ("fbar", "flight_bar", (1045, 1096, 1629, 1042))]
@@ -625,7 +688,7 @@ def pick_rig(tmp_path, monkeypatch, geo=(400, 157, 1488, 41)):
     monkeypatch.setattr(x, "setWindowGeometry", lambda wid, *g: setattr(wins[wid], "geo", tuple(g)), raising=False)
     monkeypatch.setattr(x, "setWindowIsVisible", lambda wid, on: setattr(wins[wid], "shown", on), raising=False)
     x.bringWindowToFront = lambda wid: None
-    monkeypatch.setattr(TS, "make_bar_window", lambda *a: type("W", (), {"windowID": 2, "delete": lambda s: None})())
+    x.createWindowEx = lambda *a: 2
     lst.shown = 0
     frame((0, 700), False)
 
@@ -661,13 +724,12 @@ def test_taxiway_list_asks_shows_and_picks(tmp_path, monkeypatch):
     assert lst.shown == 1
     answer(state="list", options=TWO)
     assert lst.geo[3] >= x.geo[1]                                        # no room below the bar: above it
-    im = sys.modules["imgui"]
-    im.texts = []
     p.pick_draw(2, None)
-    assert im.texts == ["Instead of B:", "Q", "+250 m", "S", "+1.2 km", "crosses 06/24"]
+    assert p.pick_win.picture.texts == ["Instead of B:", "Q", "+250 m", "S", "+1.2 km", "crosses 06/24"]
     x.mouse = lst.geo[0] + 20, lst.geo[1] - TS.PICK_PAD - 2.5 * TS.PICK_ROW     # the second row
-    im.is_window_hovered, im.clicked = lambda: True, True
+    p.pick_win.click(2, *x.mouse, x.MouseDown, None)
     p.pick_draw(2, None)
+    p.pick_win.click(2, *x.mouse, x.MouseUp, None)
     assert asked()["pick"] == "S" and asked()["n"] > q["n"] and p.pick["state"] == "busy"
     p.pick_tick()
     assert lst.shown == 0                                                # chosen: closed at once
@@ -676,7 +738,7 @@ def test_taxiway_list_asks_shows_and_picks(tmp_path, monkeypatch):
     p.pick["since"] -= 60.0
     p.pick_tick()
     assert p.pick is None and lst.shown == 0
-    x.mouse, im.clicked, im.down = (0, 700), False, False
+    x.mouse = 0, 700
     click(1)
     answer(state="done", text="Route over S")
     assert p.pick is None and lst.shown == 0
@@ -752,6 +814,117 @@ def test_the_top_row_of_the_taxi_bar_keeps_the_size_of_the_other_rows():
     assert "TAXIED" in row(1800, 118, 130)[1] and "TAXIED" not in row(1088, 116, 130)[1]
 
 
+# -- the bars in OpenGL: built once, drawn often; OpenGL as it was; a failure never loses the bar
+def builds(monkeypatch, name):
+    made, real = [], getattr(TS, name)
+    monkeypatch.setattr(TS, name, lambda *a, **k: made.append(1) or real(*a, **k))
+    return made
+
+
+def drawn(gl):
+    return sum(1 for n, a in gl.calls if n == "glDrawArrays")
+
+
+def test_the_bar_is_built_once_and_drawn_every_frame(tmp_path, monkeypatch):
+    p, x, frame, at = bar_rig(tmp_path, monkeypatch, "bar", (1000, 500, 1800, 400))
+    gl = sys.modules["OpenGL.GL"]
+    p.bar_taxi["progress_m"] = 100.0
+    made = builds(monkeypatch, "draw_taxi_bar")
+    frame((0, 0), False)
+    once, plane = drawn(gl), p.plane_hit
+    for _ in range(20):
+        frame((0, 0), False)
+    assert len(made) == 1 and drawn(gl) == 21 * once and once > 0
+    p.bar_taxi["progress_m"] = 101.0                 # the aircraft moves on, the texts stay as they were
+    frame((0, 0), False)
+    assert len(made) == 1 and p.plane_hit[0] > plane[0] and p.plane_hit[1] == plane[1]
+    frame((1810, 700), False)                        # dragged elsewhere or the mouse outside: the same picture
+    x.geo = (900, 600, 1700, 500)
+    frame((0, 0), False)
+    assert len(made) == 1
+    for change in (lambda: p.cfg.update(bar_font=150), lambda: p.cfg.update(bar_opacity=50),
+                   lambda: p.bar_taxi.update(progress_m=600.0), lambda: setattr(x, "geo", (900, 600, 1700, 480))):
+        n = len(made)
+        change()
+        frame((0, 0), False)
+        frame((0, 0), False)
+        assert len(made) == n + 1
+    n = len(made)
+    frame(at("close"), False)                        # the x lights up: once
+    frame(at("close"), False)
+    assert len(made) == n + 1
+    x.getDatavi = lambda ref, out, *a: out.__setitem__(slice(None), [0, 0, 4, 4])     # another UI scaling
+    frame(at("close"), False)
+    assert len(made) == n + 2 and p.bar_win.picture.pixel == 0.5
+
+
+def test_the_flight_bar_moves_on_without_being_built_again(tmp_path, monkeypatch):
+    p, x, frame, at = bar_rig(tmp_path, monkeypatch, "fbar", (1045, 1096, 2245, 1013))
+    made = builds(monkeypatch, "draw_flight_bar")
+    plan = {"origin": "EHAM", "destination": "KJFK", "total_nm": 3000.0}
+    p.fbar_data = TS.flight_bar_data(plan, None, None)
+    frame((0, 0), False)
+    drawn = []
+    plane = barcanvas.Window.show
+    monkeypatch.setattr(barcanvas.Window, "show", lambda self, geo, key, build, *a: drawn.append(a[0]()) or plane(self, geo, key, build, *a))
+    frame((0, 0), False)
+    p.fbar_data = dict(TS.flight_bar_data(plan, None, None), frac=0.5)       # a new sample with the same words
+    assert "EHAM" in frame((0, 0), False)
+    assert len(made) == 1 and drawn[-1] == 0.5 > drawn[0]
+
+
+def test_opengl_is_left_as_it_was_and_a_failure_never_loses_the_bar(tmp_path, monkeypatch, capsys):
+    for which, switch, geo in BARS:
+        folder = tmp_path / which
+        folder.mkdir()
+        p, x, frame, at = bar_rig(folder, monkeypatch, which, geo)
+        gl = sys.modules["OpenGL.GL"]
+
+        def balanced():
+            count = lambda name: sum(1 for n, a in gl.calls if n == name)
+            return count("glDrawArrays") and all(count(a) == count(b) for a, b in (
+                ("glPushAttrib", "glPopAttrib"), ("glPushClientAttrib", "glPopClientAttrib"), ("glPushMatrix", "glPopMatrix")))
+        assert frame((0, 0), False) and balanced()
+        now = [TS.time.time()]
+        monkeypatch.setattr(barcanvas.time, "time", lambda: now[0])
+
+        def broken(*a):
+            gl.calls.append(("glDrawArrays", a))
+            raise RuntimeError("no card")
+        gl.glDrawArrays = broken
+        capsys.readouterr()
+        for _ in range(5):
+            assert frame((0, 0), False) == []
+            now[0] += 2.0                             # tried again, failing again: no second line in the log
+        assert capsys.readouterr().out.count("no card") == 1 and balanced()
+        assert p.cfg[switch] is True and getattr(p, which + "_win") is not None and (which != "bar" or p.bar_taxi)
+        del gl.glDrawArrays
+        now[0] += barcanvas.RETRY_S
+        assert frame((0, 0), False)                   # and there it is again
+
+
+def test_the_bars_window_takes_the_mouse_as_before(tmp_path, monkeypatch):
+    made = []
+    x = FakeXp((0, 100, 400, 0))
+    x.createWindowEx = lambda *a: made.append(a) or 1
+    x.CursorDefault, x.WindowDecorationNone, x.WindowLayerFlightOverlay = 5, 6, 7
+    win = barcanvas.Window(x, (0, 100, 400, 0), None, "test")
+    assert made[0][4] == 0 and made[0][11:13] == (6, 7)          # hidden until the loop shows it, the same layer
+    assert win.wheel(1, 0, 0, 0, 1, None) == 1 and win.right_click(1, 0, 0, x.MouseDown, None) == 1
+    assert win.cursor(1, 0, 0, None) == 5
+    assert win.click(1, 5, 5, x.MouseDown, None) == 1 and win.is_mouse_clicked(0) and win.is_mouse_down(0)
+    win.click(1, 5, 5, x.MouseUp, None)
+    assert win.is_mouse_clicked(0) and not win.is_mouse_down(0)  # pressed and released between two frames: not lost
+
+
+def test_every_sign_the_bars_can_show_has_a_shape():
+    from TarmacSync.TarmacSync_lib import letters
+    for ch in [chr(n) for n in range(33, 127)] + [chr(176)]:
+        assert letters.strokes(ch), ch
+    assert letters.strokes("a") != letters.strokes("A") and letters.strokes(chr(233)) == letters.strokes("e")
+    assert letters.strokes(" ") == () and letters.strokes(chr(0x4e00)) == letters.strokes("?")
+
+
 STANDS = {"stands": [{"name": "E24", "lat": 52.0, "lon": 4.0, "hdg": 303.0}, {"name": "E24L", "lat": 52.00005, "lon": 4.0, "hdg": 303.0},
                      {"name": "D25", "lat": 52.01, "lon": 4.0, "hdg": 90.0}]}
 
@@ -762,6 +935,19 @@ def test_wrong_stand():
     assert look("E24") is None and look("E24L") is None                  # the right one, or another name for the same place
     assert look("Z99") is None and look(None) is None                    # not at this airport, or not in the plan: no warning
     assert look("D25", lat=52.005) is None and look("D25", hdg=30.0) is None     # on no stand
+
+
+def test_no_warning_for_a_planned_stand_the_scenery_does_not_have(tmp_path):
+    spot = lambda name, lat: {"name": name, "lat": lat, "lon": 4.0, "hdg": 58.0}
+    p = plugin(tmp_path)
+    p.airports["EHAM"] = {"stands": [spot("C8", 52.0), spot("D7", 52.01), spot("D88", 52.02)]}
+    live = {"lat": 52.0, "lon": 4.0, "hdg": 58, "gs_kt": 0, "on_ground": True}
+
+    def warning(gate):
+        p.state.plan = {"origin": "EHAM", "destination": "EGLL", "generated": "1", "dep_gate": gate}
+        return p.stand_check(live)
+    assert warning("D84") is None                                    # there is no D84 here: nowhere to park, no warning
+    assert warning("D88") == ("C8", "D88")
 
 
 def test_warning_icon_while_parked_on_another_stand_than_simbrief(tmp_path, monkeypatch):
@@ -874,3 +1060,75 @@ def test_without_a_real_gate_the_taxi_bar_gets_a_fitting_stand(tmp_path):
     p.state.plan = dict(p.state.plan, generated="6", arr_picked=False)    # a real gate this scenery does not have: nothing made up
     p.follow_plan()
     assert not p.sel["arr"].get("stand")
+
+
+def lists(taxiways, length=0.02, runway_extra=()):
+    """aptdata.parse of runway 36/18 (threshold 36 at lat 52, `length` degrees long) with side taxiways:
+    (name, lat of the entry, metres off the centre line of the hold point, zone runways; "" = no zone)."""
+    rows = ["100 45.00 1 1 0.25 1 3 0 36 52.0000 4.0000 0 0 2 0 0 0 18 %.4f 4.0000 0 0 2 0 0 0" % (52.0 + length)]
+    lats = sorted({52.0, 52.0 + length} | {t[1] for t in taxiways})
+    node = {lat: n for n, lat in enumerate(lats, 1)}
+    rows += ["1201 %.5f 4.0000 both %d" % (lat, n) for lat, n in node.items()]
+    rows += ["1202 %d %d twoway runway 36/18" % (node[a], node[b]) for a, b in zip(lats, lats[1:])]
+    for i, (name, lat, off, zone) in enumerate(taxiways):
+        n = 100 + 2 * i
+        deg = 1.0 / 68535.0                                             # one metre of longitude at 52 N
+        rows += ["1201 %.5f %.6f both %d" % (lat, 4.0 - off * deg, n), "1201 %.5f %.6f both %d" % (lat, 4.0 - (off + 80) * deg, n + 1),
+                 "1202 %d %d twoway taxiway_C %s" % (n + 1, n, name)] + (["1204 departure %s" % zone] if zone else [])
+        rows.append("1202 %d %d twoway taxiway_C" % (n, node[lat]))      # the unnamed last piece onto the runway
+    return aptdata.parse([r.split() for r in rows + list(runway_extra)])
+
+
+def names(a, end):
+    return [h["name"] for h in a["holds"].get(end, [])]
+
+
+def test_holding_points_only_those_of_this_runway_and_direction():
+    a = lists([("S7", 52.0005, 80, "36,18"), ("S", 52.0007, 80, "36,18"), ("S4", 52.0080, 80, "36,18"),
+               ("S1", 52.0195, 80, "36,18"), ("N", 52.0060, 80, "36,18")])
+    assert names(a, "36") == ["S7", "N", "S4"]          # S is where S7 is; N is a place of its own
+    assert names(a, "18") == ["S1"]
+    assert abs(aptdata.item(a["holds"]["36"], "S4")["left"] - 1320) <= 10
+    far = lists([("V2", 52.0005, 80, "36,18")], runway_extra=[   # a zone naming this runway, but far from it
+        "1201 52.0010 3.9300 both 900", "1201 52.0012 3.9300 both 901", "1202 900 901 twoway taxiway_C E1", "1204 departure 36"])
+    assert names(far, "36") == ["V2"]
+
+
+def test_holding_points_of_a_field_with_one_entry_stay_for_both_ends():
+    a = lists([("A", 52.0090, 80, "36,18")])
+    assert names(a, "36") == ["A"] and names(a, "18") == ["A"]
+
+
+def test_exits_in_landing_direction_and_a_saved_choice_that_is_gone():
+    a = lists([("B1", 52.0030, 80, ""), ("B2", 52.0120, 80, ""), ("B3", 52.0170, 80, "36,18")])
+    assert a["exits"]["36"] == ["B2", "B3"] and a["exits"]["18"] == ["B2", "B1"]       # B1 / B3: too soon after the threshold
+    assert aptdata.saved_choice(a, {"rwy": "36", "hp": "B9"}, "departure")["hp"] == ""
+    assert aptdata.saved_choice(a, {"rwy": "18", "hp": "B3"}, "departure")["hp"] == "B3"
+    assert aptdata.saved_choice(a, {"rwy": "36", "exit": "B1"}, "arrival")["exit"] == ""
+    assert aptdata.saved_choice("loading", {"rwy": "36", "hp": "B3"}, "departure")["hp"] == "B3"
+
+
+def test_the_sign_of_the_holding_point_stands_at_the_runway():
+    def sign(sub):
+        boxes = []
+        im = FakeImgui()
+        t = {"kind": "departure", "icao": "TEST", "total_m": 1000.0, "progress_m": 0.0, "start": {"label": "C8", "sub": "STAND"},
+             "end": {"label": "RWY 24", "sub": sub},
+             "segments": [{"name": "A", "from_m": 0.0, "to_m": 500.0}, {"name": "S4", "from_m": 500.0, "to_m": 1000.0}]}
+        im.add_rect_filled = lambda *a, **k: boxes.append(a[:4])
+        TS.draw_taxi_bar(im, t, 0)
+        return boxes[-2], boxes[-3]                         # the last one is the blue sign of the runway
+    (x0, _y0, x1, _y1), other = sign("HOLD S4")
+    (m0, _y0, m1, _y1), other2 = sign("HOLD S5")
+    assert abs((x1 - x0) - (m1 - m0)) < 0.01 and x0 > m0 + 20              # at the end of its piece instead of halfway
+    assert other == other2                                  # the other signs stay where they were
+
+
+def test_only_our_own_line_moves_the_stripes_of_the_holding_point_to_its_end(tmp_path):
+    p = plugin(tmp_path)
+    wait_airport(p, "TEST")
+    t = {"kind": "departure", "icao": "TEST", "end": {"label": "RWY 36", "sub": "HOLD A1"}}
+    holds, chosen = p.map_holds(dict(t, source="tarmacsync"), "TEST", "36")
+    assert [h[0] for h in holds] == ["A1"] and chosen == "A1"
+    assert p.map_holds(dict(t, source="tarmacpilot"), "TEST", "36") == (holds, "")      # its line runs on to the runway
+    assert p.map_holds(dict(t, kind="arrival"), "TEST", "36") == ((), "")

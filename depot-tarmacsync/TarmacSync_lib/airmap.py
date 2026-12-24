@@ -1,21 +1,24 @@
 # -*- coding: utf-8 -*-
-"""The airport map that unfolds from the taxi bar (click the aircraft).  Moved here from TarmacPilot's wayfinder.
+"""The map of the airport that unfolds from the taxi bar (click the aircraft).  Moved here from TarmacPilot's wayfinder.
 
 Everything comes from the airport's own apt.dat (the same file aptdata reads): pavement (row 110), runways (100), painted
 taxi lines (120, line types 1, 7, 51, 57), green centre line lights (101), the taxi network (1202, only when nothing is
 painted) and the stands (1300).  The blue route is the line TarmacPilot really follows (Output/TarmacPilot/taxi_line.json);
 without TarmacPilot there is no such line and none is drawn.
 
-read() is heavy and runs in a background thread; the rest is drawing in a plain X-Plane window with OpenGL."""
+build() is heavy and runs in the planner process (routeworker.py).  It gives the corners in metres, once; drawing is a plain
+X-Plane window with OpenGL, which turns, moves and zooms those corners itself: each frame only sets where the view is."""
 import json
 import math
 import os
+import re
 import time
 from array import array
-from ctypes import c_float
+from bisect import bisect_right
+from ctypes import CFUNCTYPE, c_float, c_int, c_uint, c_void_p
 from itertools import chain as joined
 
-from . import aptdata, letters
+from . import aptdata, letters, store, units
 
 try:
     import xp
@@ -27,12 +30,13 @@ KY = 110540.0
 PAINTED, GREEN = {1, 7, 51, 57}, 101
 FINE_M, COARSE_M, COARSE_FROM_M = 1.5, 8.0, 250.0   # how exact the pavement is drawn; coarse from this half range
 MIN_M, MAX_M, START_M = 20.0, 12000.0, 310.0        # half of the shortest side of the map, metres
-MAX_TRIANGLES = 3000                                # a guard for the frame rate
-MAX_STANDS = 200
+TILE_M = 1000.0                                     # the corners are kept in squares of this size: only those in view are drawn
+NAMES_AGAIN_S, NAMES_TURN, NAMES_MOVE_PX = 0.7, 10.0, 40.0      # when the names are placed again
 NEAR_M = 30.0                                       # a taxiway this close to the route line lies on it, or joins it
+TERMINAL_NEAR_M = 200.0              # stands of one terminal follow each other within this distance
 NAME_APART_PX, STAND_FROM = 220, 0.45               # the same name again after this far; stand numbers from this scale (pixels per metre)
 LOD_M = (0.0, 3.0, 8.0, 20.0, 60.0, 150.0)          # point spacing of the prepared detail levels
-POINT_PX, SAME_PX, CLICK_PX = 3.0, 2.0, 5
+POINT_PX, CLICK_PX = 3.0, 5
 HEAD_PX, FOOT_PX, SIDE_PX = 26, 25, 8               # head and foot grow with the letters
 LETTER_PX, LETTER_MIN, LETTER_MAX = 8.5, 0.8, 3.0  # height of a capital at size 1; the size follows the bar and its text setting
 ZOOM_FROM_M, ZOOM_MAX = 600.0, 1.7                  # zoomed in closer than this the names grow too
@@ -42,12 +46,13 @@ ASPHALT, UNPAVED = _hex("#6C757D") + (1.0,), _hex("#343A40") + (0.95,)
 RUNWAY, NETWORK = (0.70, 0.71, 0.76, 1.0), (0.58, 0.63, 0.72, 1.0)
 YELLOW, ROUTE, ROUTE_EDGE = _hex("#FFB323"), _hex("#0FB5E8"), _hex("#343A40") + (1.0,)
 WHITE, GREY = _hex("#EDFAFF"), _hex("#B3BCBD")
+SIGN_RUNWAY = _hex("#0F5FD6") + (0.95,)     # the runway: yellow on blue, as in the taxi bar
 SIGN, SIGN_NOW, LETTERS_NOW = _hex("#343A40") + (0.95,), YELLOW + (1.0,), _hex("#0A0F1C")      # yellow on dark grey; as in the taxi bar: the taxiway of now dark on yellow
 
 
-# ---------------------------------------------------------------- reading apt.dat (background thread)
+# ---------------------------------------------------------------- reading apt.dat (in the planner process)
 class Pause:
-    """Every Python thread in X-Plane shares one engine: work a moment, then let X-Plane run."""
+    """Only without a separate Python: every thread in X-Plane shares one engine, so work a moment, then let X-Plane run."""
 
     def __init__(self, work_s=0.0012, rest_s=0.0022):
         self.work, self.rest, self.since = work_s, rest_s, time.perf_counter()
@@ -171,67 +176,120 @@ def simplify(ring, tol):
     return out if len(out) >= 3 else list(ring)
 
 
-def triangulate(ring, pause=lambda: None):
-    """Ear clipping of a simple polygon -> [(p, q, r)]; a broken ring is finished as a fan."""
-    pts = list(ring)
-    if len(pts) < 3:
-        return []
-    if sum(a[0] * b[1] - b[0] * a[1] for a, b in zip(pts, pts[1:] + pts[:1])) < 0:
-        pts.reverse()
-    out, at, tries = [], 0, 0
-    while len(pts) > 3:
-        pause()
-        n = len(pts)
-        if tries >= n:
-            return out + [(pts[0], pts[k], pts[k + 1]) for k in range(1, n - 1)]
-        at %= n
-        a, b, c = pts[at - 1], pts[at], pts[(at + 1) % n]
-        (ax, ay), (bx, by), (cx, cy) = a, b, c
-        ear = (bx - ax) * (cy - ay) - (by - ay) * (cx - ax) > 0
-        if ear:
-            x0, x1, y0, y1 = min(ax, bx, cx), max(ax, bx, cx), min(ay, by, cy), max(ay, by, cy)
-            for q in pts:
-                px, py = q
-                if (x0 <= px <= x1 and y0 <= py <= y1 and q != a and q != b and q != c
-                        and (bx - ax) * (py - ay) - (by - ay) * (px - ax) >= 0
-                        and (cx - bx) * (py - by) - (cy - by) * (px - bx) >= 0
-                        and (ax - cx) * (py - cy) - (ay - cy) * (px - cx) >= 0):
-                    ear = False
-                    break
-        if ear:
+SEAM_M = 0.1                # a strip this far to both sides of where two pieces of asphalt meet: no hairline between them
+
+
+def fill_rings(rings, union=False, pause=lambda: None):
+    """Triangles [(p, q, r)] that fill what lies inside rings[0] and in none of the other rings (union=True: inside any
+    of the rings).  Even-odd per ring, cut into trapezoids from south to north, so a ring may cross itself or another."""
+    edges = []                                      # (south y, north y, x at the south end, dx per metre north, ring)
+    for n, ring in enumerate(rings):
+        for (ax, ay), (bx, by) in zip(ring, ring[1:] + ring[:1]):
+            if ay != by:
+                if ay > by:
+                    ax, ay, bx, by = bx, by, ax, ay
+                edges.append((ay, by, ax, (bx - ax) / (by - ay), n))
+    edges.sort()
+    levels = sorted({y for e in edges for y in e[:2]}, reverse=True)     # the lowest is taken first
+    out, active, opened, k = [], [], {}, 0
+
+    def x(i, y):
+        e = edges[i]
+        return e[2] + (y - e[0]) * e[3]
+
+    def close(pair, south, north):
+        a, b = (x(pair[0], south), south), (x(pair[1], south), south)
+        c, d = (x(pair[1], north), north), (x(pair[0], north), north)
+        if b[0] > a[0]:
             out.append((a, b, c))
-            del pts[at]
-            tries = 0
-            at = max(0, at - 1) if at % 2 else at       # not always the same corner: no long thin fans
-        else:
-            at, tries = at + 1, tries + 1
-    return out + [tuple(pts)]
+        if c[0] > d[0]:
+            out.append((a, c, d))
+
+    def seam(y):
+        """Where an ending and a beginning piece lie against each other at height y."""
+        ending = [(x(l, y), x(r, y)) for l, r in opened if (l, r) not in here]
+        for l, r in here:
+            if (l, r) in opened or not ending:
+                continue
+            west, east = x(l, y), x(r, y)
+            for w, e in ending:
+                a, b = max(w, west), min(e, east)
+                if b > a:
+                    out.extend((((a, y - SEAM_M), (b, y - SEAM_M), (b, y + SEAM_M)), ((a, y - SEAM_M), (b, y + SEAM_M), (a, y + SEAM_M))))
+
+    y0 = levels.pop() if levels else 0.0
+    while levels:
+        pause()
+        y1 = levels.pop()
+        active = [i for i in active if edges[i][1] > y0]
+        while k < len(edges) and edges[k][0] <= y0:
+            active.append(k)
+            k += 1
+        half = (y0 + y1) / 2.0
+        active.sort(key=lambda i: edges[i][2] + (half - edges[i][0]) * edges[i][3])
+        cut = y1                                    # the lowest place in this strip where two edges cross
+        for i, j in zip(active, active[1:]):
+            low, high = x(i, y0) - x(j, y0), x(i, y1) - x(j, y1)
+            if low > 1e-6 or high > 1e-6:
+                y = y0 + (y1 - y0) * low / (low - high)
+                if y0 + 1e-4 < y < min(cut, y1 - 1e-4):
+                    cut = y
+        if cut < y1:
+            levels += [y1, cut]
+            continue
+        inside, here, left = set(), {}, None
+        for i in active:
+            inside ^= {edges[i][4]}
+            filled = bool(inside) if union else len(inside) == 1 and 0 in inside
+            if filled and left is None:
+                left = i
+            elif not filled and left is not None:
+                here[left, i] = opened.get((left, i), y0)       # between the same two edges: one trapezoid goes on
+                left = None
+        for pair, south in opened.items():
+            if pair not in here:
+                close(pair, south, y0)
+        if not union:
+            seam(y0)
+        opened, y0 = here, y1
+    for pair, south in opened.items():
+        close(pair, south, y0)
+    return out
 
 
-def _boxed(tris):
-    return [(min(p[0] for p in t), min(p[1] for p in t), max(p[0] for p in t), max(p[1] for p in t), t) for t in tris]
+def tiles(groups, size=TILE_M):
+    """Groups of points (triangles, or the two ends of a piece) -> [(x0, y0, x1, y1, flat array)] per square of the airport."""
+    cells = {}
+    for g in groups:
+        cell = cells.setdefault((int(g[0][0] // size), int(g[0][1] // size)), [])
+        cell.extend(joined.from_iterable(g))
+    out = []
+    for flat in cells.values():
+        xs, ys = flat[0::2], flat[1::2]
+        out.append((min(xs), min(ys), max(xs), max(ys), array("f", flat)))
+    return out
 
 
-def read(root, airport):
-    """The map of an airport that aptdata has read, or None: everything in metres east / north of its centre."""
+def build(root, airport, pause=lambda: None):
+    """The map of an airport that aptdata has read, or None: plain data, everything in metres east / north of its centre."""
     mid = aptdata.centre(airport)
-    rows = aptdata.find_block(airport["source"], airport["icao"]) if mid else None
+    rows = None
+    if mid:
+        found = aptdata.locate(airport["source"], airport["icao"], store.folder(root), airport.get("at"))
+        rows = aptdata.rows_of(found[0]) if found else None
     if rows is None:
         return None
-    pause = Pause()
-    lat0, lon0 = mid
-    kx = 111320.0 * math.cos(math.radians(lat0))
-    proj = lambda lat, lon: ((lon - lon0) * kx, (lat - lat0) * KY)
+    proj = projection(mid)
     polys, lines = features(rows, proj, pause)
     layers = {}
     for name, tol in (("fine", FINE_M), ("coarse", COARSE_M)):
-        layers[name] = []
+        asphalt, unpaved = [], []
         for rings in polys:
-            outer = simplify(rings[0], tol)
-            xs, ys = [p[0] for p in outer], [p[1] for p in outer]
-            holes = [t for r in rings[1:] for t in triangulate(simplify(r, tol), pause)]
-            layers[name].append(((min(xs), min(ys), max(xs), max(ys)), _boxed(triangulate(outer, pause)), _boxed(holes)))
+            thin = [simplify(r, tol) for r in rings]
+            asphalt += fill_rings(thin, pause=pause)
+            unpaved += fill_rings(thin[1:], True, pause)
             pause()
+        layers[name] = (tiles(asphalt), tiles(unpaved))
     runways = []
     for q in rows:
         if q[0] == "100" and len(q) >= 20:
@@ -240,15 +298,55 @@ def read(root, airport):
             except ValueError:
                 pass
     network = [] if lines else [[proj(e[1], e[2]), proj(e[3], e[4])] for e in airport.get("taxi_edges") or ()]
-    out = {"icao": airport["icao"], "proj": proj, "layers": layers, "runways": runways,
-           "lines": Lines(lines), "network": Lines(network), "stands": [proj(s["lat"], s["lon"]) for s in airport["stands"]],
+    out = {"icao": airport["icao"], "mid": mid, "layers": layers, "runways": runways,
+           "stands": [proj(s["lat"], s["lon"]) for s in airport["stands"]],
            "stand_names": [stand_number(s["name"]) for s in airport["stands"]],
+           "stand_keys": [terminal_key(s["name"]) for s in airport["stands"]],
            "edges": [(e[0], proj(e[1], e[2]), proj(e[3], e[4])) for e in airport.get("taxi_edges") or ()],
            "ends": [(r["name"], proj(r["lat"], r["lon"])) for r in airport["runways"]]}
-    for step in LOD_M:                              # prepared here, not while drawing
-        out["lines"].level(step)
-        pause()
+    for key, found in (("lines", lines), ("network", network)):
+        kept = Lines(found)
+        out[key] = {}
+        for step in LOD_M:                          # every detail level prepared here, not while drawing
+            out[key][step] = tiles(kept.pieces(step))
+            pause()
     return out
+
+
+def projection(mid):
+    lat0, lon0 = mid
+    kx = 111320.0 * math.cos(math.radians(lat0))
+    return lambda lat, lon: ((lon - lon0) * kx, (lat - lat0) * KY)
+
+
+MAP_LAYERS = 2              # raise when the layers are made or drawn differently: an older map is then never shown
+
+
+def _made_from(airport):
+    return [airport.get("signature"), MAP_LAYERS, store.code("airmap.py", "aptdata.py")]
+
+
+def keep(root, airport, data):
+    store.save(root, airport["icao"], "map", _made_from(airport), data)
+
+
+def kept(root, airport):
+    """(the saved map of this airport, True when it is of this code) or (None, False).  One made by an older version of
+    this code, from the same apt.dat, is good enough to show while it is made again."""
+    found = store.load(root, airport.get("icao"), "map")
+    if not found or list(found[0][:2]) != _made_from(airport)[:2]:
+        return None, False
+    return found[1], found[0] == _made_from(airport)
+
+
+def ready(data):
+    """What build() gave, ready to draw in this Python."""
+    return data and dict(data, proj=projection(data["mid"]))
+
+
+def read(root, airport):
+    """build() and ready() in one (the planner process does the first, X-Plane the second)."""
+    return ready(build(root, airport, Pause()))
 
 
 def stand_number(name):
@@ -257,10 +355,57 @@ def stand_number(name):
     return next((w for w in reversed(words) if any(ch.isdigit() for ch in w)), words[-1] if words else "")[:6]
 
 
-def route_names(data, lines, names, runway, options=()):
+def terminal_key(name):
+    """What the stands of one terminal or pier have in common: 'C8' -> C, 'T4 19' -> T4, 'Gate 512' -> 5 (its hundreds)."""
+    number = stand_number(name)
+    words = [w.upper() for w in str(name).split() if w != number and w.upper() not in ("GATE", "STAND", "RAMP", "PARKING")]
+    letters_, digits = re.match(r"([A-Za-z]*)(\d*)", number).groups()
+    return " ".join(words + [letters_.upper() or (digits[0] if len(digits) == 3 else "")]).strip()
+
+
+def own_terminal(stands, at):
+    """Of [(number, point, terminal_key)] only (number, point) of the terminal the aircraft is at: the nearest stand and
+    those with the same key that follow on from it.  No stand near: none."""
+    near = min(stands, key=lambda s: math.hypot(s[1][0] - at[0], s[1][1] - at[1]), default=None)
+    if near is None or math.hypot(near[1][0] - at[0], near[1][1] - at[1]) > TERMINAL_NEAR_M:
+        return []
+    left, queue, out = [s for s in stands if s is not near and s[2] == near[2]], [near], []
+    while queue:
+        s = queue.pop()
+        out.append(s[:2])
+        joins = [q for q in left if math.hypot(q[1][0] - s[1][0], q[1][1] - s[1][1]) <= TERMINAL_NEAR_M]
+        left = [q for q in left if q not in joins]
+        queue += joins
+    return out
+
+
+HOLD_OWN_M = 400.0                      # a name of a holding point is not written again on its taxiway nearer than this
+STRIPE_PX, STRIPE_APART_PX = 7.0, 2.5   # the two red stripes of a holding point: half their length, half the space between
+STRIPES = _hex("#FF3B30") + (1.0,)
+
+
+def across(edges, name, p):
+    """The unit vector along the taxiway at the holding point p: of the nearest piece, its own name first."""
+    best = None
+    for n, a, b in edges:
+        dx, dy = b[0] - a[0], b[1] - a[1]
+        long = math.hypot(dx, dy)
+        if long < 0.5:
+            continue
+        f = max(0.0, min(1.0, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / (long * long)))
+        off = math.hypot(a[0] + f * dx - p[0], a[1] + f * dy - p[1]) + (0.0 if n.upper() == name else 15.0)
+        if best is None or off < best[0]:
+            best = off, (dx / long, dy / long)
+    return best[1] if best else (0.0, 1.0)
+
+
+def route_names(data, lines, names, runway, options=(), holds=None):
     """[(name, point, kind)] worth reading on this route, the most important first: its runway, its taxiways (names, as in the
     taxi bar) and the taxiways that join it, the other ways one could go; those at the junction itself.
-    options = the ways TarmacPilot gave in a list of the taxi bar: also when they start a little farther away."""
+    options = the ways TarmacPilot gave in a list of the taxi bar: also when they start a little farther away.
+    holds = {name: point}: the holding points of this runway; their names stand there, near the runway, not halfway their taxiway."""
+    holds = holds or {}
+    here = lambda q: q[1].upper() in holds and math.dist(q[2], holds[q[1].upper()]) < HOLD_OWN_M
     ends = [(n, p, "runway") for n, p in data["ends"] if n == runway]
     names = {n.upper() for n in names if n}
     cells = {(int(x // NEAR_M) + i, int(y // NEAR_M) + j) for x, y in joined.from_iterable(lines) for i in (-1, 0, 1) for j in (-1, 0, 1)}
@@ -276,20 +421,43 @@ def route_names(data, lines, names, runway, options=()):
                 a, b = b, a
             f = min(0.5, 60.0 / max(length, 1.0))
             other.append((-length, name, (a[0] + f * (b[0] - a[0]), a[1] + f * (b[1] - a[1])), "side"))
-    for name in {n.upper() for n in options} - names - {q[1].upper() for q in other}:
+    for name in {n.upper() for n in options} - names - set(holds) - {q[1].upper() for q in other}:
         way = [p for line in lines for p in line[::5]]
         found = [(min(math.hypot(p[0] - q[0], p[1] - q[1]) for q in way), p) for n, a, b in data["edges"] if n.upper() == name for p in (a, b)] if way else []
         if found:
             other.insert(0, (-1e9, name, min(found)[1], "side"))
-    return ends + [q[1:] for q in sorted(own)] + [q[1:] for q in sorted(other)]
+    return (ends + [(n, p, "hold") for n, p in holds.items()] + [q[1:] for q in sorted(own) if not here(q)]
+            + [q[1:] for q in sorted(other) if not here(q)])
+
+
+RUNWAY_STEPS, RUNWAY_EDGE_PX = 60, 24       # the runway sign: places tried along the runway, room to the edge of the map
 
 
 def sign_half(high):
     return 0.9 * high
 
 
-def place_names(view, names, stands, width, aircraft, high=LETTER_PX):
-    """[(text, x, y, half width, kind)] that fit in the view without covering each other or the aircraft; high = of a capital."""
+def other_end(name):
+    """The name of the same runway from the other side: 24 -> 06, 18L -> 36R; "" when it is no runway number."""
+    number, side = name.rstrip("LRC"), name[len(name.rstrip("LRC")):]
+    if not number.isdigit():
+        return ""
+    return "%02d%s" % ((int(number) + 17) % 36 + 1, {"L": "R", "R": "L"}.get(side, side))
+
+
+def along_runway(view, p, q):
+    """The first point of the runway from its start p to its other end q that is in the view, else p: its sign stays on the map."""
+    for i in range(RUNWAY_STEPS + 1):
+        f = i / float(RUNWAY_STEPS)
+        at = (p[0] + f * (q[0] - p[0]), p[1] + f * (q[1] - p[1]))
+        if view.inside(view.point(at), RUNWAY_EDGE_PX):
+            return at
+    return p
+
+
+def place_names(view, names, stands, width, aircraft, high=LETTER_PX, beside=()):
+    """[(text, x, y, half width, kind, the point on the ground)] that fit in the view without covering each other or the aircraft; high = of a capital.
+    beside = the points with something to see (the stripes of a holding point): the name stands next to it, not on it."""
     tall = sign_half(high)
     r = aircraft[2] if len(aircraft) > 2 else 20.0
     out, boxes, at = [], [(aircraft[0] - r, aircraft[1] - r, aircraft[0] + r, aircraft[1] + r)], {}
@@ -303,17 +471,19 @@ def place_names(view, names, stands, width, aircraft, high=LETTER_PX):
         if any(box[0] < q[2] and q[0] < box[2] and box[1] < q[3] and q[1] < box[3] for q in boxes):
             return False
         boxes.append(box)
-        out.append((text, x, y, w, kind))
+        out.append((text, x, y, w, kind, spot))
         at.setdefault(text, []).append((x, y))
         return True
     for text, p, kind in names:
-        x, y = view.point(p)
+        x, y, spot = *view.point(p), p
         if view.inside((x, y)) and all(math.hypot(x - i, y - j) > NAME_APART_PX for i, j in at.get(text, ())):
-            if not put(text, x, y, kind) and math.hypot(x - aircraft[0], y - aircraft[1]) < 2.0 * r:
+            dx, dy = width(text) / 2.0 + 0.5 * high + STRIPE_PX + 4, tall + STRIPE_PX + 4
+            ways = ((dx, 0), (-dx, 0), (0, dy), (0, -dy)) if p in beside else ((0, 0),)
+            if not any(put(text, x + i, y + j, kind) for i, j in ways) and math.hypot(x - aircraft[0], y - aircraft[1]) < 2.0 * r:
                 put(text, aircraft[0] + r + width(text) / 2.0 + 0.5 * high + 2, y, kind)       # beside the aircraft that stands on it
     if view.scale >= STAND_FROM:
         for text, p in stands:
-            x, y = view.point(p)
+            x, y, spot = *view.point(p), p
             if len(out) < 120 and view.inside((x, y)):
                 put(text, x, y + tall + 3, "stand")
     return out
@@ -331,24 +501,6 @@ def read_line(root):
 
 
 # ---------------------------------------------------------------- geometry
-def clip_line(x1, y1, x2, y2, xmin, ymin, xmax, ymax):
-    """The part of a line inside the rectangle (Liang-Barsky), or None."""
-    dx, dy = x2 - x1, y2 - y1
-    t0, t1 = 0.0, 1.0
-    for p, q in ((-dx, x1 - xmin), (dx, xmax - x1), (-dy, y1 - ymin), (dy, ymax - y1)):
-        if abs(p) < 1e-12:
-            if q < 0:
-                return None
-            continue
-        if p < 0:
-            t0 = max(t0, q / p)
-        else:
-            t1 = min(t1, q / p)
-        if t0 > t1:
-            return None
-    return x1 + t0 * dx, y1 + t0 * dy, x1 + t1 * dx, y1 + t1 * dy
-
-
 def clip_poly(pts, bounds):
     """A convex polygon cut to (left, bottom, right, top) (Sutherland-Hodgman)."""
     for axis, limit, sign in ((0, bounds[0], 1.0), (0, bounds[2], -1.0), (1, bounds[1], 1.0), (1, bounds[3], -1.0)):
@@ -370,7 +522,7 @@ class View:
     """What the map shows: the point in the middle, pixels per metre, the heading that is up, and the drawing area."""
 
     def __init__(self, at, heading, half_m, bounds):
-        self.at, self.bounds = at, bounds
+        self.at, self.bounds, self.heading = at, bounds, heading
         self.scale = min(bounds[2] - bounds[0], bounds[3] - bounds[1]) / (2.0 * half_m)
         h = math.radians(heading)
         self.cs, self.sn = math.cos(h) * self.scale, math.sin(h) * self.scale
@@ -395,15 +547,15 @@ def pan(sx, sy, scale, heading):
     return rx * c + ry * s, -rx * s + ry * c
 
 
-def fit(lines, at, heading, width, height, margin=1.16):
+def fit(lines, at, heading, width, height, margin=1.16, low=80.0, high=MAX_M):
     """The half range that shows the whole route with the aircraft in the middle."""
-    small, half = max(1.0, min(width, height)), 80.0
+    small, half = max(1.0, min(width, height)), low
     h = math.radians(heading)
     c, s = math.cos(h), math.sin(h)
     for p in joined.from_iterable(lines):
         dx, dy = p[0] - at[0], p[1] - at[1]
         half = max(half, abs(dx * c - dy * s) * small / max(1.0, width) * margin, abs(dx * s + dy * c) * small / max(1.0, height) * margin)
-    return min(half, MAX_M)
+    return min(half, high)
 
 
 class Lines:
@@ -427,79 +579,9 @@ class Lines:
             self.levels[step] = got
         return got
 
-    def screen(self, view, same=None):
-        """The ends of all pieces in view, on the screen.  same = pieces on the same dots of this size are drawn once."""
-        out, seen = [], set()
-        vx, vy = view.at
-        cx, cy = view.mid
-        cs, sn = view.cs, view.sn
-        left, low, right, high = view.box
-        xmin, ymin, xmax, ymax = view.bounds
-        for x0, y0, x1, y1, pts in self.level(POINT_PX / max(view.scale, 1e-6)):
-            if x1 < left or x0 > right or y1 < low or y0 > high:
-                continue
-            px = py = None
-            last = len(pts) - 1
-            for k, (ex, ey) in enumerate(pts):
-                dx, dy = ex - vx, ey - vy
-                qx, qy = cx + dx * cs - dy * sn, cy + dx * sn + dy * cs
-                if px is None:
-                    px, py = qx, qy
-                    continue
-                if k < last and -POINT_PX < qx - px < POINT_PX and -POINT_PX < qy - py < POINT_PX:
-                    continue
-                piece = (px, py, qx, qy)
-                px, py = qx, qy
-                if not (xmin <= piece[0] <= xmax and ymin <= piece[1] <= ymax and xmin <= qx <= xmax and ymin <= qy <= ymax):
-                    piece = clip_line(*(piece + (xmin, ymin, xmax, ymax)))
-                    if piece is None:
-                        continue
-                if same:
-                    a, b = (int(piece[0] // same), int(piece[1] // same)), (int(piece[2] // same), int(piece[3] // same))
-                    key = (a, b) if a < b else (b, a)
-                    if a == b or key in seen:
-                        continue
-                    seen.add(key)
-                out.append(piece[:2])
-                out.append(piece[2:])
-        return out
-
-
-def pavement(layers, view):
-    """[(colour, triangle corners on the screen)]: the asphalt, and on it the unpaved islands."""
-    vx, vy = view.at
-    cx, cy = view.mid
-    cs, sn, scale = view.cs, view.sn, view.scale
-    left, low, right, high = view.box
-    xmin, ymin, xmax, ymax = view.bounds
-    seen = [L for L in layers if L[0][2] >= left and L[0][0] <= right and L[0][3] >= low and L[0][1] <= high]
-    out, budget = [], MAX_TRIANGLES
-    for which, color in ((1, ASPHALT), (2, UNPAVED)):
-        verts = []
-        for L in seen:
-            for x0, y0, x1, y1, tri in L[which]:
-                if x1 < left or x0 > right or y1 < low or y0 > high or ((x1 - x0) * scale < 1.5 and (y1 - y0) * scale < 1.5):
-                    continue
-                pts = []
-                for ex, ey in tri:
-                    dx, dy = ex - vx, ey - vy
-                    pts.append((cx + dx * cs - dy * sn, cy + dx * sn + dy * cs))
-                (ax, ay), (bx, by), (ex, ey) = pts
-                if ((ax < xmin and bx < xmin and ex < xmin) or (ax > xmax and bx > xmax and ex > xmax)
-                        or (ay < ymin and by < ymin and ey < ymin) or (ay > ymax and by > ymax and ey > ymax)):
-                    continue
-                if budget <= 0:
-                    break
-                budget -= 1
-                if (xmin <= ax <= xmax and xmin <= bx <= xmax and xmin <= ex <= xmax
-                        and ymin <= ay <= ymax and ymin <= by <= ymax and ymin <= ey <= ymax):
-                    verts += pts
-                    continue
-                pts = clip_poly(pts, view.bounds)
-                for k in range(1, len(pts) - 1):
-                    verts += (pts[0], pts[k], pts[k + 1])
-        out.append((color, verts))
-    return out
+    def pieces(self, spacing):
+        """The two ends of every piece at this detail level."""
+        return [(a, b) for x0, y0, x1, y1, pts in self.level(spacing) for a, b in zip(pts, pts[1:])]
 
 
 # the aircraft of the house style (TarmacXP view_any_aircraft.svg), nose up, the right half mirrored; convex pieces
@@ -536,6 +618,48 @@ def _packed(verts):
     return flat, (c_float * len(flat)).from_buffer(flat), len(flat) // 2
 
 
+def native_box(refs, bounds):
+    """(x, y, width, height) in screen pixels of an area given in window units, for glScissor; as XPPython3's own windows do."""
+    model, project, port = [0.0] * 16, [0.0] * 16, [0] * 4
+    xp.getDatavf(refs[0], model, 0, 16)
+    xp.getDatavf(refs[1], project, 0, 16)
+    xp.getDatavi(refs[2], port, 0, 4)
+
+    def native(x, y):                               # written out: the bars ask this every frame
+        ex, ey, ez, ew = (model[i] * x + model[4 + i] * y + model[12 + i] for i in (0, 1, 2, 3))
+        nx = project[0] * ex + project[4] * ey + project[8] * ez + project[12] * ew
+        ny = project[1] * ex + project[5] * ey + project[9] * ez + project[13] * ew
+        return (nx * 0.5 + 0.5) * port[2] + port[0], (ny * 0.5 + 0.5) * port[3] + port[1]
+    (x0, y0), (x1, y1) = native(bounds[0], bounds[1]), native(bounds[2], bounds[3])
+    left, low = round(min(x0, x1)), round(min(y0, y1))
+    return left, low, round(max(x0, x1)) - left, round(max(y0, y1)) - low
+
+
+QUICK = {"glVertexPointer": (c_int, c_uint, c_int, c_void_p), "glDrawArrays": (c_uint, c_int, c_int), "glColor4f": (c_float,) * 4,
+         "glLineWidth": (c_float,), "glPushMatrix": (), "glPopMatrix": (), "glTranslatef": (c_float,) * 3, "glRotatef": (c_float,) * 4,
+         "glScalef": (c_float,) * 3, "glPointSize": (c_float,), "glEnable": (c_uint,), "glDisable": (c_uint,),
+         "glColorPointer": (c_int, c_uint, c_int, c_void_p), "glScissor": (c_int,) * 4, "glMatrixMode": (c_uint,),
+         "glEnableClientState": (c_uint,), "glDisableClientState": (c_uint,), "glPushAttrib": (c_uint,), "glPopAttrib": (),
+         "glPushClientAttrib": (c_uint,), "glPopClientAttrib": ()}
+
+
+class Quick:
+    """The GL calls made many times a frame, straight into the library PyOpenGL loaded: PyOpenGL asks for an error after
+    every call, which costs far more than the call itself.  Without that library (and for all other calls): PyOpenGL."""
+
+    def __init__(self, GL):
+        self.GL = GL
+        try:
+            from OpenGL import platform
+            found = {n: CFUNCTYPE(None, *kinds)((n, platform.PLATFORM.GL)) for n, kinds in QUICK.items()}
+        except Exception:                           # noqa - then as before
+            found = {}
+        self.__dict__.update(found)
+
+    def __getattr__(self, name):
+        return getattr(self.GL, name)
+
+
 def _draw(GL, mode, packed):
     if packed[2]:
         GL.glVertexPointer(2, GL.GL_FLOAT, 0, packed[1])
@@ -543,16 +667,21 @@ def _draw(GL, mode, packed):
 
 
 class MapWindow:
-    """The window under the taxi bar.  data = read(); here() -> (lat, lon, heading); remember(half_m) saves the zoom."""
+    """The window under a bar.  data = read(); here() -> (lat, lon, heading); remember(half_m) saves the zoom."""
+    low, high = MIN_M, MAX_M                        # as far as one zooms in and out (half of the shortest side)
 
     def __init__(self, geo, here, remember, half_m=None, opacity=lambda: 92, size=lambda: 1.0):
         self.here, self.remember, self.opacity, self.size = here, remember, opacity, size
         self.half, self.auto = half_m or START_M, half_m is None
         self.data, self.text = None, "Reading the airport..."
-        self.route, self.route_lines, self.route_end = None, [], None
+        self.weather, self.foot = (), (None, None)      # the weather lines, longest first; the footer as laid out
+        self.route, self.route_lines, self.route_end, self.holds, self.stripes = None, [], None, {}, []
         self.moved, self.drag, self.now = (0.0, 0.0), None, (1.0, 0.0)
         self.key, self.ready, self.failed = None, None, False
         self.names, self.current = [], ""
+        self.packed, self.route_flat = {}, None     # the arrays of the airport (made once), and of the route line
+        self.quick = None
+        self.refs = [xp.findDataRef("sim/graphics/view/" + n) for n in ("modelview_matrix", "projection_matrix", "viewport")]
         self.id = xp.createWindowEx(*geo, 1, self.draw, self.click, None, lambda *a: xp.CursorArrow, self.wheel, None,
                                     xp.WindowDecorationNone, xp.WindowLayerFlightOverlay, None)     # as the bar: the list lies on top
 
@@ -565,19 +694,26 @@ class MapWindow:
         if tuple(xp.getWindowGeometry(self.id)) != tuple(geo):
             xp.setWindowGeometry(self.id, *geo)
 
-    def show(self, data, line, names=(), runway="", options=(), current=""):
-        """Once a second: the airport, TarmacPilot's route line (None = no line), the taxiways on the bar, the yellow one and the runway."""
+    def show(self, data, line, names=(), runway="", options=(), current="", holds=(), hold=""):
+        """Once a second: the airport, TarmacPilot's route line (None = no line), the taxiways on the bar, the yellow one and the runway.
+        holds = ((name, lat, lon), ...) the holding points of that runway, hold = the one of this route: where the line ends."""
         if current.upper() != self.current:
             self.current, self.key = current.upper(), None
         if data is not self.data:
-            self.data, self.key, self.route = data, None, None
-        mark = (id(line), id(data), tuple(names), runway, tuple(options))
+            self.data, self.key, self.route, self.packed = data, None, None, {}
+        mark = (id(line), id(data), tuple(names), runway, tuple(options), tuple(holds), hold)
         if data is not None and mark != self.route:
             again = self.route is not None and self.route[:2] == mark[:2]
             self.route, self.key = mark, None
             pts = [[data["proj"](*p) for p in part] for part in (line or {}).get("lines") or () if len(part) > 1]
             self.route_lines, self.route_end = Lines(pts), pts[-1][-1] if pts else None
-            self.names = route_names(data, pts, names, runway, options)
+            flat = self.route_lines.pieces(0.0)
+            self.route_flat = _packed(joined.from_iterable(flat)) if flat else None
+            self.holds = {n.upper(): data["proj"](lat, lon) for n, lat, lon in holds}
+            if hold and self.route_end and math.dist(self.holds.get(hold.upper(), self.route_end), self.route_end) < HOLD_OWN_M:
+                self.holds[hold.upper()] = self.route_end
+            self.stripes = [(p, across(data["edges"], n, p)) for n, p in self.holds.items()]
+            self.names = route_names(data, pts, names, runway, options, self.holds)
             if pts and self.auto and not again:
                 l, t, r, b = xp.getWindowGeometry(self.id)
                 lat, lon, hdg = self.here()
@@ -596,38 +732,53 @@ class MapWindow:
 
     def signs(self):
         """The names, the taxiway that is yellow in the taxi bar first: it always gets its place."""
-        now = [(n, p, "now") for n, p, kind in self.names if kind == "route" and n.upper() == self.current]
-        return now + [q for q in self.names if q[2] != "route" or q[0].upper() != self.current]
+        now = [(n, p, "now") for n, p, kind in self.names if kind in ("route", "hold") and n.upper() == self.current]
+        return now + [q for q in self.names if q[2] not in ("route", "hold") or q[0].upper() != self.current]
+
+    def stands_here(self):
+        """The stand numbers worth showing: those of the terminal the aircraft is at."""
+        d = self.data
+        lat, lon, _heading = self.here()
+        return own_terminal(list(zip(d["stand_names"], d["stands"], d["stand_keys"])), d["proj"](lat, lon))
 
     # -- drawing
-    def prepare(self, view, aircraft):
-        """All corners on the screen: computed again only when the picture moves 2 pixels or turns 1 degree."""
+    def place_labels(self, view, aircraft):
+        """Which names, and where against their point on the ground; their corners are made here, round (0, 0)."""
         d, high = self.data, self.name_high()
-        stands = [q for q in (view.point(p) for p in d["stands"]) if view.inside(q, 3)] if self.half <= 1500 else []
-        out = {"pavement": [(c, _packed(v)) for c, v in pavement(d["layers"]["fine" if self.half <= COARSE_FROM_M else "coarse"], view)]}
-        out["runways"] = [(max(3.0, min(60.0, w * view.scale)), clip_line(*(view.point(a) + view.point(b) + tuple(view.bounds))))
-                          for a, b, w in d["runways"]]
-        out["network"] = _packed(d["network"].screen(view))
-        out["lines"] = _packed(d["lines"].screen(view, SAME_PX))
-        out["route"] = _packed(self.route_lines.screen(view)) if self.route_lines else None
-        out["stands"] = _packed(stands[:MAX_STANDS])
-        out["names"] = place_names(view, self.signs(), zip(d["stand_names"], d["stands"]) if view.scale >= STAND_FROM else (), lambda t: letters.width(t, high), aircraft, high)
-        out["signs"] = []
-        for color, kinds in ((SIGN, ("route", "side", "runway")), (SIGN_NOW, ("now",))):
-            verts = []
-            for _, x, y, w, kind in out["names"]:
-                if kind in kinds:
-                    l, r, lo, hi = x - w, x + w, y - sign_half(high), y + sign_half(high)
-                    verts += [(l, lo), (r, lo), (r, hi), (l, lo), (r, hi), (l, hi)]
-            out["signs"].append((color, _packed(verts)))
-        out["letters"], out["high"] = [], high
-        for color, kinds in ((YELLOW, ("route", "side", "runway")), (LETTERS_NOW, ("now",)), (WHITE, ("stand",))):
-            verts = []
-            for text, x, y, w, kind in out["names"]:
-                if kind in kinds:
-                    verts += letters.lines(text, x - w + 0.5 * high, y - high / 2.0, high)
-            out["letters"].append((color, _packed(verts)))
-        return out
+        ends = {n: p for n, p in d["ends"]}
+        signs = [(n, along_runway(view, p, ends[other_end(n)]), kind) if kind == "runway" and other_end(n) in ends else (n, p, kind)
+                 for n, p, kind in self.signs()]
+        found = place_names(view, signs, self.stands_here() if view.scale >= STAND_FROM else (),
+                            lambda t: letters.width(t, high), aircraft, high, set(self.holds.values()))
+        tall, out = sign_half(high), []
+        for text, x, y, w, kind, p in found:
+            px, py = view.point(p)
+            sign = None if kind == "stand" else _packed([(-w, -tall), (w, -tall), (w, tall), (-w, -tall), (w, tall), (-w, tall)])
+            out.append((p, x - px, y - py, w, kind, sign, _packed(letters.lines(text, 0.5 * high - w, -high / 2.0, high))))
+        return out, high, tall
+
+    def labels(self, view, aircraft):
+        """The placed names.  Placed again after a zoom or another route, and now and then while the picture moves; in
+        between they move along with the ground, upright."""
+        now, key = time.monotonic(), (self.half, view.bounds, self.grown())
+        again = self.key is None or self.key != key
+        if not again:
+            at, heading, since = self.placed
+            moved = math.hypot(view.at[0] - at[0], view.at[1] - at[1]) * view.scale
+            turned = abs((view.heading - heading + 180.0) % 360.0 - 180.0)
+            again = moved > NAMES_MOVE_PX or turned > NAMES_TURN or (now - since > NAMES_AGAIN_S and (moved > 1.0 or turned > 1.0))
+        if again:
+            self.ready, self.key, self.placed = self.place_labels(view, aircraft), key, (view.at, view.heading, now)
+        return self.ready
+
+    def arrays(self, key, step):
+        """The squares of one kind with their C arrays, made the first time."""
+        got = self.packed.get((key, step))
+        if got is None:
+            found = self.data["layers"][step] if key == "layers" else (self.data[key][step],)
+            got = self.packed[(key, step)] = [[(x0, y0, x1, y1, (flat, (c_float * len(flat)).from_buffer(flat), len(flat) // 2))
+                                               for x0, y0, x1, y1, flat in part] for part in found]
+        return got
 
     def draw(self, wid, ref):
         if self.failed:
@@ -640,6 +791,9 @@ class MapWindow:
 
     def paint(self, wid):
         from OpenGL import GL
+        if self.quick is None or self.quick.GL is not GL:
+            self.quick = Quick(GL)
+        GL = self.quick
         left, top, right, bottom = xp.getWindowGeometry(wid)
         k = self.grown()
         xp.setGraphicsState(0, 0, 0, 0, 1, 0, 0)
@@ -675,53 +829,133 @@ class MapWindow:
         self.write(GL, _packed(letters.lines(self.data["icao"] if self.data is not None else self.text, left + 10, top - 8 * k - high, high)), GREY, high)
         if self.data is not None:
             y = top - 8 * k - high
-            self.write(GL, _packed(letters.lines("[+]", right - 60 * k, y, high) + letters.lines("[-]", right - 30 * k, y, high)
-                                   + letters.lines("%d m" % int(self.half), left + 10, bottom + 8 * k, high)), WHITE, high)
+            self.write(GL, _packed(letters.lines("[+]", right - 60 * k, y, high) + letters.lines("[-]", right - 30 * k, y, high)),
+                       WHITE, high)
+            self.write(GL, self.footer(left, right, bottom, k, high), WHITE, high)
+
+    def scale_text(self):
+        return units.distance(int(self.half), 1, down=True)
+
+    def footer(self, left, right, bottom, k, high):
+        """The weather at the bottom left, the scale at the bottom right; laid out only when something changed."""
+        scale = self.scale_text()
+        key = (scale, self.weather, left, right, bottom, k)
+        if self.foot[0] != key:
+            at = right - 10 - letters.width(scale, high)
+            found = letters.lines(scale, at, bottom + 8 * k, high)
+            room = at - (left + 10) - 2 * high          # never over the scale
+            line = next((t for t in self.weather if letters.width(t, high) <= room), "")
+            if line:
+                found = found + letters.lines(line, left + 10, bottom + 8 * k, high)
+            self.foot = key, _packed(found)
+        return self.foot[1]
 
     def paint_map(self, GL, bounds):
         lat, lon, heading = self.here()
         x, y = self.data["proj"](lat, lon)
         view = View((x + self.moved[0], y + self.moved[1]), heading, self.half, bounds)
         self.now = (view.scale, heading)
-        key = (round(view.at[0] * view.scale / 2.0), round(view.at[1] * view.scale / 2.0), round(heading), self.half, bounds, self.grown())
-        if key != self.key:
-            self.ready, self.key = self.prepare(view, view.point((x, y)) + (self.aircraft_size(view.scale),)), key
-        got = self.ready
-        for color, verts in got["pavement"]:
-            GL.glColor4f(*color)
-            _draw(GL, GL.GL_TRIANGLES, verts)
+        at = view.point((x, y))
+        names, high, tall = self.labels(view, at + (self.aircraft_size(view.scale),))
+        GL.glPushAttrib(GL.GL_ENABLE_BIT | GL.GL_SCISSOR_BIT | GL.GL_TRANSFORM_BIT)    # all put back below
+        try:
+            GL.glEnable(GL.GL_SCISSOR_TEST)
+            GL.glScissor(*native_box(self.refs, bounds))            # nothing outside the map area
+            GL.glMatrixMode(GL.GL_MODELVIEW)
+            self.paint_ground(GL, view)
+            self.paint_names(GL, view, names, high, tall)
+            GL.glColor4f(*(WHITE + (1.0,)))
+            _draw(GL, GL.GL_TRIANGLES, _packed(aircraft_marks(at[0], at[1], self.aircraft_size(view.scale), bounds)))
+        finally:
+            GL.glPopAttrib()
 
-        def lines(verts, color, width):
+    def turn(self, GL, view):
+        """OpenGL from here on in metres on the ground: moved, turned and scaled as the view."""
+        GL.glTranslatef(view.mid[0], view.mid[1], 0.0)
+        GL.glRotatef(view.heading, 0.0, 0.0, 1.0)
+        GL.glScalef(view.scale, view.scale, 1.0)
+        GL.glTranslatef(-view.at[0], -view.at[1], 0.0)
+
+    def paint_ground(self, GL, view):
+        """Everything that is fixed on the airport: the corners stay in metres, OpenGL moves, turns and scales them."""
+        left, low, right, high = view.box
+
+        def squares(part, mode):
+            for x0, y0, x1, y1, packed in part:
+                if x1 >= left and x0 <= right and y1 >= low and y0 <= high:
+                    _draw(GL, mode, packed)
+
+        def width(color, pixels):
             GL.glColor4f(*color)
-            GL.glLineWidth(width)
-            _draw(GL, GL.GL_LINES, verts)
-        for width, piece in got["runways"]:
-            if piece is not None:
-                lines(_packed([piece[:2], piece[2:]]), RUNWAY, min(width, 10.0))
-        lines(got["network"], NETWORK, 2.0)
-        lines(got["lines"], YELLOW + (1.0,), 2.0)
-        if got["route"]:
-            lines(got["route"], ROUTE_EDGE, 6.5)
-            lines(got["route"], ROUTE + (1.0,), 3.8)
-        GL.glColor4f(*(GREY + (1.0,)))
-        _draw(GL, GL.GL_POINTS, got["stands"])
-        if self.route_end is not None:
+            GL.glLineWidth(pixels)                                  # in pixels, whatever the scale
+        GL.glPushMatrix()
+        try:
+            self.turn(GL, view)
+            asphalt, unpaved = self.arrays("layers", "fine" if self.half <= COARSE_FROM_M else "coarse")
+            for part, color in ((unpaved, UNPAVED), (asphalt, ASPHALT)):    # one area's holes never cover another's asphalt
+                GL.glColor4f(*color)
+                squares(part, GL.GL_TRIANGLES)
+            for a, b, w in self.data["runways"]:
+                width(RUNWAY, min(10.0, max(3.0, w * view.scale)))
+                _draw(GL, GL.GL_LINES, _packed([a, b]))
+            step = max(v for v in LOD_M if v <= POINT_PX / max(view.scale, 1e-6))
+            width(NETWORK, 2.0)
+            squares(self.arrays("network", step)[0], GL.GL_LINES)
+            width(YELLOW + (1.0,), 2.0)
+            squares(self.arrays("lines", step)[0], GL.GL_LINES)
+            if self.route_flat:
+                for color, pixels in ((ROUTE_EDGE, 6.5), (ROUTE + (1.0,), 3.8)):
+                    width(color, pixels)
+                    _draw(GL, GL.GL_LINES, self.route_flat)
+            if self.half <= 1500 and self.data["stands"]:
+                if "stands" not in self.packed:
+                    self.packed["stands"] = _packed(self.data["stands"])
+                GL.glColor4f(*(GREY + (1.0,)))
+                _draw(GL, GL.GL_POINTS, self.packed["stands"])
+        finally:
+            GL.glPopMatrix()
+
+    def paint_names(self, GL, view, names, high, tall):
+        """The end of the route, the signs and the names: upright, in screen units."""
+        for p, (ux, uy) in self.stripes:
+            (x, y), (i, j) = view.point(p), view.point((p[0] + 100.0 * ux, p[1] + 100.0 * uy))
+            if view.inside((x, y), 6):
+                k = 1.0 / max(1e-6, math.hypot(i - x, j - y))
+                i, j = (i - x) * k, (j - y) * k                 # along the taxiway on the screen; the stripes lie across it
+                GL.glColor4f(*STRIPES)
+                GL.glLineWidth(2.0)
+                _draw(GL, GL.GL_LINES, _packed([(x + s * STRIPE_APART_PX * i + e * STRIPE_PX * -j, y + s * STRIPE_APART_PX * j + e * STRIPE_PX * i)
+                                                for s in (-1, 1) for e in (-1, 1)]))
+        if self.route_end is not None and self.route_end not in self.holds.values():
             ex, ey = view.point(self.route_end)
             if view.inside((ex, ey), 6):
-                lines(_packed([(ex - 6, ey - 6), (ex + 6, ey + 6), (ex - 6, ey + 6), (ex + 6, ey - 6)]), YELLOW + (1.0,), 2.5)
-        for color, verts in got["signs"]:
-            GL.glColor4f(*color)
-            _draw(GL, GL.GL_TRIANGLES, verts)
-        for color, verts in got["letters"]:
-            self.write(GL, verts, color, got["high"])
-        at = view.point((x, y))
-        GL.glColor4f(*(WHITE + (1.0,)))
-        _draw(GL, GL.GL_TRIANGLES, _packed(aircraft_marks(at[0], at[1], self.aircraft_size(view.scale), bounds)))
+                GL.glColor4f(*(YELLOW + (1.0,)))
+                GL.glLineWidth(2.5)
+                _draw(GL, GL.GL_LINES, _packed([(ex - 6, ey - 6), (ex + 6, ey + 6), (ex - 6, ey + 6), (ex + 6, ey - 6)]))
+        shown = []
+        for p, dx, dy, w, kind, sign, text in names:
+            x, y = view.point(p)
+            x, y = x + dx, y + dy
+            if view.inside((x - w, y - tall)) and view.inside((x + w, y + tall)):
+                shown.append((x, y, kind, sign, text))
+
+        def put(x, y, draw):
+            GL.glPushMatrix()
+            GL.glTranslatef(x, y, 0.0)
+            draw()
+            GL.glPopMatrix()
+        for x, y, kind, sign, text in shown:
+            if sign:
+                GL.glColor4f(*(SIGN_NOW if kind == "now" else SIGN_RUNWAY if kind == "runway" else SIGN))
+                put(x, y, lambda: _draw(GL, GL.GL_TRIANGLES, sign))
+        for x, y, kind, sign, text in shown:
+            color = LETTERS_NOW if kind == "now" else WHITE if kind == "stand" else YELLOW
+            put(x, y, lambda: self.write(GL, text, color, high))
 
     # -- mouse: wheel or [+] [-] = zoom, drag = move, a click = the aircraft in the middle again
     def zoom(self, steps):
         self.auto = False
-        self.half = max(MIN_M, min(MAX_M, self.half * 0.82 ** steps))
+        self.half = max(self.low, min(self.high, self.half * 0.82 ** steps))
         self.remember(self.half)
 
     def wheel(self, wid, x, y, wheel, clicks, ref):

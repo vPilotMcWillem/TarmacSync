@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
 # This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0.
 # If a copy of the MPL was not distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
-"""Make Screenshots/TarmacSync_Infographic_Map.png, the small donate button docs/TarmacSync_donate.png and Documentation/TarmacSync_Guide.pdf.
+"""Make Screenshots/TarmacSync_Infographic_Map.png, Screenshots/TarmacSync_Taxi_Bar_Explained.png, the small donate button docs/TarmacSync_donate.png and Documentation/TarmacSync_Guide.pdf.
 
 Usage:  python3 tools/make_docs.py [TarmacXP folder]          (default: ../TarmacXP next to this project)
 Needs:  Google Chrome (or set CHROME to a Chrome/Chromium program), an internet connection (the Inter font) and  pip install markdown
 
-Sources: Documentation/infographic.html, Documentation/TarmacSync_MANUAL.md and the brand project TarmacXP.
+Sources: Documentation/infographic.html, Documentation/taxibar.html, Documentation/TarmacSync_MANUAL.md and the brand project TarmacXP.
 The version numbers on the cover come from TarmacSync.user.js (script) and plugin/TarmacSync/main.py (plugin)."""
 import base64
 import os
@@ -88,11 +88,11 @@ CSS = """@page{size:A4;margin:18mm 16mm;@bottom-right{content:counter(page);font
 .cover{flex-direction:column;color:#EDFAFF;text-align:center} .cover .mark{height:26mm} .cover .ico{height:26mm} .cover .fit{display:grid;gap:9mm;width:max-content;justify-items:center} .cover .photo{width:0;min-width:100%;display:block;border-radius:4mm} .cover .top{display:flex;align-items:center;gap:7mm} .cover h2{border:0;color:#FFB323;letter-spacing:.35em;font-size:13pt;margin:0;padding:0;text-transform:uppercase} .cover p{color:#B3BCBD;margin:0}
 h1{font-size:23pt;font-weight:800;font-style:italic;border-bottom:3px solid #FFB323;padding-bottom:8px} h2{font-size:15pt;border-left:5px solid #1E8CFF;padding-left:9px;margin:22px 0 10px;break-after:avoid}
 h3{break-after:avoid}
-td code{white-space:nowrap} code{font-size:9pt;background:#E9EFF5;border-radius:4px;padding:1px 4px;overflow-wrap:anywhere} pre{background:#16243F;color:#EDFAFF;border-radius:8px;padding:10px 14px} pre code{background:none;color:inherit}
+td code{white-space:nowrap} code{font-size:9pt;background:#E9EFF5;border-radius:4px;padding:1px 4px;overflow-wrap:anywhere} pre{background:#16243F;color:#EDFAFF;border-radius:8px;padding:10px 14px;break-inside:avoid} pre code{background:none;color:inherit}
 table{width:100%;border-collapse:collapse;margin:10px 0} th{background:#16243F;color:#EDFAFF;text-align:left} th,td{padding:6px 8px;border-bottom:1px solid #D6DEE6;vertical-align:top} tr{break-inside:avoid}
 a{color:#0F5FD6} blockquote{margin:12px 0;padding:8px 14px;border-left:4px solid #FFB323;background:#E9EFF5} hr{border:0;border-top:1px solid #D6DEE6} footer{margin-top:26px;border-top:1px solid #D6DEE6;padding-top:8px;font-size:9pt;color:#4A5568}
 .contents{break-after:page} .contents-title{margin-top:0} .contents .toc ul{list-style:none;margin:0;padding:0} .contents .toc ul ul{margin:2px 0 6px 22px}
-.contents .toc li{margin:5px 0} .contents .toc>ul>li>a{font-weight:700;font-size:11.5pt} .contents .toc a{text-decoration:none;color:#0F5FD6;display:flex} .contents .toc a[data-page]::after{content:attr(data-page);margin-left:auto;padding-left:6mm}
+.contents .toc li{margin:3px 0} .contents .toc>ul>li>a{font-weight:700;font-size:11.5pt} .contents .toc a{text-decoration:none;color:#0F5FD6;display:flex} .contents .toc a[data-page]::after{content:attr(data-page);margin-left:auto;padding-left:6mm}
 img.shot{width:100%;border-radius:6px;border:1px solid #D6DEE6;margin:6px 0}"""
 
 
@@ -126,12 +126,13 @@ def numbered(contents, pdf):
 def main(brand):
     chrome(DONATE, "--window-size=220,56", "--force-device-scale-factor=2", "--default-background-color=00000000",
            "--screenshot=" + os.path.join(PICS, "TarmacSync_donate.png"))
-    with open(os.path.join(DOC, "infographic.html"), encoding="utf-8") as fh:
-        page = fh.read()
     icons = dict(ICONS, **EXTRA)
-    page = re.sub(r"\{\{icon:(\w+)\}\}", lambda m: uri(os.path.join(brand, icons[m.group(1)])) if m.group(1) in icons else m.group(0), page)
-    page = page.replace("{{wordmark}}", uri(os.path.join(brand, WORDMARK)))
-    chrome(page, "--window-size=1680,1400", "--force-device-scale-factor=2", "--screenshot=" + os.path.join(SHOT, "TarmacSync_Infographic_Map.png"))
+    for source, size, picture in (("infographic.html", "1680,1400", "TarmacSync_Infographic_Map.png"), ("taxibar.html", "1200,1610", "TarmacSync_Taxi_Bar_Explained.png")):
+        with open(os.path.join(DOC, source), encoding="utf-8") as fh:
+            page = fh.read()
+        page = re.sub(r"\{\{icon:(\w+)\}\}", lambda m: uri(os.path.join(brand, icons[m.group(1)])) if m.group(1) in icons else m.group(0), page)
+        page = page.replace("{{wordmark}}", uri(os.path.join(brand, WORDMARK)))
+        chrome(page, "--window-size=" + size, "--force-device-scale-factor=2", "--screenshot=" + os.path.join(SHOT, picture))
 
     with open(os.path.join(DOC, "TarmacSync_MANUAL.md"), encoding="utf-8") as fh:
         md = markdown.Markdown(extensions=["tables", "fenced_code", "toc", "sane_lists"], extension_configs={"toc": {"toc_depth": "2-3"}}, tab_length=3)
@@ -142,7 +143,7 @@ def main(brand):
     guide = os.path.join(DOC, "TarmacSync_Guide.pdf")
     page = ('<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>TarmacSync for SimBrief — User Manual</title>'
            '<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:ital,wght@0,400;0,600;0,700;0,800;1,400;1,800&display=block"><style>' + CSS + "</style></head><body>"
-           + cover + contents + body + "<footer>TarmacSync · part of TarmacXP · github.com/vPilotMcWillem/TarmacSync</footer></body></html>")
+           + cover + contents + body + "</body></html>")
     options = ("--no-pdf-header-footer", "--generate-pdf-document-outline", "--print-to-pdf=" + guide)
     chrome(page, *options)                          # once to see on which page every chapter lands, then with those numbers
     chrome(page.replace(contents, numbered(contents, guide)), *options)

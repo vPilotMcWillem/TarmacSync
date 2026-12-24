@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 704 424" width="704" height="424">
+<defs><linearGradient id="fr" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#0FB5E8"/><stop offset="1" stop-color="#3D8BFF"/></linearGradient><filter id="fg" x="-10%" y="-10%" width="120%" height="120%"><feGaussianBlur stdDeviation="7" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs><rect x="26.0" y="26.0" width="652" height="372" rx="30" fill="none" stroke="url(#fr)" stroke-width="12" filter="url(#fg)"/><path d="M26.0 116.0 V 56.0 Q 26.0 26.0 56.0 26.0 H 116.0" fill="none" stroke="#FFB323" stroke-width="12" stroke-linecap="round"/><svg x="602" y="322" width="96" height="96" viewBox="0 0 512 512">
+  <defs>
+    <linearGradient id="bgi" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#16243F"/><stop offset="1" stop-color="#0A0F1C"/></linearGradient>
+    <linearGradient id="rti" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stop-color="#0FB5E8"/><stop offset="1" stop-color="#3D8BFF"/></linearGradient>
+    <filter id="gli" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="8"/><feComponentTransfer result="b"><feFuncA type="linear" slope="1.7" intercept="-.5"/></feComponentTransfer><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+    <clipPath id="ci"><rect width="512" height="512" rx="112"/></clipPath>
+    <radialGradient id="fdi" cx="256" cy="256" r="256" gradientUnits="userSpaceOnUse"><stop offset=".75" stop-color="#fff"/><stop offset=".97" stop-color="#000"/></radialGradient>
+    <filter id="koi" x="-20%" y="-20%" width="140%" height="140%"><feMorphology in="SourceAlpha" operator="dilate" radius="8"/></filter>
+    <filter id="sfi"><feGaussianBlur stdDeviation=".6"/></filter>
+    <mask id="mi" maskUnits="userSpaceOnUse" x="0" y="0" width="512" height="512"><rect width="512" height="512" fill="url(#fdi)"/><g filter="url(#koi)"><g filter="url(#gli)">
+      <rect x="140" y="100" width="232" height="330" rx="30" fill="none" stroke="#EDFAFF" stroke-width="26"/>
+      <rect x="196" y="74" width="120" height="56" rx="18" fill="#EDFAFF"/>
+      <polyline points="200,370 236,286 296,250 312,170" fill="none" stroke="url(#rti)" stroke-width="18" stroke-linecap="round" stroke-linejoin="round"/>
+      <circle cx="200" cy="370" r="17" fill="#FFB323"/><circle cx="236" cy="286" r="12" fill="#EDFAFF"/>
+      <circle cx="296" cy="250" r="12" fill="#EDFAFF"/><circle cx="312" cy="170" r="17" fill="#FFB323"/></g></g></mask>
+  </defs>
+  <g clip-path="url(#ci)">
+    <rect width="512" height="512" fill="url(#bgi)"/>
+    <g mask="url(#mi)" opacity=".9"><g filter="url(#sfi)">
+      <path d="M0 560 C 140 288, 265 145, 560 110" fill="none" stroke="#FFB323" stroke-width="12"/>
+      <path d="M140 560 C 140 372, 335 285, 560 250" fill="none" stroke="#FFB323" stroke-width="12"/>
+    </g></g>
+    <g filter="url(#gli)">
+      <rect x="140" y="100" width="232" height="330" rx="30" fill="none" stroke="#EDFAFF" stroke-width="26"/>
+      <rect x="196" y="74" width="120" height="56" rx="18" fill="#EDFAFF"/>
+      <polyline points="200,370 236,286 296,250 312,170" fill="none" stroke="url(#rti)" stroke-width="18" stroke-linecap="round" stroke-linejoin="round"/>
+      <circle cx="200" cy="370" r="17" fill="#FFB323"/><circle cx="236" cy="286" r="12" fill="#EDFAFF"/>
+      <circle cx="296" cy="250" r="12" fill="#EDFAFF"/><circle cx="312" cy="170" r="17" fill="#FFB323"/></g>
+  </g>
+    <rect x="2" y="2" width="508" height="508" rx="110" fill="none" stroke="#2C4170" stroke-width="4"/>
+  </svg>
+</svg>

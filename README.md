@@ -48,15 +48,40 @@ TarmacSync puts the arrival stand in your Dispatcher Remarks (as `ARRIVAL_STAND=
 
 ![TarmacSync taxi bar](Screenshots/TarmacSync_Taxi_Bar.png)
 
-The TarmacSync plugin shows your taxi route as one straight bar at the bottom of the X-Plane screen, live: the blue route still to go, the yellow dashed line already taxied, and the taxiway you are on.
+The taxi bar shows your way from the gate to the runway, and after landing from the runway to your stand. It is one straight line, live, in X-Plane.
 
-**Warning icon:** parked on another stand than your SimBrief plan says? The TarmacSync icon becomes a warning triangle, with the planned stand in red.
+**How to use it**
 
-**Map:** click the aircraft in the bar and the map of the airport unfolds, as wide as the bar. Click it again to close it.
+1. Make your flight plan in SimBrief and load your aircraft at the gate. The runways come from your plan, and TarmacSync plans the route.
+2. The bar is there at once: your stand on the left, your runway on the right in a **blue sign with yellow letters**.
+3. Taxi. The white aircraft moves along the line. **Blue** is still to go, **yellow dashed** is what you have taxied. The **yellow sign** is the taxiway you are on.
+4. Stop at your holding point, the last sign before the runway.
 
-Flying online and ATC gives another way? With TarmacPilot, click a taxiway in the bar and pick another one: everything after it is planned again by itself, to the same holding point or stand.
+**What you can click**
 
-**Install:** step 4 of the [install page](https://vpilotmcwillem.github.io/TarmacSync/install.html). You need X-Plane 12 with XPPython3. **TarmacPilot** is optional: without it you choose the runway, holding point or exit, stand and VIA yourself in the settings (the gate and stand are taken from your SimBrief remarks when they are there). Updates come through the **SkunkCrafts Updater**. On and off: **Plugins → TarmacSync → Settings...** More in [plugin/README.md](plugin/README.md).
+- **The aircraft:** the map of the airport opens under the bar. Click it again to close the map.
+- **A taxiway with a blue edge:** choose another one, for when ATC gives you another way. The rest of the route is planned again by itself.
+- **The holding point:** choose another holding point of the same runway. You see how much runway is left from each one.
+- **The TarmacSync icon:** the bar becomes a small square. Click the square to open it again.
+
+**What the map shows**
+
+- Your route in blue, your runway in a blue sign, and the names of the taxiways on your way.
+- Every holding point of your runway with **two small red stripes** and its name.
+- The stand numbers of your terminal when you zoom in: mouse wheel, or **[+]** and **[-]**.
+- The real weather of the airport at the bottom: QNH, temperature and wind.
+
+![The taxi bar and the map explained](Screenshots/TarmacSync_Taxi_Bar_Explained.png)
+
+**On another stand than in SimBrief?** The TarmacSync icon becomes a warning triangle, with the planned stand in red.
+
+**Real traffic:** the route goes the way the real traffic goes: VATSIM or IVAO when you fly online, else a live traffic map, else LiveTraffic. You can switch it off in the settings.
+
+**Flight bar** (on by default, like the taxi bar): in the air it takes the place of the taxi bar, with your route, gates, aircraft, callsign, altitude, speed and distance to go.
+
+![TarmacSync flight bar](Screenshots/TarmacSync_Flight_Bar.png)
+
+**Install:** step 4 of the [install page](https://vpilotmcwillem.github.io/TarmacSync/install.html). You need X-Plane 12 with XPPython3. **TarmacPilot** is optional: the taxi bar and the map work without it. Updates come through the **SkunkCrafts Updater**. On and off: **Plugins → TarmacSync → Settings...** More in [plugin/README.md](plugin/README.md).
 
 ## Works with the TarmacXP Suite
 
@@ -82,7 +107,7 @@ If no real flight matches, TarmacSync falls back to a reverse-direction parity g
 
 ### In X-Plane
 
-**Plugins → TarmacSync → Settings...**: your SimBrief Pilot ID, the taxi bar and the flight bar on or off, their opacity and text size, and the runway, holding point or exit, stand and VIA you choose yourself when TarmacPilot is not on. Drag a bar to move it; its bottom right corner resizes it. At its top left, **x** closes the bar (switch it on again in the settings). Click the TarmacSync icon to make the bar a small square; click the square to open the bar again. Click the aircraft in the taxi bar to open or close the map.
+**Plugins → TarmacSync → Settings...**: your SimBrief Pilot ID, metric or imperial units, TarmacPilot on or off, real traffic, the taxi bar and the flight bar on or off, their opacity and text size, and the runway, holding point or exit, stand and VIA when you want something else than TarmacSync plans. Drag a bar to move it; its bottom right corner resizes it. At its top left, **x** closes the bar (switch it on again in the settings). Click the TarmacSync icon to make the bar a small square; click the square to open the bar again. Click the aircraft in the taxi bar to open or close the map.
 
 ## Updates
 
@@ -106,6 +131,7 @@ Found a bug or have an idea? [Open an issue](https://github.com/vPilotMcWillem/T
 
 ## What changed
 
+- **Plugin 1.2.12:** TarmacSync plans the taxi route itself: taxi bar, map and blue line without TarmacPilot, also at the gate. The runways come from your SimBrief plan. Its route goes with the real taxi traffic (VATSIM or IVAO, else the live traffic map, else LiveTraffic). The bar is always there on the ground and says what is missing. A click on the holding point lists the other holding points. QNH, temperature and wind under the map, metric or imperial units. With TarmacPilot: a CLEARANCE button in the bar.
 - **Plugin 1.2.11:** a warning icon in the taxi bar while you are parked on another stand than your SimBrief plan says. The plan is read at once when you load an airport or an aircraft. No real arrival gate? Then a stand of your own scenery that fits your aircraft and airline.
 - **Plugin 1.2.10:** the text on the map grows along with the taxi bar, its text size setting and zooming in. The aircraft on the map is the one of the bar.
 - **Plugin 1.2.9:** click the aircraft in the taxi bar and the map of the airport unfolds, as wide as the bar, with your route, the names of its taxiways, the runway and the stand numbers. The top row of the bar keeps the letter size of the other rows.
@@ -114,10 +140,11 @@ Found a bug or have an idea? [Open an issue](https://github.com/vPilotMcWillem/T
 - **Plugin 1.2.6:** the taxi bar and the flight bar have an x (close) and a - (minimise) at the top left. A minimised bar is a small square with the icon; click it to open the bar again. The flight bar shows in the air, from take-off to touchdown; on the ground the taxi bar shows. They switch by themselves, a bounce on landing does not count.
 - **Plugin 1.2.5:** the taxi bar and the flight bar can also be switched from the TarmacPilot settings window (Integrations); a change works at once, without a restart.
 - **Plugin 1.2.4:** smaller and tidier: everything sits in the `TarmacSync` folder. Without TarmacPilot you choose runway, holding point or exit, stand and VIA yourself.
+- **Script 2.5:** all messages on the button and in `debug.txt` are in English.
 - **Script 2.4:** no arrival gate in AirLabs? With X-Plane running, TarmacSync gives a stand of your own scenery that fits your aircraft. The remarks say which gates were chosen by TarmacSync. The buttons of RFD, the old version, are switched off when it is still installed.
 - **Script 2.3:** the toolbar, flight picker and install page in the Tarmac colours; install step for the X-Plane plugin.
 
-All versions: [CHANGELOG.md](CHANGELOG.md).
+All versions: [CHANGELOG.md](CHANGELOG.md) (SimBrief script) and [changelog.txt](plugin/TarmacSync/changelog.txt) (X-Plane plugin).
 
 ## Documentation
 
@@ -132,7 +159,7 @@ TarmacSync is licensed under the [Mozilla Public License, version 2.0](LICENSE).
 
 ## Streaming with OBS
 
-The plugin serves the flight bar and the taxi bar for OBS: add a **Browser** source with `http://127.0.0.1:8737/flight` or `http://127.0.0.1:8737/taxi` (1920 x 1080). The brand project [TarmacXP](https://github.com/vPilotMcWillem/TarmacXP) also has a stream frame (`obs/frames/TarmacSync_stream_frame_1080p.png` and `_4K.png`), a start screen (`TarmacSync/obs/TarmacSync_start_screen.png`), the scenes in `TarmacSync/obs/` and the animated overlay `obs/overlay.html?p=sync`. More in chapter 20 of the guide.
+The plugin serves the flight bar and the taxi bar for OBS: add a **Browser** source with `http://127.0.0.1:8737/flight` or `http://127.0.0.1:8737/taxi` (1920 x 1080). The [Streaming folder](https://github.com/vPilotMcWillem/TarmacSync/tree/main/Streaming) also has a stream frame (`Streaming/TarmacSync_stream_frame_1080p.png` and `_4K.png`), a start screen (`Streaming/TarmacSync_start_screen.png`), the scenes in `Streaming/` and the animated overlay `Streaming/overlay.html?p=sync`. More in chapter 20 of the guide.
 
 ## Support the project
 

@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<!-- Source of Screenshots/TarmacSync_Taxi_Bar_Explained.png (chapter 10 of the guide). Made into the picture by tools/make_docs.py.
+     The bar and the map are cut out of the real screenshot TarmacSync_Taxi_Bar.png (1486 x 646); the marks stand on places in that picture. -->
+<html lang="en"><head><meta charset="utf-8"><title>TarmacSync: the taxi bar and the map</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&display=block">
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{width:1200px;height:1610px;padding:34px 44px 0;background:linear-gradient(#16243F,#0A0F1C);color:#EDFAFF;font:400 17px/1.36 Inter,sans-serif;overflow:hidden}
+header{display:flex;align-items:center;gap:20px;margin-bottom:24px} header img{display:block} header h1{font-size:27px;font-weight:700;margin-left:auto}
+h2{color:#FFB323;font-size:16px;font-weight:700;letter-spacing:3.5px;margin:0 0 10px}
+.cut{position:relative;background-image:url(../Screenshots/TarmacSync_Taxi_Bar.png);background-repeat:no-repeat;border:1px solid #2C4170;border-radius:12px}
+.m{position:absolute;width:32px;height:32px;margin:-16px 0 0 -16px;border-radius:16px;background:#EDFAFF;color:#0A0F1C;font-weight:800;font-size:17px;line-height:32px;text-align:center;box-shadow:0 0 0 2px #0A0F1C}
+.l{position:absolute;height:2px;background:#EDFAFF;transform-origin:0 50%}
+.list{display:grid;grid-template-columns:1fr 1fr;gap:11px 34px}
+.list div{display:flex;gap:13px} .list i{flex:none;width:30px;height:30px;border-radius:15px;background:#EDFAFF;color:#0A0F1C;font:800 16px/30px Inter,sans-serif;text-align:center}
+.list p{color:#B3BCBD} .list b{color:#EDFAFF} .list u{color:#FFB323;text-decoration:none;font-weight:700}
+</style></head><body>
+<header><img src="{{icon:sync}}" width="84" height="84"><img src="{{wordmark}}" height="66"><h1>The taxi bar and the map</h1></header>
+<h2>THE TAXI BAR</h2>
+<div id="b1" class="cut" style="margin:44px 0 60px"></div><div id="b2" class="cut" style="margin:0 0 62px"></div>
+<div class="list" style="margin-bottom:30px">
+<div><i>1</i><p><b>Close.</b> The bar comes back from the settings.</p></div>
+<div><i>2</i><p><b>TarmacSync icon.</b> <u>Click:</u> the bar becomes a small square, click that to open it again.</p></div>
+<div><i>3</i><p><b>Your aircraft.</b> It moves along the line while you taxi. <u>Click:</u> the map opens or closes.</p></div>
+<div><i>4</i><p><b>Yellow sign:</b> the taxiway you are on now.</p></div>
+<div><i>5</i><p><b>Blue line:</b> still to go. What you have taxied becomes a yellow dashed line.</p></div>
+<div><i>6</i><p><b>Time:</b> taxiing so far, still to go, and the arrival time.</p></div>
+<div><i>7</i><p><b>Sign with a blue edge:</b> the next taxiways. <u>Click:</u> choose another one, for example from ATC.</p></div>
+<div><i>8</i><p><b>Distance:</b> taxied and to go, and your speed.</p></div>
+<div><i>9</i><p><b>Your holding point.</b> <u>Click:</u> the other holding points of this runway, with the runway left.</p></div>
+<div><i>10</i><p><b>Your runway:</b> a blue sign with yellow letters. After landing your stand is here.</p></div>
+</div>
+<h2>THE MAP</h2>
+<div id="map" class="cut" style="margin-bottom:22px"></div>
+<div class="list">
+<div><i>A</i><p><b>Your aircraft.</b> The map turns with your nose.</p></div>
+<div><i>B</i><p><b>Blue line:</b> your route, up to the holding point.</p></div>
+<div><i>C</i><p><b>Two red stripes:</b> a holding point of your runway, with its name beside it.</p></div>
+<div><i>D</i><p><b>Dark signs:</b> the taxiways of your route and the ones that join it.</p></div>
+<div><i>E</i><p><b>Blue sign:</b> your runway.</p></div>
+<div><i>F</i><p><b>Zoom:</b> click [+] or [-], or use the mouse wheel. Drag to move the map.</p></div>
+<div><i>G</i><p><b>Real weather</b> of this airport: QNH, temperature and wind.</p></div>
+<div><i>H</i><p><b>Scale:</b> the distance from the middle of the map to its top.</p></div>
+<div><i>I</i><p><b>White numbers:</b> the stands around you, when you zoom in.</p></div>
+</div>
+<script>
+// cut(id, x0, y0, width, height, scale, [[mark, x, y of the place, x, y of the mark], ...]) in pixels of the screenshot
+function cut(id, x0, y0, w, h, k, marks) {
+  const e = document.getElementById(id);
+  e.style.width = w * k + 'px'; e.style.height = h * k + 'px';
+  e.style.backgroundSize = 1486 * k + 'px'; e.style.backgroundPosition = -x0 * k + 'px ' + -y0 * k + 'px';
+  marks.forEach(([n, px, py, mx, my]) => {
+    const ax = (px - x0) * k, ay = (py - y0) * k, bx = (mx - x0) * k, by = (my - y0) * k;
+    const l = document.createElement('span'), m = document.createElement('span');
+    l.className = 'l'; l.style.cssText = `left:${ax}px;top:${ay - 1}px;width:${Math.hypot(bx - ax, by - ay)}px;transform:rotate(${Math.atan2(by - ay, bx - ax)}rad)`;
+    m.className = 'm'; m.textContent = n; m.style.left = bx + 'px'; m.style.top = by + 'px';
+    e.append(l, m);
+  });
+}
+const K = 1112 / 792;
+cut('b1', 0, 0, 694, 88, K, [[1, 17, 10, 17, -16], [2, 42, 80, 42, 106], [3, 150, 54, 150, 106], [4, 390, 79, 390, 106], [5, 520, 45, 520, 106], [6, 647, 9, 647, -16]]);
+cut('b2', 694, 0, 792, 88, K, [[7, 848, 79, 848, 106], [8, 1286, 22, 1286, 106], [9, 1316, 79, 1320, 106], [10, 1354, 48, 1354, 106]]);
+cut('map', 0, 88, 1486, 558, 1112 / 1486, [['A', 266, 242, 330, 262], ['B', 500, 350, 500, 393], ['C', 1046, 542, 985, 580], ['D', 812, 208, 780, 162], ['E', 1275, 236, 1335, 236], ['F', 1408, 103, 1366, 103], ['G', 332, 632, 372, 632], ['H', 1422, 632, 1382, 632], ['I', 527, 206, 585, 206]]);
+</script></body></html>

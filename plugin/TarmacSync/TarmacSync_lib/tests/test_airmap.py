@@ -11,7 +11,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 import test_tarmacsync as T                                        # noqa: E402
 from TarmacSync import main as TS                                  # noqa: E402
-from TarmacSync.TarmacSync_lib import airmap as A, aptdata         # noqa: E402
+from TarmacSync.TarmacSync_lib import airmap as A, aptdata, barcanvas         # noqa: E402
 
 # asphalt 0.02 x 0.02 degrees with an unpaved island, a painted taxi line (1), a line that is no taxi line (3), green lights
 GROUND = """110 1 0.25 0 apron
@@ -42,36 +42,66 @@ def read(tmp_path, ground=GROUND):
     return A.read(str(tmp_path), aptdata.load(str(tmp_path), "TEST"))
 
 
+def corners(squares):
+    """The triangles of a layer."""
+    return [((f[i], f[i + 1]), (f[i + 2], f[i + 3]), (f[i + 4], f[i + 5])) for q in squares for f in (q[4],) for i in range(0, len(f), 6)]
+
+
 def area(tris):
     return sum(abs((b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0])) / 2 for a, b, c in tris)
 
 
 def test_only_real_airport_data(tmp_path):
     d = read(tmp_path)
-    (box, outer, holes), = d["layers"]["fine"]
-    w, h = box[2] - box[0], box[3] - box[1]
-    assert abs(area([t[4] for t in outer]) - w * h) < 1.0
-    assert abs(area([t[4] for t in holes]) - w * h / 16.0) < 1.0
-    assert len(d["lines"].all) == 2 and not d["network"].all         # the painted and the green line, not the other one
+    asphalt, unpaved = d["layers"]["fine"]
+    w, h = max(q[2] for q in asphalt) - min(q[0] for q in asphalt), max(q[3] for q in asphalt) - min(q[1] for q in asphalt)
+    assert abs(area(corners(asphalt)) - w * h * 15.0 / 16.0) / (w * h) < 1e-3      # round the hole; the seam strips count double
+    assert abs(area(corners(unpaved)) - w * h / 16.0) / (w * h) < 1e-5
+    assert d["lines"][0.0] and not d["network"][0.0]                 # the painted and green lines, not the other one
     assert len(d["runways"]) == 1 and len(d["stands"]) == 2
-    assert len(read(tmp_path / "bare", "")["network"].all) == 3      # nothing painted: the named taxiways themselves
+    assert sum(len(q[4]) for q in read(tmp_path / "bare", "")["network"][0.0]) == 3 * 4      # nothing painted: the taxiways
 
 
 def test_triangles_cover_a_ring_that_is_not_convex():
     ring = [(0, 0), (100, 0), (100, 100), (60, 100), (60, 40), (40, 40), (40, 100), (0, 100)]
-    assert abs(area(A.triangulate(ring)) - (100 * 100 - 20 * 60)) < 1e-6
+    assert abs(area(A.fill_rings([ring])) - (100 * 100 - 20 * 60)) < 100 * 3 * A.SEAM_M    # the seam strips count double
     circle = [(50 * math.cos(k / 20.0), 50 * math.sin(k / 20.0)) for k in range(126)]
     small = A.simplify(circle, 1.5)
-    assert len(small) < 40 and abs(area(A.triangulate(small)) - math.pi * 2500) < 250
+    assert len(small) < 40 and abs(area(A.fill_rings([small])) - math.pi * 2500) < 250
 
 
-def test_everything_stays_inside_the_map(tmp_path):
-    d = read(tmp_path)
-    for half in (100.0, 900.0, 5000.0):
-        for heading in (0, 47, 200):
-            v = A.View((300.0, -200.0), heading, half, (8, 25, 952, 454))
-            points = [p for _, verts in A.pavement(d["layers"]["fine"], v) for p in verts] + d["lines"].screen(v)
-            assert points and all(7.99 <= x <= 952.01 and 24.99 <= y <= 454.01 for x, y in points)
+def covered(tris, x, y):
+    side = lambda a, b: (b[0] - a[0]) * (y - a[1]) - (b[1] - a[1]) * (x - a[0])
+    return any(min(s) >= -1e-9 or max(s) <= 1e-9 for s in ((side(a, b), side(b, c), side(c, a)) for a, b, c in tris))
+
+
+def test_a_ring_that_crosses_itself_is_not_filled_beyond_its_edges():
+    bow = [(0, 0), (100, 100), (100, 0), (0, 100)]                  # two triangles that meet in the middle
+    tris = A.fill_rings([bow])
+    assert covered(tris, 10, 50) and covered(tris, 90, 50)
+    assert not covered(tris, 50, 10) and not covered(tris, 50, 90)
+
+
+def test_holes_stay_open_and_nothing_splits_between_the_strips():
+    outer = [(0, 0), (100, 0), (100, 100), (0, 100)]
+    holes = [[(10, 10), (40, 10), (40, 40), (10, 40)], [(30, 30), (60, 30), (60, 60), (30, 60)]]     # they overlap
+    tris = A.fill_rings([outer] + holes)
+    for x, y in ((20, 20), (35, 35), (50, 50)):
+        assert not covered(tris, x, y)
+    for y in (10, 30, 40, 60):                                      # on and beside every place where a new strip starts
+        assert all(covered(tris, 80, y + d) for d in (-0.01, 0.0, 0.01))
+    grass = A.fill_rings(holes, True)
+    assert covered(grass, 35, 35) and covered(grass, 50, 50) and not covered(grass, 80, 80)
+
+
+def test_the_window_area_in_screen_pixels(monkeypatch):
+    mats = {"m": [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1],
+            "p": [2 / 1000, 0, 0, 0, 0, 2 / 500, 0, 0, 0, 0, -1, 0, -1, -1, 0, 1], "v": [0, 0, 2000, 1000]}   # window scale 200 %
+
+    def fill(ref, out, *a):
+        out[:] = mats[ref]
+    monkeypatch.setattr(A, "xp", types.SimpleNamespace(getDatavf=fill, getDatavi=fill))
+    assert A.native_box(("m", "p", "v"), (8, 25, 952, 454)) == (16, 50, 1888, 858)
 
 
 def test_the_map_turns_with_the_nose_and_follows_the_mouse():
@@ -87,8 +117,7 @@ def test_the_map_turns_with_the_nose_and_follows_the_mouse():
 
 def test_far_away_far_fewer_points():
     rows = A.Lines([[(-1000.0 + 2.0 * k, -1000.0 + row * 10.0) for k in range(1001)] for row in range(200)])
-    out = rows.screen(A.View((0.0, 0.0), 0.0, 2000.0, (0, 0, 220, 220)), A.SAME_PX)
-    assert 200 < len(out) < 20000                                    # was 400 000 ends of lines
+    assert len(rows.pieces(0.0)) == 200000 and len(rows.pieces(60.0)) < 10000
 
 
 def test_as_wide_as_the_bar_below_it_or_above_it_without_room():
@@ -113,6 +142,9 @@ class MapXp(T.FakeXp):
     def destroyWindow(self, wid): del self.wins[wid]
     def getDatad(self, ref): return {"lat": 52.0105, "lon": 3.998}[ref]
     def getDataf(self, ref): return {"hdg": 90.0}.get(ref, 0.0)
+    def findDataRef(self, name): return name
+    def getDatavf(self, ref, out, *a): out[:] = [1.0 if i % 5 == 0 else 0.0 for i in range(16)]
+    def getDatavi(self, ref, out, *a): out[:] = [0, 0, 2, 2]
     def setWindowGeometry(self, wid, *geo):
         self.wins[wid] = tuple(geo)
         if wid == 1:
@@ -121,18 +153,13 @@ class MapXp(T.FakeXp):
 
 def rig(tmp_path, monkeypatch, geo=(400, 1157, 1488, 1041)):
     monkeypatch.setattr(T, "APT", T.APT.replace("99\n", GROUND + "99\n"))
-    p, _, frame, at = T.bar_rig(tmp_path, monkeypatch, "bar", geo)
+    p, _, frame, _ = T.bar_rig(tmp_path, monkeypatch, "bar", geo)
     x = MapXp(geo)
     monkeypatch.setattr(TS, "xp", x)
     monkeypatch.setattr(A, "xp", x)
-    im = sys.modules["imgui"]
-    im.is_window_hovered = lambda: x.wins[1][0] <= x.mouse[0] <= x.wins[1][2] and x.wins[1][3] <= x.mouse[1] <= x.wins[1][1]
     p.root, p.bar_shown, p.refs = str(tmp_path), True, {"gs": None, "lat": "lat", "lon": "lon", "hdg": "hdg"}
     p.bar_taxi.update(icao="TEST", source="tarmacpilot", route_id="abc", progress_m=300.0)
 
-    def frame(pos, down):
-        im.clicked, im.down, x.mouse = down and not im.down, down, pos
-        p.bar_draw(1, None)
     frame((0, 5), False)
 
     def click():
@@ -228,10 +255,14 @@ def test_drawing_uses_every_layer(tmp_path, monkeypatch):
     ready(p)
     calls, texts = [], []
 
+    class Bit(str):
+        def __or__(self, other):
+            return self
+
     class GLFake(types.ModuleType):
         def __getattr__(self, name):
             if name.startswith("GL_"):
-                return name
+                return Bit(name)
             return lambda *a: calls.append((name, a)) or False
     fake = types.ModuleType("OpenGL")
     fake.GL = GLFake("OpenGL.GL")
@@ -244,6 +275,14 @@ def test_drawing_uses_every_layer(tmp_path, monkeypatch):
     assert "A" in texts[:-4] and "36" not in texts                  # the taxiway on the bar; the runway is out of view
     drawn = [a[0] for name, a in calls if name == "glDrawArrays"]
     assert drawn.count("GL_TRIANGLES") >= 2 and drawn.count("GL_LINES") >= 2
+    names = [name for name, a in calls]
+    assert names.count("glPushMatrix") == names.count("glPopMatrix") and names.count("glPushAttrib") == names.count("glPopAttrib") == 1
+    assert "glScissor" in names and names.index("glRotatef") < names.index("glScalef")     # OpenGL turns and scales
+    calls.clear()
+    monkeypatch.setattr(p.map_win, "here", lambda: (52.0105, 3.998, 91.0))           # turned a little: nothing made again
+    monkeypatch.setattr(A, "place_names", lambda *a: 1 / 0)
+    p.map_win.draw(7, None)
+    assert not p.map_win.failed and ("glRotatef", (91.0, 0.0, 0.0, 1.0)) in calls
 
 
 def test_names_only_of_the_route_its_side_roads_and_its_runway(tmp_path):
@@ -323,3 +362,38 @@ def test_the_aircraft_on_the_map_is_the_one_of_the_bar():
     assert len(got) % 3 == 0 and max(q[1] for q in got) == 162.0 and max(q[0] for q in got) == 162.0       # nose up, wings beside it
     half = A.aircraft_marks(0.0, 100.0, 62.0, (0, 0, 200, 200))
     assert half and all(0 <= q[0] <= 200 for q in half) and A.aircraft_marks(-300.0, 0.0, 62.0, (0, 0, 200, 200)) == []
+
+
+def test_only_the_stands_of_the_terminal_the_aircraft_is_at():
+    names = ["C5", "C6", "C7", "C8", "D2", "D4", "C99"]
+    points = [(0.0, 0.0), (60.0, 0.0), (120.0, 0.0), (180.0, 0.0), (200.0, 90.0), (260.0, 90.0), (2000.0, 0.0)]
+    stands = [(n, p, A.terminal_key(n)) for n, p in zip(names, points)]
+    assert {n for n, _p in A.own_terminal(stands, (170.0, 5.0))} == {"C5", "C6", "C7", "C8"}     # not D beside it, not C99 far away
+    assert {n for n, _p in A.own_terminal(stands, (255.0, 95.0))} == {"D2", "D4"}
+    assert A.own_terminal(stands, (1000.0, 0.0)) == [] and A.own_terminal([], (0.0, 0.0)) == []
+    assert [A.terminal_key(n) for n in ("T4 19", "Gate 512", "39", "International Ramp 39")] == ["T4", "5", "", "INTERNATIONAL"]
+
+
+def test_the_name_of_a_holding_point_stands_at_its_stripes_near_the_runway(tmp_path):
+    d = read(tmp_path)
+    line = [[(-137.0, y * 10.0) for y in range(-110, 60)]]
+    a1 = next((a, b) for n, a, b in d["edges"] if n == "A1")
+    got = A.route_names(d, line, ["A"], "36", ["A1"], {"A1": a1[1]})
+    assert [(n, p, k) for n, p, k in got if n == "A1"] == [("A1", a1[1], "hold")]             # once, at the holding point
+    ux, uy = A.across(d["edges"], "A1", a1[1])
+    dx, dy = a1[1][0] - a1[0][0], a1[1][1] - a1[0][1]
+    assert abs(abs(ux * dx + uy * dy) - math.hypot(dx, dy)) < 1e-6                            # along its own taxiway
+    v = A.View((0.0, 0.0), 0.0, 200.0, (0, 0, 900, 400))
+    put = A.place_names(v, [("S4", (100.0, 50.0), "hold")], (), lambda t: 20.0, (450.0, 200.0), beside={(100.0, 50.0)})
+    x, y = v.point((100.0, 50.0))
+    assert len(put) == 1 and math.hypot(put[0][1] - x, put[0][2] - y) > A.STRIPE_PX + 10      # next to the stripes, not on them
+
+
+def test_the_runway_sign_stays_on_the_map_and_is_yellow_on_blue():
+    assert [A.other_end(n) for n in ("24", "06", "18L", "36C", "01", "36", "H1")] == ["06", "24", "36R", "18C", "19", "18", ""]
+    v = A.View((0.0, 0.0), 0.0, 200.0, (0, 0, 900, 400))                         # 1 pixel = 1 metre: 450 m each way
+    x, y = A.along_runway(v, (100.0, 3000.0), (100.0, -300.0))                  # its start is far above the map
+    assert x == 100.0 and 100.0 < y < 200.0 and v.inside(v.point((x, y)))
+    assert A.along_runway(v, (100.0, 50.0), (100.0, -300.0)) == (100.0, 50.0)     # its start is on the map: there
+    assert A.along_runway(v, (9000.0, 3000.0), (9000.0, -300.0)) == (9000.0, 3000.0)      # nowhere on the map
+    assert A.SIGN_RUNWAY[:3] == tuple(barcanvas.SIGN_BLUE[:3])

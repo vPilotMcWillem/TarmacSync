@@ -14,11 +14,11 @@ import time
 
 from . import aptdata
 
-START_KT = 3.0              # taxi out starts when the aircraft rolls faster than this
 NEAR_FIELD_M = 6000.0       # "at the airport": this close to its runways
 HP_REACHED_M = 30.0         # taxi out ends this close to the holding point (or threshold)
 ARR_MAX_KT = 40.0           # taxi in starts after the landing below this speed
 STAND_REACHED_M = 20.0      # taxi in ends standing still this close to the stand
+FLYING_KT = 40.0            # off the ground and this fast: we have flown
 TAXI_KT = 11.0              # the usual taxi speed for the time to go (as TarmacPilot's wayfinder)
 
 
@@ -92,13 +92,15 @@ class Standalone:
         if not live:
             return None
         if not live.get("on_ground"):
-            self.airborne_seen = True
+            if float(live.get("gs_kt") or 0.0) > FLYING_KT:     # not while the aircraft settles on its wheels
+                self.airborne_seen = True
             if self.mode == "departure":
                 self.done.add(self.key)
             self.reset()
             return None
         lat, lon, gs = live["lat"], live["lon"], float(live.get("gs_kt") or 0.0)
-        dep, arr = (sel or {}).get("dep") or {}, (sel or {}).get("arr") or {}
+        dep = aptdata.saved_choice(dep_apt, (sel or {}).get("dep"), "departure")
+        arr = aptdata.saved_choice(arr_apt, (sel or {}).get("arr"), "arrival")
         if self.mode is None:
             self._maybe_start(lat, lon, gs, dep, arr, dep_apt, arr_apt)
         if self.mode is None:
@@ -125,7 +127,7 @@ class Standalone:
             if key not in self.done and self._target("arrival", arr, arr_apt):
                 self.mode, self.key = "arrival", key
                 return
-        if dep_apt and (dep.get("hp") or dep.get("rwy")) and gs > START_KT and self._at(dep_apt, lat, lon):
+        if dep_apt and (dep.get("hp") or dep.get("rwy")) and self._at(dep_apt, lat, lon):
             key = ("departure", dep_apt.get("icao"), dep.get("gate"), dep.get("rwy"), dep.get("hp"))
             if key not in self.done and self._target("departure", dep, dep_apt):
                 self.mode, self.key = "departure", key

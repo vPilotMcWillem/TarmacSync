@@ -1,29 +1,18 @@
 # -*- coding: utf-8 -*-
-"""The TarmacSync settings window (Dear ImGui, pyimgui 2.0 as bundled with XPPython3), in the colours of the native X-Plane
-plugin menus (measured on LiveTraffic, the same as the TarmacPilot settings).
+"""The TarmacSync settings window, drawn in OpenGL (glui) in the colours of the bars.
 
-draw(imgui, ui, act):  `ui` gives the values, `act(name, value)` changes them.  ui has:
+draw(gl, ui, act):  `gl` = the controls (glui.Ui, which answers Dear ImGui's calls); `ui` gives the values, `act(name, value)` changes them.  ui has:
   simbrief_id, status, plan (dict or None), tp_available, tarmacpilot, sim_bar, sel {"dep": {...}, "arr": {...}},
   airport(icao) -> airport dict / "loading" / None, tp_taxi (TarmacPilot's taxi route now, or None), obs_urls.
-act names: simbrief_id, fetch, tarmacpilot, sim_bar, bar_opacity, bar_opacity_save, bar_font, bar_font_save, bar_reset,
+act names: real_traffic, vatsim_id, ivao_id, simbrief_id, fetch, tarmacpilot, sim_bar, bar_opacity, bar_opacity_save, bar_font, bar_font_save, bar_reset,
 flight_bar, fbar_opacity, fbar_opacity_save, fbar_font, fbar_font_save, fbar_reset, dep.<field>, arr.<field>, close."""
 import os
 import time
 
-from . import aptdata
+from . import aptdata, barcanvas, units
 
 
-def _rgb(code, a=1.0):
-    return tuple(int(code[i:i + 2], 16) / 255.0 for i in (0, 2, 4)) + (a,)
-
-
-BAR, FRAME, HOVER, ACTIVE = _rgb("1A2838"), _rgb("1E314B"), _rgb("233A5A"), _rgb("25476F")
-GRAB, CHECK, BUTTON, LINE = _rgb("3D85E0"), _rgb("4296FA"), _rgb("2A5486"), _rgb("1E2A3A")
-NOTE, WARN, OK = (0.55, 0.62, 0.72, 1.0), _rgb("FFB323"), _rgb("23C16B")
-THEME = (("COLOR_HEADER", BAR), ("COLOR_HEADER_HOVERED", HOVER), ("COLOR_HEADER_ACTIVE", ACTIVE),
-         ("COLOR_FRAME_BACKGROUND", FRAME), ("COLOR_FRAME_BACKGROUND_HOVERED", HOVER),
-         ("COLOR_FRAME_BACKGROUND_ACTIVE", ACTIVE), ("COLOR_CHECK_MARK", CHECK), ("COLOR_BUTTON", BUTTON),
-         ("COLOR_BUTTON_HOVERED", GRAB), ("COLOR_BUTTON_ACTIVE", CHECK), ("COLOR_SEPARATOR", LINE))
+NOTE, WARN, OK = barcanvas.GREY, barcanvas.YELLOW, barcanvas.GREEN
 
 WINDOW_W, WINDOW_H = 560, 620
 CONTROL_X = 200                     # every control starts here: one straight column
@@ -32,230 +21,260 @@ ID_PAUSE_S = 1.5                    # typing paused this long = the field is com
 _draft = {}                         # field -> (text being typed, time of the last key)
 
 
-def draw(imgui, ui, act):
-    pushed = 0
-    try:
-        for name, colour in THEME:
-            if hasattr(imgui, name):
-                imgui.push_style_color(getattr(imgui, name), *colour)
-                pushed += 1
-        _window(imgui, ui, act)
-    finally:
-        if pushed:
-            imgui.pop_style_color(pushed)
+def draw(gl, ui, act):
+    _window(gl, ui, act)
 
 
 # ---------------------------------------------------------------- widgets
-def _row(imgui, label):
-    imgui.align_text_to_frame_padding()
-    imgui.text(label)
-    imgui.same_line(CONTROL_X)
+def _row(gl, label):
+    gl.align_text_to_frame_padding()
+    gl.text(label)
+    gl.same_line(CONTROL_X)
 
 
-def _note(imgui, text, colour=NOTE):
-    imgui.push_text_wrap_pos(0.0)
-    imgui.text_colored(text, *colour)
-    imgui.pop_text_wrap_pos()
+def _note(gl, text, colour=NOTE):
+    gl.push_text_wrap_pos(0.0)
+    gl.text_colored(text, *colour)
+    gl.pop_text_wrap_pos()
 
 
-def _category(imgui, title, open_first=False):
-    flags = getattr(imgui, "TREE_NODE_DEFAULT_OPEN", 0) if open_first else 0
-    res = imgui.collapsing_header(title, None, flags)
+def _category(gl, title, open_first=False):
+    flags = getattr(gl, "TREE_NODE_DEFAULT_OPEN", 0) if open_first else 0
+    res = gl.collapsing_header(title, None, flags)
     return res[0] if isinstance(res, tuple) else bool(res)
 
 
-def _check(imgui, label, state, name, act, enabled=True, after=""):
-    _row(imgui, label)
+def _check(gl, label, state, name, act, enabled=True, after=""):
+    _row(gl, label)
     if not enabled:
-        imgui.text_disabled("not installed")
-        imgui.separator()
+        gl.text_disabled("not installed")
+        gl.separator()
         return
-    clicked, _ = imgui.checkbox("##" + name, bool(state))
+    clicked, _ = gl.checkbox("##" + name, bool(state))
     if clicked:
         act(name, not state)
     if after:
-        imgui.same_line()
-        imgui.text_colored(after, *NOTE)
-    imgui.separator()
+        gl.same_line()
+        gl.text_colored(after, *NOTE)
+    gl.separator()
 
 
-def _text_field(imgui, label, key, saved, act, width=-1, digits=False, hint=""):
+def _text_field(gl, label, key, saved, act, width=-1, digits=False, hint=""):
     """A field that saves itself after a short pause in typing or when it is left."""
-    _row(imgui, label)
-    imgui.push_item_width(width)
+    _row(gl, label)
+    gl.push_item_width(width)
     shown = _draft[key][0] if key in _draft else (saved or "")
-    flags = getattr(imgui, "INPUT_TEXT_CHARS_DECIMAL", 0) if digits else getattr(imgui, "INPUT_TEXT_CHARS_UPPERCASE", 0)
-    changed, typed = imgui.input_text("##" + key, shown, 64, flags)
-    imgui.pop_item_width()
+    flags = getattr(gl, "INPUT_TEXT_CHARS_DECIMAL", 0) if digits else getattr(gl, "INPUT_TEXT_CHARS_UPPERCASE", 0)
+    changed, typed = gl.input_text("##" + key, shown, 64, flags)
+    gl.pop_item_width()
     if changed:
         typed = "".join(c for c in typed if c.isdigit())[:9] if digits else typed.upper()
         _draft[key] = (typed, time.monotonic())
-    if key in _draft and (imgui.is_item_deactivated() or time.monotonic() - _draft[key][1] >= ID_PAUSE_S):
+    if key in _draft and (gl.is_item_deactivated() or time.monotonic() - _draft[key][1] >= ID_PAUSE_S):
         value = _draft.pop(key)[0].strip()
         if value != (saved or ""):
             act(key, value)
     if hint:
-        imgui.same_line()
-        imgui.text_colored(hint, *NOTE)
-    imgui.separator()
+        gl.same_line()
+        gl.text_colored(hint, *NOTE)
+    gl.separator()
 
 
-def _pick(imgui, label, key, names, current, act, filterable=False):
+def _pick(gl, label, key, names, current, act, filterable=False, shown_as=None):
     """A list to choose from (first entry: none).  With filterable: a filter field at the top of the open list."""
-    _row(imgui, label)
-    imgui.push_item_width(-1)
+    _row(gl, label)
+    gl.push_item_width(-1)
     try:
-        combo = imgui.begin_combo("##" + key, current or "-")
+        combo = gl.begin_combo("##" + key, current or "-")
         opened = getattr(combo, "opened", bool(combo))
         if opened:
             try:
                 shown = names
                 if filterable:
                     fkey = key + ".filter"
-                    _changed, text = imgui.input_text("filter##" + key, _draft.get(fkey, ("", 0))[0], 16,
-                                                      getattr(imgui, "INPUT_TEXT_CHARS_UPPERCASE", 0))
+                    _changed, text = gl.input_text("filter##" + key, _draft.get(fkey, ("", 0))[0], 16,
+                                                      getattr(gl, "INPUT_TEXT_CHARS_UPPERCASE", 0))
                     _draft[fkey] = (text.upper(), 0)
                     want = aptdata.norm_stand(text)
                     shown = [n for n in names if want in aptdata.norm_stand(n)] if want else names
-                if imgui.selectable("-##none_" + key, not current)[0]:
+                if gl.selectable("-##none_" + key, not current)[0]:
                     act(key, "")
                 for n in shown[:400]:
-                    if imgui.selectable("%s##%s" % (n, key), n == current)[0]:
+                    if gl.selectable("%s##%s" % ((shown_as or {}).get(n, n), key), n == current)[0]:
                         act(key, n)
                     if n == current:
-                        imgui.set_item_default_focus()
+                        gl.set_item_default_focus()
             finally:
-                imgui.end_combo()
+                gl.end_combo()
     finally:                                        # always in balance, or ImGui crashes
-        imgui.pop_item_width()
-    imgui.separator()
+        gl.pop_item_width()
+    gl.separator()
 
 
-def _show(imgui, label, value):
-    _row(imgui, label)
-    imgui.text_disabled(value or "-")
+def _units(gl, current, act):
+    _row(gl, "Units (bars and map)")
+    gl.push_item_width(200)
+    try:
+        combo = gl.begin_combo("##units", current.capitalize())
+        if getattr(combo, "opened", bool(combo)):
+            try:
+                for name in units.NAMES:
+                    if gl.selectable("%s##units" % name.capitalize(), name == current)[0] and name != current:
+                        act("units", name)
+            finally:
+                gl.end_combo()
+    finally:                                        # always in balance, or ImGui crashes
+        gl.pop_item_width()
+    gl.separator()
+
+
+def _show(gl, label, value):
+    _row(gl, label)
+    gl.text_disabled(value or "-")
 
 
 # ---------------------------------------------------------------- the window
-def _window(imgui, ui, act):
+def _window(gl, ui, act):
     plan = ui.plan
-    if _category(imgui, "SimBrief", True):
-        _text_field(imgui, "SimBrief Pilot ID", "simbrief_id", ui.simbrief_id, act, 120, digits=True,
+    if _category(gl, "SimBrief", True):
+        _text_field(gl, "SimBrief Pilot ID", "simbrief_id", ui.simbrief_id, act, 120, digits=True,
                     hint="saved" if ui.simbrief_id else ("from TarmacPilot" if ui.tp_simbrief_id else "not set"))
-        _row(imgui, "Flight plan")
-        if imgui.button("Fetch##fetch", BUTTON_W, 0):
+        _row(gl, "Flight plan")
+        if gl.button("Fetch##fetch", BUTTON_W, 0):
             act("fetch", None)
-        imgui.same_line()
-        imgui.text(("%s - %s  %s" % (plan["origin"], plan["destination"], plan.get("callsign") or "")) if plan else "none")
-        _note(imgui, ui.status or "")
-        imgui.separator()
-    if _category(imgui, "Integration", True):
-        _check(imgui, "TarmacPilot", ui.tarmacpilot, "tarmacpilot", act, ui.tp_available,
+        gl.same_line()
+        gl.text(("%s - %s  %s" % (plan["origin"], plan["destination"], plan.get("callsign") or "")) if plan else "none")
+        _note(gl, ui.status or "")
+        gl.separator()
+    _units(gl, getattr(ui, "units", "metric"), act)             # TarmacSync's own: not under TarmacPilot
+    if _category(gl, "Integration", True):
+        _check(gl, "TarmacPilot", ui.tarmacpilot, "tarmacpilot", act, ui.tp_available,
                "leads while it shows a route" if ui.tarmacpilot else "")
-    if _category(imgui, "Taxi bar", True):
-        _check(imgui, "Taxi bar in X-Plane", ui.sim_bar, "sim_bar", act)
+    if _category(gl, "Route", True):
+        _row(gl, "Real traffic")
+        clicked, _ = gl.checkbox("##real_traffic", bool(getattr(ui, "real_traffic", True)))
+        if clicked:
+            act("real_traffic", not ui.real_traffic)
+        gl.same_line()
+        gl.text_colored(getattr(ui, "traffic_text", ""), *NOTE)
+        gl.separator()
+        if getattr(ui, "real_traffic", True):
+            for network in ("vatsim", "ivao"):
+                saved = getattr(ui, network + "_id", "")
+                _text_field(gl, "%s pilot ID" % network.upper(), network + "_id", saved, act, 120, digits=True,
+                            hint="saved" if saved else "not needed with xPilot" if network == "vatsim" else "when you fly on IVAO")
+            _note(gl, "Your own route goes with the taxi traffic: online VATSIM or IVAO, else the real traffic of now "
+                  "(adsb.fi, adsb.lol), else LiveTraffic, else the airport data.")
+            gl.separator()
+    if _category(gl, "Taxi bar", True):
+        _check(gl, "Taxi bar in X-Plane", ui.sim_bar, "sim_bar", act)
         if ui.sim_bar:
-            _row(imgui, "Opacity")
-            imgui.push_item_width(200)
-            changed, v = imgui.slider_int("##bar_opacity", int(getattr(ui, "bar_opacity", 92)), 10, 100, "%d%%")
-            imgui.pop_item_width()
+            _row(gl, "Opacity")
+            gl.push_item_width(200)
+            changed, v = gl.slider_int("##bar_opacity", int(getattr(ui, "bar_opacity", 92)), 10, 100, "%d%%")
+            gl.pop_item_width()
             if changed:
                 act("bar_opacity", v)
-            if imgui.is_item_deactivated_after_edit():
+            if gl.is_item_deactivated_after_edit():
                 act("bar_opacity_save", None)
-            _row(imgui, "Text size")
-            imgui.push_item_width(200)
-            changed, v = imgui.slider_int("##bar_font", int(getattr(ui, "bar_font", 130)), 50, 200, "%d%%")
-            imgui.pop_item_width()
+            _row(gl, "Text size")
+            gl.push_item_width(200)
+            changed, v = gl.slider_int("##bar_font", int(getattr(ui, "bar_font", 130)), 50, 200, "%d%%")
+            gl.pop_item_width()
             if changed:
                 act("bar_font", v)
-            if imgui.is_item_deactivated_after_edit():
+            if gl.is_item_deactivated_after_edit():
                 act("bar_font_save", None)
-            _row(imgui, "Size and place")
-            if imgui.button("Reset##bar_reset", BUTTON_W, 0):
+            _row(gl, "Size and place")
+            if gl.button("Reset##bar_reset", BUTTON_W, 0):
                 act("bar_reset", None)
-            _note(imgui, "Drag the bar to move it; its bottom right corner resizes it, the letters grow along.")
-            _note(imgui, "Top left: x closes the bar. Click the icon to make it a small square, click that to open the bar again.")
-            imgui.separator()
-    if _category(imgui, "Flight bar", True):
-        _check(imgui, "Flight bar in X-Plane (in the air)", ui.flight_bar, "flight_bar", act)
+            _note(gl, "Drag the bar to move it; its bottom right corner resizes it, the letters grow along.")
+            _note(gl, "Top left: x closes the bar. Click the icon to make it a small square, click that to open the bar again.")
+            gl.separator()
+    if _category(gl, "Flight bar", True):
+        _check(gl, "Flight bar in X-Plane", ui.flight_bar, "flight_bar", act)
         if ui.flight_bar:
-            _row(imgui, "Opacity")
-            imgui.push_item_width(200)
-            changed, v = imgui.slider_int("##fbar_opacity", int(getattr(ui, "fbar_opacity", 92)), 10, 100, "%d%%")
-            imgui.pop_item_width()
+            _row(gl, "Opacity")
+            gl.push_item_width(200)
+            changed, v = gl.slider_int("##fbar_opacity", int(getattr(ui, "fbar_opacity", 92)), 10, 100, "%d%%")
+            gl.pop_item_width()
             if changed:
                 act("fbar_opacity", v)
-            if imgui.is_item_deactivated_after_edit():
+            if gl.is_item_deactivated_after_edit():
                 act("fbar_opacity_save", None)
-            _row(imgui, "Text size")
-            imgui.push_item_width(200)
-            changed, v = imgui.slider_int("##fbar_font", int(getattr(ui, "fbar_font", 130)), 50, 200, "%d%%")
-            imgui.pop_item_width()
+            _row(gl, "Text size")
+            gl.push_item_width(200)
+            changed, v = gl.slider_int("##fbar_font", int(getattr(ui, "fbar_font", 130)), 50, 200, "%d%%")
+            gl.pop_item_width()
             if changed:
                 act("fbar_font", v)
-            if imgui.is_item_deactivated_after_edit():
+            if gl.is_item_deactivated_after_edit():
                 act("fbar_font_save", None)
-            _row(imgui, "Size and place")
-            if imgui.button("Reset##fbar_reset", BUTTON_W, 0):
+            _row(gl, "Size and place")
+            if gl.button("Reset##fbar_reset", BUTTON_W, 0):
                 act("fbar_reset", None)
-            _note(imgui, "Drag the bar to move it; its bottom right corner resizes it, the letters grow along.")
-            imgui.separator()
+            _note(gl, "Drag the bar to move it; its bottom right corner resizes it, the letters grow along.")
+            gl.separator()
     tp = ui.tp_taxi if ui.tarmacpilot else None
-    if _category(imgui, "Departure", True):
-        _side(imgui, ui, act, "dep", plan["origin"] if plan else "", tp if tp and tp.get("kind") == "departure" else None)
-    if _category(imgui, "Arrival", True):
-        _side(imgui, ui, act, "arr", plan["destination"] if plan else "", tp if tp and tp.get("kind") == "arrival" else None)
-    if _category(imgui, "OBS"):
+    if _category(gl, "Departure", True):
+        _side(gl, ui, act, "dep", plan["origin"] if plan else "", tp if tp and tp.get("kind") == "departure" else None)
+    if _category(gl, "Arrival", True):
+        _side(gl, ui, act, "arr", plan["destination"] if plan else "", tp if tp and tp.get("kind") == "arrival" else None)
+    if _category(gl, "OBS"):
         for title, url in ui.obs_urls:
-            _row(imgui, title)
-            imgui.text(url)
-    imgui.spacing()
-    if imgui.button("Close", BUTTON_W, 0):
+            _row(gl, title)
+            gl.text(url)
+    gl.spacing()
+    if gl.button("Close", BUTTON_W, 0):
         act("close", None)
 
 
-def _side(imgui, ui, act, side, plan_icao, tp):
+def _side(gl, ui, act, side, plan_icao, tp):
     sel = ui.sel.get(side) or {}
     if tp:                                          # TarmacPilot leads: show what it drives, change nothing
         st, en = tp.get("start") or {}, tp.get("end") or {}
-        _note(imgui, "TarmacPilot shows a route: these come from TarmacPilot.", OK)
-        _show(imgui, "Airport", tp.get("icao"))
-        _show(imgui, "From", ("%s %s" % (st.get("label") or "", st.get("sub") or "")).strip())
-        _show(imgui, "Via", " ".join(g.get("name") or "" for g in tp.get("segments") or ()))
-        _show(imgui, "To", ("%s %s" % (en.get("label") or "", en.get("sub") or "")).strip())
-        imgui.separator()
+        _note(gl, "TarmacPilot shows a route: these come from TarmacPilot.", OK)
+        _show(gl, "Airport", tp.get("icao"))
+        _show(gl, "From", ("%s %s" % (st.get("label") or "", st.get("sub") or "")).strip())
+        _show(gl, "Via", " ".join(g.get("name") or "" for g in tp.get("segments") or ()))
+        _show(gl, "To", ("%s %s" % (en.get("label") or "", en.get("sub") or "")).strip())
+        gl.separator()
         return
-    _text_field(imgui, "Airport", side + ".icao", sel.get("icao") or plan_icao, act, 120,
+    _text_field(gl, "Airport", side + ".icao", sel.get("icao") or plan_icao, act, 120,
                 hint="from the flight plan" if not sel.get("icao") and plan_icao else "")
     icao = sel.get("icao") or plan_icao
     apt = ui.airport(icao) if icao else None
     if apt == "loading":
-        _note(imgui, "Reading %s from apt.dat ..." % icao)
-        imgui.separator()
+        _note(gl, "Reading %s from apt.dat ..." % icao)
+        gl.separator()
         return
     if not apt:
-        _note(imgui, ("%s is not in any apt.dat." % icao) if icao else "No airport: fetch a flight plan or type the ICAO.", WARN)
-        imgui.separator()
+        _note(gl, ("%s is not in any apt.dat." % icao) if icao else "No airport: fetch a flight plan or type the ICAO.", WARN)
+        gl.separator()
         return
+    _note(gl, "TarmacSync plans the route. Runway from SimBrief; your choice stays." if side == "dep" else
+          "The route is ready at touchdown. Runway from SimBrief; your choice stays.")
     stands = [s["name"] for s in apt["stands"]]
     runways = [r["name"] for r in apt["runways"]]
     if side == "dep":
-        _pick(imgui, "Gate", "dep.gate", stands, sel.get("gate"), act, filterable=True)
-        _pick(imgui, "RWY", "dep.rwy", runways, sel.get("rwy"), act)
-        holds = [h["name"] for h in (apt["holds"].get(sel.get("rwy") or "") or ())]
+        _pick(gl, "Gate", "dep.gate", stands, sel.get("gate"), act, filterable=True)
+        _pick(gl, "RWY", "dep.rwy", runways, sel.get("rwy"), act)
+        points = apt["holds"].get(sel.get("rwy") or "") or ()
+        holds = [h["name"] for h in points]
         if sel.get("rwy"):
-            _pick(imgui, "HP", "dep.hp", holds, sel.get("hp"), act)
+            _pick(gl, "HP", "dep.hp", holds, aptdata.saved_choice(apt, sel, "departure").get("hp"), act,
+                  shown_as={h["name"]: "%s - %s" % (h["name"], units.runway_left(h["left"])) for h in points})
             if not holds:
-                _note(imgui, "apt.dat has no hold-short zones for RWY %s: the bar ends at the threshold." % sel["rwy"])
-        _text_field(imgui, "VIA", "dep.via", sel.get("via"), act, hint="")
+                _note(gl, "apt.dat has no holding point that leads onto RWY %s: the bar ends at the threshold." % sel["rwy"])
+        _text_field(gl, "VIA", "dep.via", sel.get("via"), act, hint="")
     else:
-        _pick(imgui, "RWY", "arr.rwy", runways, sel.get("rwy"), act)
+        _pick(gl, "RWY", "arr.rwy", runways, sel.get("rwy"), act)
         if sel.get("rwy"):
-            _pick(imgui, "Exit", "arr.exit", [h["name"] for h in (apt["holds"].get(sel["rwy"]) or ())], sel.get("exit"), act)
-        _pick(imgui, "Stand", "arr.stand", stands, sel.get("stand"), act, filterable=True)
-        _text_field(imgui, "VIA", "arr.via", sel.get("via"), act)
+            _pick(gl, "Exit", "arr.exit", (apt.get("exits") or {}).get(sel["rwy"]) or [], aptdata.saved_choice(apt, sel, "arrival").get("exit"),
+                  act)
+        _pick(gl, "Stand", "arr.stand", stands, sel.get("stand"), act, filterable=True)
+        _text_field(gl, "VIA", "arr.via", sel.get("via"), act)
     unknown = [w for w in (sel.get("via") or "").replace(",", " ").upper().split() if w not in set(apt["taxiways"])]
     if unknown:
-        _note(imgui, "Not a taxiway at %s: %s" % (icao, " ".join(unknown)), WARN)
-    imgui.separator()
+        _note(gl, "Not a taxiway at %s: %s" % (icao, " ".join(unknown)), WARN)
+    gl.separator()

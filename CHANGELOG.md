@@ -3,6 +3,10 @@
 **Versioning:** the first number (`2.0`) is the script's own version, as set in `RFD.user.js`'s `@version` header — it only changes when the script's code changes. The number after the dot (`.1`, `.2`, ...) is the package/release revision — it increments when supporting files (manual, changelog, screenshots, zip packaging) are updated while the script itself stays byte-for-byte identical.
 
 
+## 2.5.0 — TarmacSync
+
+- The messages on the button and in `debug.txt` that were still Dutch are now English.
+
 ## 2.4.0 — TarmacSync
 
 - No arrival gate in AirLabs: with X-Plane running, the TarmacSync plugin gives a stand of your own scenery that is big enough for your aircraft, first one of your airline. Without X-Plane it is a gate from OpenStreetMap, as before.

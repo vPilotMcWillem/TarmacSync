@@ -208,9 +208,10 @@ def check_facts(pr):
             fail("%s: does not mention '%s'" % (rel, s["license"]))
     if not [e for e in ERRORS if "compatibility" in e or "aircraft" in e or "suite name" in e or "not allowed" in e]:
         ok("compatibility text, aircraft, suite name and license are the same in %d files" % len(pr.p["docs"]))
-    obs = s["obs"]["start_screen"].format(name=pr.name)
-    if not os.path.isfile(os.path.join(XP, *obs.split("/"))):
-        fail("TarmacXP has no %s" % obs)
+    own = pr.p.get("obs_start_screen")       # the OBS files are in the repo itself (public), not in TarmacXP (private)
+    obs = own or s["obs"]["start_screen"].format(name=pr.name)
+    if not os.path.isfile(pr.path(obs) if own else os.path.join(XP, *obs.split("/"))):
+        fail("%s has no %s" % (pr.name if own else "TarmacXP", obs))
     for rel in pr.p.get("obs_docs", []):
         body = pr.text_of(rel)
         if obs not in body:

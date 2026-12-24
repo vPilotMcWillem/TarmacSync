@@ -16,7 +16,7 @@
 <script src="common.js"></script>
 <script>
   // the colours of the X-Plane bar (PI_TarmacSync BAR_*)
-  const NAVY = '#16243F', EDGE = '#2C4170', YELLOW = '#FFB323', BLUE = '#3D8BFF', INK = '#EDFAFF', GREY = '#B3BCBD',
+  const NAVY = '#16243F', EDGE = '#2C4170', YELLOW = '#FFB323', SIGN_BLUE = '#0F5FD6', BLUE = '#3D8BFF', INK = '#EDFAFF', GREY = '#B3BCBD',
         SLATE = '#4A5568', DARK = '#0A0F1C', GREEN = '#23C16B';
   const AIRCRAFT = 'M0 -62 C 7 -62 9 -52 9 -42 L 9 -14 L 62 14 L 62 26 L 9 12 L 8 40 L 24 52 L 24 61 L 0 55 L -24 61 L -24 52 L -8 40 L -9 12 L -62 26 L -62 14 L -9 -14 L -9 -42 C -9 -52 -7 -62 0 -62 Z';
   const BAR_H = 118, FONT = 1.3, BASE_PX = 13;              // as in X-Plane: design height, text size 130 %, ImGui font 13 px
@@ -58,7 +58,8 @@
       }
     }
     const st = t.start || {}, en = t.end || {};             // stand and runway on the same margins as the data above them
-    const side = Math.max(width(st.label || '', 1.6), width(en.label || '', 1.6), width(st.sub || ''), width(en.sub || '')) + 24 * sc;
+    const edge = (l) => String(l || '').startsWith('RWY ') ? 7 * sc : 0;       // the runway: a blue sign with yellow letters
+    const side = Math.max(width(st.label || '', 1.6) + 2 * edge(st.label), width(en.label || '', 1.6) + 2 * edge(en.label), width(st.sub || ''), width(en.sub || '')) + 24 * sc;
     const x0 = lx + side, x1 = rx - side, ly = 56 * sc;
     const x = (m) => x0 + (x1 - x0) * (m / total), px = x(prog);
     o += `<line x1="${x0}" x2="${x1}" y1="${ly}" y2="${ly}" stroke="${EDGE}" stroke-width="${7 * sc}"/>` +
@@ -70,14 +71,19 @@
       if (i) o += `<line x1="${ga}" x2="${ga}" y1="${ly - 12 * sc}" y2="${ly + 12 * sc}" stroke="${GREY}" stroke-width="${Math.max(1, 2 * sc)}"/>`;
       const name = String(g.name || ''), tw = width(name, 1.3);
       if (!name || gb - ga < Math.max(40 * sc, tw + 16 * sc)) return;
-      const m = (ga + gb) / 2, th = px13(1.3), y0 = ly + 18 * sc;
+      const atHold = i === t.segments.length - 1 && !done && en.sub === 'HOLD ' + name;   // the holding point: its sign stands at the runway
+      const m = atHold ? gb - tw / 2 - 8 * sc : (ga + gb) / 2, th = px13(1.3), y0 = ly + 18 * sc;
       o += `<rect x="${m - tw / 2 - 8 * sc}" y="${y0}" width="${tw + 16 * sc}" height="${th + 8 * sc}" rx="${5 * sc}" fill="${cur ? YELLOW : DARK}"` +
            (cur ? '' : ` stroke="${SLATE}" stroke-width="${Math.max(1, 2 * sc)}"`) + '/>' +
            text(m - tw / 2, y0 + 4 * sc, name, cur ? DARK : (done ? INK : GREY), 1.3);
     });
     o += `<circle cx="${x0}" cy="${ly}" r="${9 * sc}" fill="${YELLOW}"/><circle cx="${x1}" cy="${ly}" r="${9 * sc}" fill="${YELLOW}"/>`;
-    o += text(lx, ly - 14 * sc, st.label || '', INK, 1.6) + text(lx, ly + 14 * sc, st.sub || '', GREY) +
-         text(rx, ly - 14 * sc, en.label || '', INK, 1.6, 'end') + text(rx, ly + 14 * sc, en.sub || '', GREY, 1, 'end');
+    [[st.label, lx, 0], [en.label, rx, 1]].forEach(([l, xx, right]) => {
+      const e = edge(l), wl = width(l || '', 1.6) + 2 * e, bx = right ? xx - wl : xx;
+      if (e) o += `<rect x="${bx}" y="${ly - 17 * sc}" width="${wl}" height="${px13(1.6) + 6 * sc}" rx="${5 * sc}" fill="${SIGN_BLUE}"/>`;
+      o += text(bx + e, ly - 14 * sc, l || '', e ? YELLOW : INK, 1.6);
+    });
+    o += text(lx, ly + 14 * sc, st.sub || '', GREY) + text(rx, ly + 14 * sc, en.sub || '', GREY, 1, 'end');
     o += `<path transform="translate(${px} ${ly}) rotate(90) scale(${17 * sc / 62})" fill="${INK}" d="${AIRCRAFT}"/>`;   // the aircraft
     if (o !== lastSvg) { lastSvg = o; const svg = document.getElementById('svg'); svg.setAttribute('viewBox', `0 0 ${w} ${h}`); svg.innerHTML = o; }
     bar.classList.add('show');

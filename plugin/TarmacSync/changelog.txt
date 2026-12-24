@@ -1,3 +1,31 @@
+TarmacSync 1.2.12
+- TarmacSync plans the taxi route itself: the taxi bar, the map and the blue line work without TarmacPilot
+- The bar is there at once at the gate, also the warning for another stand. After the pushback and when you leave the route it plans again; after landing the route to the stand is there
+- The runways come from your SimBrief plan when you chose none
+- Faster: the bar is there within seconds after X-Plane loads the plugin, and the airport map costs much less while you taxi
+- Real traffic: TarmacSync's own route goes with the taxi traffic of VATSIM or IVAO when you fly online, else of the live traffic map (adsb.fi, adsb.lol), else of LiveTraffic. Settings > Route > Real traffic
+- The taxi bar is always there on the ground when it is switched on; with no route yet it says what is missing, and a click opens the settings
+- Fixed: with TarmacPilot switched off under Integration, TarmacPilot shows its wayfinder (and CLEARANCE) again
+- Another taxiway from ATC can also be clicked on TarmacSync's own route
+- The last box of a departure in the taxi bar is the holding point: a click lists only the other holding points of your runway and direction, with the runway left; choosing one is the same as choosing HP in the settings. Still on the runway after landing, the first box lists the other exits ahead
+- The HP list shows only the holding points of the runway and direction you chose, with the runway left in metres, and the Exit list only the exits of your landing direction
+- Faster: the taxi bar, the route and the map you had last time are there at once; what is worked out is kept per airport
+- Another taxiway can be chosen while you still roll out on the runway
+- Map: grass no longer shows as asphalt when zoomed in close, and one area's unpaved parts no longer cover another's asphalt
+- Another holding point (S6 instead of S7): the route now really goes over that taxiway, also when its last piece has no name
+- A holding point whose last piece to the runway has another name is found by its place
+- Map: stand numbers only of the terminal the aircraft is at
+- Taxi bar: the sign of the holding point stands at the runway end of the line
+- The runway is a blue sign with yellow letters, in the taxi bar and on the map, where it stays in view
+- Map: the holding points of your runway have two small red stripes, with their name there, near the runway
+- Map: the QNH, temperature and wind of the airport from its real METAR at the bottom left, the scale at the bottom right
+- The flight bar is on by default now, like the taxi bar; switch it off in the settings if you do not want it
+- Flight bar: refreshed with every position and the aircraft on its line moves smoothly
+- Settings > Units (bars and map): metric or imperial
+- With TarmacPilot: a CLEARANCE button in the taxi bar. New dataref tarmacsync/taxi_bar_on for TarmacPilot
+- Faster: the flight bar and the taxi bar are drawn straight in OpenGL and take about a tenth of the time they took
+- The settings window and the taxiway list are drawn in OpenGL too, in the colours of the bars; 0 and O differ, G reads better
+
 TarmacSync 1.2.11
 - Warning icon: while you are parked on another stand than your SimBrief plan says, the TarmacSync icon in the taxi bar (and in the small square) is a warning triangle, with the planned stand below it in red. It goes away when you taxi. Not for a gate that our script chose itself
 - The newest SimBrief plan is read at once when an airport or an aircraft is loaded, and every 2 minutes while you are parked on a stand
