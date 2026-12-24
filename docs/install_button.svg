@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="340" height="64" viewBox="0 0 340 64" role="img" aria-label="Install TarmacSync">
+<defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1E8CFF"/><stop offset="1" stop-color="#0F5FD6"/></linearGradient></defs>
+<rect x="1" y="1" width="338" height="62" rx="12" fill="url(#g)" stroke="#FFB323" stroke-width="2"/>
+<path d="M36 17v20m-9-8 9 9 9-9M25 46h22" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="66" y="40" fill="#fff" font-family="Segoe UI,Helvetica,Arial,sans-serif" font-size="23" font-weight="700">Install TarmacSync</text></svg>

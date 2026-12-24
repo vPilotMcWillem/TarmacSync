@@ -1,5 +1,7 @@
 # TarmacSync for SimBrief
 
+[![Install TarmacSync](docs/install_button.svg)](https://vpilotmcwillem.github.io/TarmacXP/install/)
+
 ![TarmacSync infographic](Screenshots/TarmacSync_Infographic_Map.png)
 
 A userscript for [dispatch.simbrief.com](https://dispatch.simbrief.com/) that fills in a **real flight number** for your planned route using the [AirLabs](https://airlabs.co) API. It also fills in the **departure and arrival gate and terminal** and the **baggage claim**, writes them with **status and delay** into the Dispatcher Remarks, and sets the **arrival stand for openSAM**. In X-Plane 12 the TarmacSync plugin shows your taxi route live as a **taxi bar**.
@@ -8,7 +10,7 @@ Works with any userscript manager: Tampermonkey, Violentmonkey, Tamperish, Greas
 
 ## Quick install (one-time)
 
-Open the **[install page](https://vpilotmcwillem.github.io/TarmacSync/suite.html?p=sync)** and follow its four steps:
+Open the **[TarmacXP install page](https://vpilotmcwillem.github.io/TarmacXP/install/)**, choose **TarmacSync** and follow its four steps:
 
 1. **Get Tampermonkey:** the free extension that runs the script. The page detects your browser and links the right one.
 2. **Install TarmacSync:** click the button, then **Install** in Tampermonkey. Did you use **RFD (RealFlight Dispatcher)**, the old version? Remove it first: Tampermonkey icon → **Dashboard** → the bin at *RFD - RealFlight Dispatcher*. Your key and settings stay. If it is still there, TarmacSync switches its buttons off and tells you.
@@ -87,7 +89,7 @@ The taxi bar shows your way from the gate to the runway, and after landing from 
 
 ![TarmacSync flight bar](Screenshots/TarmacSync_Flight_Bar.png)
 
-**Install:** step 4 of the [install page](https://vpilotmcwillem.github.io/TarmacSync/install.html). You need X-Plane 12 with XPPython3. **TarmacPilot** is optional: the taxi bar and the map work without it. Updates come through the **SkunkCrafts Updater**. On and off: **Plugins → TarmacSync → Settings...** More in [plugin/README.md](plugin/README.md).
+**Install:** step 4 of the [install page](https://vpilotmcwillem.github.io/TarmacXP/install/). You need X-Plane 12 with XPPython3. **TarmacPilot** is optional: the taxi bar and the map work without it. Updates come through the **SkunkCrafts Updater**. On and off: **Plugins → TarmacSync → Settings...** More in [plugin/README.md](plugin/README.md).
 
 ## Works with the TarmacXP Suite
 
@@ -117,7 +119,7 @@ If no real flight matches, TarmacSync falls back to a reverse-direction parity g
 
 ## Updates
 
-Installed through the [installer page](https://vpilotmcwillem.github.io/TarmacSync/install.html), TarmacSync updates itself: Tampermonkey checks GitHub about once a day and installs a newer version automatically. If you installed an older version, press **Install TarmacSync** on the installer page once more to get automatic updates.
+Installed through the [installer page](https://vpilotmcwillem.github.io/TarmacXP/install/), TarmacSync updates itself: Tampermonkey checks GitHub about once a day and installs a newer version automatically. If you installed an older version, press **Install TarmacSync** on the installer page once more to get automatic updates.
 
 The plugin: the **SkunkCrafts Updater** keeps the `TarmacSync` folder up to date.
 
@@ -155,7 +157,7 @@ All versions: [CHANGELOG.md](CHANGELOG.md) (SimBrief script) and [changelog.txt]
 ## Documentation
 
 - [User guide (PDF)](Documentation/TarmacSync_Guide.pdf): install, API key, usage, taxi bar, troubleshooting, compatibility
-- [Install page](https://vpilotmcwillem.github.io/TarmacSync/install.html) and the [infographic](Screenshots/TarmacSync_Infographic_Map.png)
+- [Install page](https://vpilotmcwillem.github.io/TarmacXP/install/) and the [infographic](Screenshots/TarmacSync_Infographic_Map.png)
 - [Changelog](CHANGELOG.md)
 - The latest release contains the complete package as a zip: [Releases](../../releases/latest)
 
