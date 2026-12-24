@@ -85,7 +85,7 @@ The taxi bar shows your way from the gate to the runway, and after landing from 
 
 ![TarmacSync flight bar](Screenshots/TarmacSync_Flight_Bar.png)
 
-**Install:** open the [TarmacXP install page](https://vpilotmcwillem.github.io/TarmacXP/install/), choose **TarmacSync**, step 4. You need X-Plane 12 with XPPython3. **TarmacPilot** is optional: the taxi bar and the map work without it. Updates come through the **SkunkCrafts Updater**. On and off: **Plugins → TarmacSync → Settings...** More in [plugin/README.md](plugin/README.md).
+**Install:** open the [TarmacXP install page](https://vpilotmcwillem.github.io/TarmacXP/install/), choose **TarmacSync**, step 4. You need X-Plane 12 with XPPython3. **TarmacPilot** is optional: the taxi bar and the map work without it. Updates come through the **[SkunkCrafts Updater](https://updater.skunkcrafts.com)**. On and off: **Plugins → TarmacSync → Settings...** More in [plugin/README.md](plugin/README.md).
 
 ## Works with the TarmacXP Suite
 
@@ -117,7 +117,7 @@ If no real flight matches, TarmacSync falls back to a reverse-direction parity g
 
 Installed through the [TarmacXP install page](https://vpilotmcwillem.github.io/TarmacXP/install/), TarmacSync updates itself: Tampermonkey checks GitHub about once a day and installs a newer version automatically. If you installed an older version, press **Install TarmacSync** on the TarmacXP install page once more to get automatic updates.
 
-The plugin: the **SkunkCrafts Updater** keeps the `TarmacSync` folder up to date.
+The plugin: the **[SkunkCrafts Updater](https://updater.skunkcrafts.com)** keeps the `TarmacSync` folder up to date.
 
 ## Troubleshooting and debug log
 
@@ -166,7 +166,7 @@ TarmacSync is licensed under the [Mozilla Public License, version 2.0](LICENSE).
 
 The plugin serves one web page: `http://127.0.0.1:8737/bar`. It shows the taxi bar with the airport map open under it, the flight bar once you are past the holding point, and the taxi bar again after the landing.
 
-- **Tablet in the cockpit:** in AviTab with the free add-on [avitab-browser](https://github.com/rswilem/avitab-browser), type the address in the address bar. Zoom with **[+]** and **[-]** or the mouse wheel.
+- **Tablet in the cockpit:** in AviTab with the free add-on [avitab-browser](https://github.com/rswilem/avitab-browser), type the address in the address bar. Not on a Mac: open the address in Safari there. Zoom with **[+]** and **[-]** or the mouse wheel.
 - **OBS:** add a **Browser** source with the same address (1920 x 1080). It shows only the bar, on a transparent background; `?map=1` adds the map, `?pos=bottom` puts the bar at the bottom.
 
 ![The /bar page: the taxi bar with the map under it](Screenshots/TarmacSync_Web_Bar.png)

@@ -1,8 +1,8 @@
 LICENSE|872302258
 THIRD_PARTY_NOTICES.md|653566342
 __init__.py|0
-changelog.txt|4288868807
-main.py|4276019753
+changelog.txt|260631943
+main.py|2201260710
 TarmacSync_lib/__init__.py|2355087047
 TarmacSync_lib/airmap.py|2683591497
 TarmacSync_lib/aptdata.py|2622065511
@@ -72,5 +72,5 @@ TarmacSync_web/common.js|462127027
 TarmacSync_web/flight.html|2390566518
 TarmacSync_web/index.html|11267606
 TarmacSync_web/route.html|2056315023
-TarmacSync_Guide.pdf|450588451
-TarmacSync_MANUAL.md|3394595504
+TarmacSync_Guide.pdf|3437183079
+TarmacSync_MANUAL.md|3522526754

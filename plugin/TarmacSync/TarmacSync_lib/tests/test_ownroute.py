@@ -340,27 +340,31 @@ def test_clearance_button_calls_tarmacpilots_command(tmp_path, monkeypatch):
     assert not [h for h in p.bar_hits if h[4] == TS.CLEARANCE]
 
 
-def test_minimised_square_gets_a_yellow_edge():
-    edges = []
+def test_minimised_square_never_gets_a_border():
+    """Only the icon, also when the ATC clearance can be confirmed: nothing is drawn right around it."""
+    class Lines:
+        def __init__(self):
+            self.rects = []
 
-    class Dl:
+        def add_rect(self, *a):
+            self.rects.append(a)
+
         def __getattr__(self, name):
-            return lambda *a: edges.append(a[4]) if name == "add_rect" else None
+            return lambda *a, **k: None
 
-    class Im(FakeImgui):
-        def get_window_draw_list(self):
-            return Dl()
+    lines = Lines()
 
-        def get_color_u32_rgba(self, *c):
-            return c
+    class Gl:
+        get_window_draw_list = staticmethod(lambda: lines)
+        get_color_u32_rgba = staticmethod(lambda *a: a)
+        get_window_position = staticmethod(lambda: (0, 0))
+        get_window_size = staticmethod(lambda: (TS.BAR_TILE, TS.BAR_TILE))
 
-        def get_window_size(self):
-            return 60.0, 60.0
+        def __getattr__(self, name):
+            return lambda *a, **k: None
 
-    TS.draw_bar_tile(Im(), ask=True)
-    assert edges[-1] == TS.BAR_YELLOW
-    TS.draw_bar_tile(Im())
-    assert edges[-1] != TS.BAR_YELLOW
+    TS.draw_bar_tile(Gl())
+    assert not [r for r in lines.rects if r[2] - r[0] >= TS.BAR_TILE]
 
 
 def tp_only(p, clearance, t=None):

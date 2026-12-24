@@ -320,13 +320,17 @@ TarmacSync works fully on its own. You get the same taxi bar, map and blue route
 
 - **No route possible** (the airport data has no taxi network there): the simple bar with Gate → VIA → HP → RWY shows once you roll.
 - **The bar is always there on the ground** while it is switched on. With nothing to show yet, it is a calm bar with the airport and your stand, if known, and one line that says what is missing, for example **No flight plan yet** or **Choose a runway**. Click that line to open the settings or the list; click the aircraft for the map.
-- **With TarmacPilot:** TarmacPilot leads while it shows a route; the taxi bar shows that route. When TarmacPilot asks for the runway clearance, a yellow **CLEARANCE** button shows in the top row of the bar (on a minimised bar the icon gets a yellow edge). A click is the same as TarmacPilot's clearance command. TarmacSync's own route has no clearance: it does not steer.
+- **With TarmacPilot:** TarmacPilot leads while it shows a route; the taxi bar shows that route. When TarmacPilot asks for the runway clearance, a yellow **CLEARANCE** button shows in the top row of the bar (open the bar to see it when it is minimised). A click is the same as TarmacPilot's clearance command. TarmacSync's own route has no clearance: it does not steer.
 
 While the TarmacSync taxi bar is switched on, TarmacPilot can leave its own wayfinder away. With TarmacPilot switched off under Connections, TarmacPilot keeps its wayfinder.
 
 ### On a tablet in the cockpit (AviTab)
 
 The same bars and the map are a web page, so you can use them on a tablet in the cockpit. With [AviTab](https://github.com/fpw/avitab) and the free add-on [avitab-browser](https://github.com/rswilem/avitab-browser):
+
+**Not on a Mac:** the browser in AviTab does not work there. Open the same address in Safari while X-Plane runs.
+
+AviTab has no browser of its own. Download avitab-browser, unpack it and put the folder `avitab-browser` in `X-Plane 12/Resources/plugins/`, next to AviTab. Then start X-Plane again.
 
 1. Open the browser in AviTab.
 2. Type `http://127.0.0.1:8737/bar` in the address bar.
@@ -387,7 +391,7 @@ Drag a bar to move it. Drag the **three yellow stripes** in its bottom right cor
 ## 12. Updates
 
 - **The script:** installed through the TarmacXP install page, TarmacSync updates itself. Tampermonkey checks GitHub about once a day and installs a newer version automatically. If you installed an older version, press **Install TarmacSync** on the TarmacXP install page once more to get automatic updates.
-- **The plugin:** the **SkunkCrafts Updater** keeps the `TarmacSync` folder up to date. `PI_TarmacSync.py` never changes.
+- **The plugin:** the **[SkunkCrafts Updater](https://updater.skunkcrafts.com)** keeps the `TarmacSync` folder up to date. `PI_TarmacSync.py` never changes.
 
 ## 13. Troubleshooting and debug log
 

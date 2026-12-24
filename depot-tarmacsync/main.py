@@ -296,16 +296,13 @@ def draw_bar_buttons(gl, over):
     dl.add_line(x0 + m, y1 - m, x1 - m, y0 + m, col, th)
 
 
-def draw_bar_tile(gl: barcanvas.Canvas, warn: bool = False, ask: bool = False) -> None:
-    """The minimised bar: only the TarmacSync icon, no border around it; warn: the warning icon; ask: a yellow edge (the
-    ATC clearance can be confirmed)."""
+def draw_bar_tile(gl: barcanvas.Canvas, warn: bool = False) -> None:
+    """The minimised bar: only the TarmacSync icon, never a border around it; warn: the warning icon."""
     dl, c = gl.get_window_draw_list(), gl.get_color_u32_rgba
     wx, wy = gl.get_window_position()
     size = min(gl.get_window_size())
     pad = size * 0.1
     (draw_warning_icon if warn else draw_sync_icon)(dl, c, wx + pad, wy + pad, size - 2 * pad)
-    if ask:
-        dl.add_rect(wx, wy, wx + size, wy + size, c(*BAR_YELLOW), size * 0.2, 0, max(2.0, size * 0.07))
 
 
 def draw_bar_grip(gl: barcanvas.Canvas) -> None:
@@ -1583,9 +1580,9 @@ class PythonInterface:
         mouse = tuple(xp.getMouseLocationGlobal())
         return on_taxiway(mouse, geo, hits), on_bar_button(mouse, geo), True
 
-    def bar_tile_draw(self, win, geo, opacity, warn=False, ask=False):
-        win.show(geo, ("tile", opacity, warn, ask, win.is_window_hovered()),
-                 lambda canvas: draw_bar_tile(canvas, warn, ask))
+    def bar_tile_draw(self, win, geo, opacity, warn=False):
+        win.show(geo, ("tile", opacity, warn, win.is_window_hovered()),
+                 lambda canvas: draw_bar_tile(canvas, warn))
 
     def fbar_draw(self, windowID, refCon):
         if not self.cfg.get("flight_bar"):          # just closed: nothing to see until the loop hides the window
@@ -1719,7 +1716,7 @@ class PythonInterface:
             geo = tuple(xp.getWindowGeometry(win.windowID))
             opacity = self.cfg.get("bar_opacity", BAR_OPACITY)
             if self.cfg.get("bar_min"):
-                self.bar_tile_draw(win, geo, opacity, bool(t.get("wrong_stand")), t.get("clearance") == "needed")
+                self.bar_tile_draw(win, geo, opacity, bool(t.get("wrong_stand")))
                 self.bar_controls_draw("bar")
                 return
             gs_ms = max(0.0, xp.getDataf(self.refs["gs"]))     # every frame: the bar moves with the aircraft
