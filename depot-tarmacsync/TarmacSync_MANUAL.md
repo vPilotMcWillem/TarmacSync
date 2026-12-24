@@ -257,6 +257,7 @@ Click the **aircraft** in the taxi bar: the map of the airport unfolds under the
 close the map. With no room under the bar it unfolds upwards.
 
 - **Your route** is blue. The map turns with your nose and follows your aircraft.
+- **The airport:** the pavement is grey, the taxi lines are yellow and every runway has a white edge and centre line. X-Plane's own airport comes first; a scenery add-on adds to it.
 - **Your runway** has a blue sign with yellow letters. It stays on the map while part of the runway is in view.
 - **Holding points:** two small red stripes across the taxiway, with the name beside them; all those of your runway and direction. Your route ends at the one you chose.
 - **Signs:** the taxiways of your route and the ways that join it: yellow on dark grey. The taxiway you are on
@@ -441,6 +442,7 @@ Please include:
 - **Script 2.3:** the SimBrief toolbar, the flight picker and the install page use the Tarmac colours and the TarmacXP icons. New install step for the X-Plane plugin. The search itself is unchanged.
 - **Script 2.2:** no gate in AirLabs? A real gate of that airport is taken from OpenStreetMap and goes into the remarks and into `ARRIVAL_STAND` for openSAM.
 - **Script 2.1:** one-click install page, automatic updates, openSAM support through `ARRIVAL_STAND=<stand>;`, and GitHub issue forms.
+- **Plugin 1.2.14:** a clearer map with white edged runways, and the yellow lines of X-Plane's own airport when a scenery add-on has none; a departure route always stops before the runway, the right stand when its number is twice in the airport data, and the right airport when two are close together.
 - **Plugin 1.2.13:** the bar and the map always show the airport where your aircraft is in X-Plane, also without a SimBrief plan, with the runway in use now; an airport is read much faster on a Mac.
 - **Plugin 1.2.12:** TarmacSync plans the taxi route itself: taxi bar, map and blue line without TarmacPilot, also at the gate. The runways come from your SimBrief plan. Its route goes with the real taxi traffic. The bar is always there on the ground and says what is missing. A click on the holding point lists the other holding points. QNH, temperature and wind under the map, metric or imperial units. With TarmacPilot: a CLEARANCE button in the bar. (chapter 10) The runway and the stand are blue signs in the bars: a click lists all runways, best wind first, or the stands that suit your aircraft. Departure and Arrival are no longer in the settings.
 - **Plugin 1.2.11:** a warning icon in the taxi bar while you are parked on another stand than your SimBrief plan says. The plan is read at once when you load an airport or an aircraft. No real arrival gate? Then a stand of your own scenery that fits your aircraft and airline. (chapters 7 and 10)

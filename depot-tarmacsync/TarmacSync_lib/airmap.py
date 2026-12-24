@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
 """The map of the airport that unfolds from the taxi bar (click the aircraft).  Moved here from TarmacPilot's wayfinder.
 
-Everything comes from the airport's own apt.dat (the same file aptdata reads): pavement (row 110), runways (100), painted
+Everything comes from apt.dat.  X-Plane's own airport comes first: its taxi lines and pavement.  A scenery add-on (the file aptdata
+reads) adds its pavement, and its runways and stands count, because the aircraft stands there: pavement (row 110), runways (100), painted
 taxi lines (120, line types 1, 7, 51, 57), green centre line lights (101), the taxi network (1202, only when nothing is
 painted) and the stands (1300).  The blue route is the line TarmacPilot really follows (Output/TarmacPilot/taxi_line.json);
 without TarmacPilot there is no such line and none is drawn.
@@ -42,7 +43,7 @@ ZOOM_FROM_M, ZOOM_MAX = 600.0, 1.7                  # zoomed in closer than this
 
 _hex = lambda t: tuple(int(t[i:i + 2], 16) / 255.0 for i in (1, 3, 5))
 ASPHALT, UNPAVED = _hex("#6C757D") + (1.0,), _hex("#343A40") + (0.95,)
-RUNWAY, NETWORK = (0.70, 0.71, 0.76, 1.0), (0.58, 0.63, 0.72, 1.0)
+RUNWAY, NETWORK = ASPHALT, (0.58, 0.63, 0.72, 1.0)
 YELLOW, ROUTE, ROUTE_EDGE = _hex("#FFB323"), _hex("#0FB5E8"), _hex("#343A40") + (1.0,)
 WHITE, GREY = _hex("#EDFAFF"), _hex("#B3BCBD")
 SIGN_RUNWAY = _hex("#0F5FD6") + (0.95,)     # the runway: yellow on blue, as in the taxi bar
@@ -269,6 +270,40 @@ def tiles(groups, size=TILE_M):
     return out
 
 
+SAME_PLACE_M = 30.0         # the runways of X-Plane's own airport and of the add-on are the same ones up to here
+
+
+def own_file(root):
+    return os.path.join(root, "Global Scenery", "Global Airports", "Earth nav data", "apt.dat")
+
+
+def own_rows(root, airport, rows):
+    """The rows of X-Plane's own version of an airport that comes from an add-on; None when there is none, or when any runway
+    of the add-on is not at the same place there: then nothing of it would fit."""
+    path = own_file(root)
+    if os.path.normcase(os.path.abspath(path)) == os.path.normcase(os.path.abspath(airport["source"])):
+        return None
+    found = aptdata.locate(path, airport["icao"], store.folder(root)) if os.path.isfile(path) else None
+    if not found:
+        return None
+
+    def ends(lines):
+        out = {}
+        for q in lines:
+            if q[0] == "100" and len(q) >= 20:
+                out[q[8].lstrip("0")] = (float(q[9]), float(q[10]))
+                out[q[17].lstrip("0")] = (float(q[18]), float(q[19]))
+        return out
+    own = aptdata.rows_of(found[0])
+    try:
+        here, there = ends(rows), ends(own)
+    except ValueError:
+        return None
+    if not here or any(n not in there or aptdata.distance_m(*p, *there[n]) > SAME_PLACE_M for n, p in here.items()):
+        return None
+    return own
+
+
 def build(root, airport, pause=lambda: None):
     """The map of an airport that aptdata has read, or None: plain data, everything in metres east / north of its centre."""
     mid = aptdata.centre(airport)
@@ -280,6 +315,10 @@ def build(root, airport, pause=lambda: None):
         return None
     proj = projection(mid)
     polys, lines = features(rows, proj, pause)
+    own = own_rows(root, airport, rows)
+    if own:
+        own_polys, own_lines = features(own, proj, pause)
+        polys, lines = polys + own_polys, own_lines or lines
     layers = {}
     for name, tol in (("fine", FINE_M), ("coarse", COARSE_M)):
         asphalt, unpaved = [], []
@@ -321,21 +360,21 @@ def projection(mid):
 MAP_LAYERS = 2              # raise when the layers are made or drawn differently: an older map is then never shown
 
 
-def _made_from(airport):
-    return [airport.get("signature"), MAP_LAYERS, store.code("airmap.py", "aptdata.py")]
+def _made_from(root, airport):
+    return [airport.get("signature"), MAP_LAYERS, store.file_signature(own_file(root)), store.code("airmap.py", "aptdata.py")]
 
 
 def keep(root, airport, data):
-    store.save(root, airport["icao"], "map", _made_from(airport), data)
+    store.save(root, airport["icao"], "map", _made_from(root, airport), data)
 
 
 def kept(root, airport):
     """(the saved map of this airport, True when it is of this code) or (None, False).  One made by an older version of
     this code, from the same apt.dat, is good enough to show while it is made again."""
     found = store.load(root, airport.get("icao"), "map")
-    if not found or list(found[0][:2]) != _made_from(airport)[:2]:
+    if not found or list(found[0][:2]) != _made_from(root, airport)[:2]:
         return None, False
-    return found[1], found[0] == _made_from(airport)
+    return found[1], found[0] == _made_from(root, airport)
 
 
 def ready(data):
@@ -440,6 +479,27 @@ def route_view(data, line, names, runway, options=(), holds=(), hold=""):
         held[hold.upper()] = end
     stripes = [(p, across(data["edges"], n, p)) for n, p in held.items()]
     return pts, end, held, stripes, route_names(data, pts, names, runway, options, held)
+
+
+RUNWAY_MIN_PX, RUNWAY_RIM_PX = 5.0, 1.5     # a runway: at least this wide on the map, and the white edge on each side of it
+RUNWAY_DASH_M, RUNWAY_DASH_PX = 30.0, 9.0   # a dash of its centre line, and as long as the space after it: at least so many pixels
+
+
+def runway_shape(a, b, wide, scale):
+    """A runway from a to b in metres at this scale: (its white edge, the runway itself: both triangles, the dashes: lines)."""
+    long = math.dist(a, b)
+    if long < 1.0:
+        return [], [], []
+    ux, uy = (b[0] - a[0]) / long, (b[1] - a[1]) / long
+    half = max(wide, RUNWAY_MIN_PX / scale) / 2.0
+
+    def box(h):
+        p, q, r, s = [(e[0] - k * h * uy, e[1] + k * h * ux) for e, k in ((a, 1), (a, -1), (b, -1), (b, 1))]
+        return [p, q, r, p, r, s]
+    dash, dashes = max(RUNWAY_DASH_M, RUNWAY_DASH_PX / scale), []
+    for k in range(int((long - dash) / (2.0 * dash))):
+        dashes += [(a[0] + m * ux, a[1] + m * uy) for m in ((2 * k + 1) * dash, (2 * k + 2) * dash)]
+    return box(half + RUNWAY_RIM_PX / scale), box(half), dashes
 
 
 RUNWAY_STEPS, RUNWAY_EDGE_PX = 60, 24       # the runway sign: places tried along the runway, room to the edge of the map
@@ -749,6 +809,14 @@ class MapWindow:
         return own_terminal(list(zip(d["stand_names"], d["stands"], d["stand_keys"])), d["proj"](lat, lon))
 
     # -- drawing
+    def runways(self, scale):
+        """The edges, the runways and their dashes, ready to draw; made again after a zoom."""
+        if self.packed.get("runway_scale") != scale:
+            shapes = [runway_shape(a, b, w, scale) for a, b, w in self.data["runways"]]
+            self.packed["runway_scale"] = scale
+            self.packed["runways"] = [_packed([p for s in shapes for p in s[i]]) for i in (0, 1, 2)]
+        return self.packed["runways"]
+
     def place_labels(self, view, aircraft):
         """Which names, and where against their point on the ground; their corners are made here, round (0, 0)."""
         d, high = self.data, self.name_high()
@@ -902,14 +970,15 @@ class MapWindow:
             for part, color in ((unpaved, UNPAVED), (asphalt, ASPHALT)):    # one area's holes never cover another's asphalt
                 GL.glColor4f(*color)
                 squares(part, GL.GL_TRIANGLES)
-            for a, b, w in self.data["runways"]:
-                width(RUNWAY, min(10.0, max(3.0, w * view.scale)))
-                _draw(GL, GL.GL_LINES, _packed([a, b]))
             step = max(v for v in LOD_M if v <= POINT_PX / max(view.scale, 1e-6))
             width(NETWORK, 2.0)
             squares(self.arrays("network", step)[0], GL.GL_LINES)
             width(YELLOW + (1.0,), 2.0)
             squares(self.arrays("lines", step)[0], GL.GL_LINES)
+            for part, color, mode in zip(self.runways(view.scale), (WHITE + (1.0,), RUNWAY, WHITE + (1.0,)),
+                                         (GL.GL_TRIANGLES, GL.GL_TRIANGLES, GL.GL_LINES)):
+                width(color, 1.5)
+                _draw(GL, mode, part)
             if self.route_flat:
                 for color, pixels in ((ROUTE_EDGE, 6.5), (ROUTE + (1.0,), 3.8)):
                     width(color, pixels)

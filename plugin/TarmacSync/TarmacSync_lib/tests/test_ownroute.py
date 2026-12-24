@@ -592,3 +592,30 @@ def test_the_python_of_xppython3_is_found_on_every_system(monkeypatch, tmp_path,
     assert netcache.python_exe(str(tmp_path)) is None
     exe.write_text("")
     assert netcache.python_exe(str(tmp_path)) == str(exe)
+
+
+class Strip:
+    """One runway from west to east, 2 km long and 90 m wide with its edges, and the stands of the planner."""
+    hold_gates: list = []
+
+    def __init__(self) -> None:
+        self.stands = {"11": (9.0, 9.0, 0.0, "gate"), "12": (1.0, 1.0, 5.0, "gate")}
+
+    def runway_at(self, x, y, heading=None, side=None):
+        return "09/27" if 0.0 <= x <= 2000.0 and abs(y) <= 45.0 else None
+
+
+@pytest.mark.parametrize(("line", "end"), [
+    ([(1000.0, 500.0), (1000.0, 0.0), (0.0, 0.0)], (1000.0, 95.0)),              # along the runway to its begin: stops before it
+    ([(500.0, 500.0), (500.0, -200.0), (0.0, -200.0)], (0.0, -200.0)),           # only crossed: the line goes on
+    ([(1000.0, 0.0), (0.0, 0.0)], (0.0, 0.0)),                                   # it already stands on the runway
+])
+def test_the_line_never_goes_along_the_departure_runway(line, end) -> None:
+    got = ownroute.gate_cut(Strip(), line, "09")[-1]
+    assert got == pytest.approx(end, abs=5.1)
+
+
+def test_a_stand_name_that_is_there_twice_is_the_stand_of_the_bar() -> None:
+    """Sydney has two stands 11, 669 m apart."""
+    net = ownroute.same_stands(Strip(), {"stands": [{"name": "11", "lat": 2.0, "lon": 3.0, "hdg": 7.0, "kind": "gate"}]})
+    assert net.stands == {"11": (2.0, 3.0, 7.0, "gate"), "12": (1.0, 1.0, 5.0, "gate")}

@@ -1,3 +1,9 @@
+TarmacSync 1.2.14
+- A departure route never goes onto the runway to taxi along it: the line stops before the runway, at airports where that happened (Kuala Lumpur 15, Longyearbyen 10, Tahiti 22)
+- After landing the route goes to the right stand when a stand number is twice in the airport data (Sydney 11)
+- Two airports within a few kilometres: the bar shows the one where you are, not the one of your plan
+- The map: the runways have a white edge and centre line, at their real width, and a scenery add-on without yellow taxi lines gets those of X-Plane's own airport (when its runways are at the same place)
+
 TarmacSync 1.2.13
 - The bar and the map always show the airport where your aircraft is in X-Plane, also when your SimBrief plan starts somewhere else. Back at the airport of the plan, its gate and runway count again
 - Mac: an airport is read much faster. A Mac with an Apple chip stops the Python that comes with XPPython3; TarmacSync now takes a Python that is installed on the Mac (python.org or Homebrew)

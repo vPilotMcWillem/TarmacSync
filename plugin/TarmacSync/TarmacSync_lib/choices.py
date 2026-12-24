@@ -12,6 +12,7 @@ Box = tuple[float, float, float, float]
 
 CHAR_PX = 7.0                       # one letter at scale 1 (the letters are all as wide)
 GRID_LETTERS, GRID_COLUMNS = 84, 10  # a grid of stands is at most this wide
+BESIDE_M = 100.0                    # so much further over the aircraft than straight along the runway: still at it
 SURE_TAKEOFFS = 2                   # so many real take-offs tell the runway in use
 SAME_WIND_KT = 2.0                  # parallel runways have the same wind
 GRID_ROWS = 14                      # and this high; the rest comes with the mouse wheel
@@ -30,6 +31,18 @@ def far_end(name: str, ends: dict[str, Row]) -> Row | None:
     number = re.match(r"\d+", name)
     other = airmap.other_end(name) or ("%02d%s" % ((int(number[0]) + 17) % 36 + 1, name[number.end():]) if number else "")
     return ends.get(other) or ends.get(other.lstrip("0"))
+
+
+def on_runway(airport: Row, lat: float, lon: float) -> bool:
+    """On or right beside one of the runways of this airport."""
+    ends = {str(r["name"]): r for r in airport.get("runways") or ()}
+    for name, here in ends.items():
+        there = far_end(name, ends)
+        if there:
+            both = aptdata.distance_m(lat, lon, here["lat"], here["lon"]) + aptdata.distance_m(lat, lon, there["lat"], there["lon"])
+            if both - aptdata.distance_m(here["lat"], here["lon"], there["lat"], there["lon"]) < BESIDE_M:
+                return True
+    return False
 
 
 def heading(name: str, ends: dict[str, Row]) -> float | None:

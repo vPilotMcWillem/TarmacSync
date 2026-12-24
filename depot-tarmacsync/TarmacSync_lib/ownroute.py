@@ -70,12 +70,21 @@ def load_net(root, icao):
     made_from = _net_from(root, airport)
     found = store.load(root, icao, "net")
     if found and found[0] == made_from:
-        return found[1]
+        return same_stands(found[1], airport)
     built = netcache.build(root, icao)
     if not built:
         return None
     store.save(root, icao, "net", made_from, built[0])
-    return built[0]
+    return same_stands(built[0], airport)
+
+
+def same_stands(net, airport):
+    """A stand name can be twice in the airport data (Sydney has two stands 11, 669 m apart).  The route goes to the one that the
+    bar, the list and the map show: that of aptdata."""
+    for s in airport.get("stands") or ():
+        if s["name"] in net.stands:
+            net.stands[s["name"]] = (s["lat"], s["lon"], s["hdg"], s["kind"])
+    return net
 
 
 # ---------------------------------------------------------------- geometry
@@ -116,8 +125,43 @@ def cut(pts, lo, hi):
     return out
 
 
+CROSSING_M = 150.0                      # shorter on the departure runway and off it again: only crossed
+NO_GATE_M = 50.0                        # no holding position known where the line would turn onto the runway: this far before its edge
+
+
+def runway_entry(net, pts, rwy):
+    """Metres along the line where it turns onto its departure runway before its last piece (to taxi along it), else None."""
+    on = lambda p: rwy in str(net.runway_at(p[0], p[1], None, 0.0) or "").split("/")
+    if on(pts[0]):
+        return None                     # it already stands there
+    began, s = None, 0.0
+    for a, b in zip(pts, pts[1:]):
+        length = _metres(a, b)
+        steps = max(1, math.ceil(length / 5.0))
+        for k in range(1, steps + 1):
+            at = s + length * k / steps
+            if on((a[0] + (b[0] - a[0]) * k / steps, a[1] + (b[1] - a[1]) * k / steps)):
+                began = at if began is None else began
+                if at - began > CROSSING_M:
+                    return began
+            else:
+                began = None
+        s += length
+    return None
+
+
 def gate_cut(net, pts, rwy):
-    """A departure line ends at the holding position of its runway, as far as the airport data has one."""
+    """A departure line ends at the holding position of its runway, as far as the airport data has one, and never goes onto that
+    runway to taxi along it: that needs a clearance."""
+    entry = runway_entry(net, pts, rwy)
+    if entry is None:
+        return _gate_cut(net, pts, rwy)
+    before = cut(pts, 0.0, entry)
+    held = _gate_cut(net, before, rwy) if len(before) > 1 else before
+    return held if held is not before else cut(pts, 0.0, max(1.0, entry - NO_GATE_M))
+
+
+def _gate_cut(net, pts, rwy):
     gates = getattr(net, "hold_gates", None) or []
     total = length_of(pts)
     tail = cut(pts, max(0.0, total - 700.0), total)

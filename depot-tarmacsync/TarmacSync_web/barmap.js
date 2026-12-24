@@ -243,12 +243,19 @@
     }
     const stroke = (path, colour, px) => { ctx.strokeStyle = colour; ctx.lineWidth = px / s; ctx.stroke(path); };
     ctx.lineJoin = ctx.lineCap = 'round';
-    for (const [x0, y0, x1, y1, w] of G.runways) {
-      const p = new Path2D(); p.moveTo(x0, y0); p.lineTo(x1, y1);
-      ctx.lineCap = 'butt'; stroke(p, t.RUNWAY, clamp(w * s, 3, 10)); ctx.lineCap = 'round';
-    }
     for (const c of seen(G.network)) stroke(c[4], t.NETWORK, 2);
     for (const c of seen(G.lines)) stroke(c[4], t.YELLOW, 2);
+    const strips = G.runways.map(([x0, y0, x1, y1, w]) => {
+      const p = new Path2D(); p.moveTo(x0, y0); p.lineTo(x1, y1);
+      return [p, Math.max(w * s, t.RUNWAY_MIN_PX)];
+    });
+    const dash = Math.max(t.RUNWAY_DASH_M, t.RUNWAY_DASH_PX / s);
+    ctx.lineCap = 'butt';                                     // all edges first, then the runways, as airmap.runway_shape
+    for (const [p, px] of strips) stroke(p, t.WHITE, px + 2 * t.RUNWAY_RIM_PX);
+    for (const [p, px] of strips) stroke(p, t.RUNWAY, px);
+    ctx.setLineDash([dash, dash]); ctx.lineDashOffset = dash;
+    for (const [p] of strips) stroke(p, t.WHITE, 1.5);
+    ctx.setLineDash([]); ctx.lineCap = 'round';
     stroke(R.path, t.ROUTE_EDGE, 6.5);
     stroke(R.path, t.ROUTE, 3.8);
     if (half <= 1500) {

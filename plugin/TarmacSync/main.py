@@ -35,7 +35,7 @@ from .TarmacSync_lib import airmap, aptdata, barcanvas, choices, glui, ownroute,
 from .TarmacSync_lib.route import gearlayout, localtraffic, presence, trafficsource
 from .TarmacSync_lib.route.config import FLOW_FOLLOW_MIN_PIECES
 
-VERSION = "1.2.13"
+VERSION = "1.2.14"
 NAME = "TarmacSync"
 HOST = "127.0.0.1"
 PORT = 8737
@@ -1311,6 +1311,18 @@ class PythonInterface:
             return None
         return info.navAidID.strip().upper(), aptdata.distance_m(lat, lon, info.latitude, info.longitude)
 
+    def at_planned(self, planned: str, live: dict) -> bool | None:
+        """Two airports can be a few kilometres apart: at that of the plan when it is the nearest, or when the aircraft is on one of
+        its stands or runways.  None: that airport is still being read."""
+        lat, lon = live["lat"], live["lon"]
+        nearest = self.field_near(lat, lon)
+        if not nearest or nearest[0] == planned or nearest[0] in self.no_runway:
+            return True
+        apt = self.airport(planned)
+        if apt == "loading":
+            return None
+        return isinstance(apt, dict) and bool(aptdata.stands_here(apt, lat, lon, live.get("hdg") or 0.0) or choices.on_runway(apt, lat, lon))
+
     def field_with_runway(self, lat: float, lon: float) -> tuple[str, float] | None:
         """The nearest airport that is not a heliport: only looked for when the nearest one of all had no runway."""
         best = None
@@ -1345,7 +1357,12 @@ class PythonInterface:
             for icao in dict.fromkeys((self.at, planned)):      # a big airport: still there on its farthest runway
                 found = self.field_near(lat, lon, icao) if icao and icao not in self.no_runway else None
                 if found and found[1] <= (STAY_M if icao == self.at else standalone.NEAR_FIELD_M):
-                    break
+                    here = icao == self.at or self.at_planned(icao, live)
+                    if here is None:
+                        self.looked = None                  # looked at again when it has been read
+                        return
+                    if here:
+                        break
             else:
                 found = self.field_near(lat, lon)
                 if found and found[0] in self.no_runway:

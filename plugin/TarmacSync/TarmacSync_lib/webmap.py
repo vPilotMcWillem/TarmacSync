@@ -34,7 +34,8 @@ def style() -> Shape:
                "SIGN", "SIGN_NOW", "LETTERS_NOW", "STRIPES")
     sizes = ("MIN_M", "MAX_M", "START_M", "COARSE_FROM_M", "NAMES_AGAIN_S", "NAMES_TURN", "NAMES_MOVE_PX", "NAME_APART_PX",
              "STAND_FROM", "LETTER_PX", "LETTER_MIN", "LETTER_MAX", "ZOOM_FROM_M", "ZOOM_MAX", "HEAD_PX", "FOOT_PX", "SIDE_PX",
-             "AIRCRAFT_HALF_M", "AIRCRAFT_PX", "STRIPE_PX", "STRIPE_APART_PX", "RUNWAY_STEPS", "RUNWAY_EDGE_PX")
+             "AIRCRAFT_HALF_M", "AIRCRAFT_PX", "STRIPE_PX", "STRIPE_APART_PX", "RUNWAY_STEPS", "RUNWAY_EDGE_PX",
+             "RUNWAY_MIN_PX", "RUNWAY_RIM_PX", "RUNWAY_DASH_M", "RUNWAY_DASH_PX")
     out: Shape = {name: getattr(airmap, name) for name in sizes}
     out.update({name: _css(getattr(airmap, name)) for name in colours})
     out["AIRCRAFT"] = airmap.AIRCRAFT

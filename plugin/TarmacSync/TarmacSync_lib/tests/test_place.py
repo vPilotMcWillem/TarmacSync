@@ -237,3 +237,22 @@ def test_an_old_plan_on_the_disk_does_not_count_without_simbrief(rig, monkeypatc
     assert p.side_icao("dep") == "KATL"
     p.cfg["simbrief_id"] = "1"
     assert p.load_newest_plan() and p.state.plan == old
+
+
+PAIR = {"EDFI": (50.30, 11.00), "EDGT": (50.30, 11.06)}                # 4 km apart
+STAND = {"name": "1", "lat": 50.30, "lon": 11.06, "hdg": 90.0, "kind": "tie_down"}
+
+
+@pytest.mark.parametrize(("stands", "shown"), [([], "EDGT"), ([STAND], "EDFI")])
+def test_of_two_airports_close_together_the_one_we_stand_on_counts(rig, monkeypatch, stands, shown) -> None:
+    """The plan starts at EDFI.  On EDGT the bar shows EDGT, unless the aircraft is really on a stand of EDFI."""
+    p, nav = rig
+    p.state.plan = dict(p.state.plan or {}, origin="EDFI", destination="EDDL")
+    monkeypatch.setattr(p, "field_near", lambda lat, lon, icao=None: (icao or "EDGT", TS.aptdata.distance_m(lat, lon, *PAIR[icao or "EDGT"])))
+    p.airports["EDFI"] = "loading"
+    here = dict(at(PAIR["EDGT"]), hdg=90.0)
+    p.follow_place(here)
+    assert p.at is None                                              # first that of the plan has to be read
+    p.airports["EDFI"] = {"icao": "EDFI", "runways": [], "stands": stands}
+    p.follow_place(here)
+    assert p.at == shown
