@@ -1,6 +1,7 @@
 TarmacSync 1.2.12
 - The flight bar takes over from the taxi bar as soon as you pass the holding point of your departure runway, not only at take-off; with the flight bar switched off the taxi bar stays
-- A minimised bar is only the icon, without a border
+- A minimised bar is only the icon, without a border. A click on it opens only the bar; the map opens with a click on the aircraft
+- The taxi bar starts at the top of the screen, where the flight bar is too, and keeps its place when the screen changes size while X-Plane loads. A bar you moved stays where you put it
 - One web address for OBS and tablets: http://127.0.0.1:8737/bar shows the taxi bar at the top and changes to the flight bar by itself (/taxi and /flight keep working); Settings shows this one link
 - The /bar page shows the airport map under the taxi bar, as in X-Plane, with [+] and [-] to zoom, for a tablet such as AviTab with avitab-browser, not on a Mac (in OBS only with ?map=1; ?map=0 hides it)
 - TarmacSync plans the taxi route itself: the taxi bar, the map and the blue line work without TarmacPilot

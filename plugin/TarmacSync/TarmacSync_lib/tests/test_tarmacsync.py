@@ -360,10 +360,8 @@ def test_flight_bar_draws_no_flight_plan_and_the_fields():
 
 def test_bar_geometry_default_and_validation():
     bounds = (0, 1080, 1920, 0)
-    l, t, r, b = TS.bar_geo_default(bounds, at_top=True)
+    l, t, r, b = TS.bar_geo_default(bounds)
     assert t == 1080 - TS.BAR_MARGIN and (l + r) // 2 == 960 and t - b == int(round(TS.BAR_H * TS.BAR_START_SCALE))
-    bl, bt, br, bb = TS.bar_geo_default(bounds)
-    assert bb == TS.BAR_MARGIN and (r - l, t - b) == (br - bl, bt - bb)                           # same size, other edge
     assert TS.bar_geo_parse("%d %d %d %d" % (l, t, r, b), bounds) == (l, t, r, b)
     assert TS.bar_geo_parse("", bounds) is None and TS.bar_geo_parse("a b c d", bounds) is None
     assert TS.bar_geo_parse("100 500 150 480", bounds) is None                                   # below BAR_MIN_W/H
@@ -580,6 +578,25 @@ def test_bar_minimise_move_and_open_keeps_the_size(tmp_path, monkeypatch):
         assert q.cfg[which + "_min"] is True and q.bar_geo_show(which) == x.geo
         p.bar_minimise(which, False)
         assert x.geo == (geo[0] - 100, geo[1], geo[2] - 100, geo[3])
+
+
+@pytest.mark.parametrize("which", ["bar", "fbar"])
+def test_a_bar_goes_to_its_place_again_when_the_screen_changes(tmp_path, monkeypatch, which: str) -> None:
+    """X-Plane still loading in a small window, then the full screen: the place of the pilot counts, else the top."""
+    small, big, mine = (0, 768, 1024, 0), (0, 1440, 2560, 0), (900, 1300, 2100, 1210)
+    p, x, frame, at = bar_rig(tmp_path, monkeypatch, which, mine)
+    for saved, wanted in ((mine, mine), (None, TS.bar_geo_default(big))):
+        p.cfg[which + "_geo"] = "%d %d %d %d" % saved if saved else ""
+        x.getScreenBoundsGlobal = lambda: small
+        p.bar_place(which)
+        assert x.geo[1] <= small[1] and x.geo[2] <= small[2]
+        x.getScreenBoundsGlobal = lambda: big
+        x.geo = tuple(v + 7 for v in x.geo)                             # X-Plane moved it along: not the pilot
+        p.bar_remember(which)
+        assert x.geo == wanted and p.cfg[which + "_geo"] == ("%d %d %d %d" % saved if saved else "")
+    x.geo = (500, 900, 1700, 810)                                        # now the pilot moves it: kept
+    p.bar_remember(which)
+    assert p.cfg[which + "_geo"] == "500 900 1700 810"
 
 
 def test_bar_opens_on_the_screen_and_reset_opens_it(tmp_path, monkeypatch):

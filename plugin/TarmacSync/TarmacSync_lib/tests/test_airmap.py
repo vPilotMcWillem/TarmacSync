@@ -194,6 +194,31 @@ def test_a_click_on_the_aircraft_unfolds_the_map_and_another_click_closes_it(tmp
     assert p.map_win is None and 7 not in x.wins and "map_open 0" in open(p.prf_path("TarmacSync.prf")).read()
 
 
+def test_the_icon_opens_only_the_bar_and_the_aircraft_the_map(tmp_path, monkeypatch) -> None:
+    p, x, frame, click = rig(tmp_path, monkeypatch)
+
+    def press(pos) -> None:
+        for down in (True, False):
+            frame(pos, down)
+        p.map_tick()
+
+    def icon():
+        left, top, _right, bottom = x.wins[1]
+        if p.cfg["bar_min"]:
+            return (left + 20, top - 20)
+        at_x, at_y, size = TS.bar_controls(top - bottom)["icon"]
+        return (left + at_x + size / 2.0, top - at_y - size / 2.0)
+
+    for _ in range(2):
+        click()                                                      # the aircraft: the map
+        assert p.map_win is not None and p.cfg["map_open"]
+        press(icon())                                                # the icon: only the small square is left
+        assert p.cfg["bar_min"] and p.map_win is None and 7 not in x.wins
+        press(icon())                                                # the icon again: the bar, not the map
+        assert not p.cfg["bar_min"] and p.map_win is None and 7 not in x.wins
+        assert "map_open 0" in open(p.prf_path("TarmacSync.prf")).read()
+
+
 def test_the_map_hangs_on_the_bar_and_closes_with_it(tmp_path, monkeypatch):
     p, x, frame, click = rig(tmp_path, monkeypatch)
     pos = click()
@@ -203,12 +228,6 @@ def test_the_map_hangs_on_the_bar_and_closes_with_it(tmp_path, monkeypatch):
     frame((pos[0] + 50, pos[1] - 30), False)
     p.map_tick()
     assert p.map_win is not None                                     # a drag is no click
-    p.cfg["bar_min"] = True
-    p.map_tick()
-    assert p.map_win is None and p.cfg["map_open"]                   # minimised: away, and back with the bar
-    p.cfg["bar_min"] = False
-    p.map_tick()
-    assert p.map_win is not None
     p.bar_taxi = None
     p.map_tick()
     assert p.map_win is None

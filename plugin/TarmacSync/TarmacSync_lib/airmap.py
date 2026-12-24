@@ -14,7 +14,6 @@ import os
 import re
 import time
 from array import array
-from bisect import bisect_right
 from ctypes import CFUNCTYPE, c_float, c_int, c_uint, c_void_p
 from itertools import chain as joined
 

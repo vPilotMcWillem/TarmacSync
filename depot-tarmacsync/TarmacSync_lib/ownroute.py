@@ -10,7 +10,6 @@ Real traffic weighs in the choice of the route as in TarmacPilot (traffic.py, in
 No X-Plane calls; the only network is the traffic's, never in X-Plane's own Python."""
 import math
 import os
-import re
 import time
 
 from . import airmap, aptdata, routeworker, standalone, store, traffic, weather
@@ -30,7 +29,6 @@ AGAIN_S = 4.0               # ... but not more often than this
 RETRY_MOVE_M = 50.0         # no route from here: try again after the aircraft has moved this far
 PREPARE_M = 80000.0         # in the air: this close to the destination its airport is read and the exits are worked out
 KEEP_AIRPORTS = 3
-CHUNK = 128 * 1024
 TRAFFIC_ASK_S = 5.0         # so often the traffic is asked after (the services themselves: TarmacPilot's intervals)
 STILL_KT = 1.0              # a new plan because of the traffic only below this speed
 

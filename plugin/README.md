@@ -2,7 +2,7 @@
 
 ![TarmacSync taxi bar](../Screenshots/TarmacSync_Taxi_Bar.png)
 
-The taxi bar sits at the bottom of the X-Plane screen: your route as one straight line, live.
+The taxi bar sits at the top of the X-Plane screen: your route as one straight line, live. Drag it where you like.
 
 **Reading the bar**
 

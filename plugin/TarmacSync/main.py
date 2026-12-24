@@ -8,11 +8,10 @@
 #     http://127.0.0.1:8737/state.json   the data itself
 #   Another computer (OBS elsewhere): put  host 192.168.1.150  (this computer's address) in TarmacSync.prf.
 #
-# Settings: menu Plugins -> TarmacSync -> Settings... (SimBrief Pilot ID, TarmacPilot on/off, taxi bar, departure and
-# arrival: gate, RWY, HP, exit, stand, VIA from the real apt.dat). Saved in Output/preferences/TarmacSync.prf and
-# Output/TarmacSync/selection.json.
-# Stand-alone: without TarmacPilot the taxi bar shows Gate -> VIA -> HP -> RWY (or RWY -> exit -> VIA -> stand) from those
-# choices. With TarmacPilot on, TarmacPilot leads while it shows a route (Output/TarmacPilot/taxi_route.json).
+# Settings: menu Plugins -> TarmacSync -> Settings... Saved in Output/preferences/TarmacSync.prf. The runway, stand, exit and
+# holding point are chosen with a click in the bars and saved in Output/TarmacSync/selection.json.
+# Without TarmacPilot the taxi bar shows the route TarmacSync plans itself (TarmacSync_lib/ownroute.py).
+# With TarmacPilot on, TarmacPilot leads while it shows a route (Output/TarmacPilot/taxi_route.json).
 # SimBrief Pilot ID: our own; when empty and TarmacPilot is on, the one TarmacPilot saved. Without a Pilot ID the newest
 # SimBrief OFP in Output/FMS plans is read. Nothing here changes TarmacPilot or the flight.
 import gzip
@@ -366,15 +365,13 @@ def bar_frame(gl, opacity, font, warn=False):
     return dl, c, wx, wy, w, h, s, fs, text, width, lx, rx
 
 
-def bar_geo_default(bounds, at_top=False):
-    """First start (left, top, right, bottom): half the screen wide, in the middle; at the bottom, or at the top."""
+def bar_geo_default(bounds: tuple[int, int, int, int]) -> tuple[int, int, int, int]:
+    """First start (left, top, right, bottom), both bars: half the screen wide, in the middle, at the top."""
     left, top, right, bottom = bounds
     w = max(BAR_MIN_W, int((right - left - 2 * BAR_MARGIN) * BAR_DEFAULT))
     h = int(round(BAR_H * BAR_START_SCALE))
     l = left + (right - left - w) // 2
-    if at_top:
-        return l, top - BAR_MARGIN, l + w, top - BAR_MARGIN - h
-    return l, bottom + BAR_MARGIN + h, l + w, bottom + BAR_MARGIN
+    return l, top - BAR_MARGIN, l + w, top - BAR_MARGIN - h
 
 
 def bar_geo_parse(text, bounds):
@@ -988,21 +985,19 @@ class PythonInterface:
         self.refs = {}
         self.fetching = False
         self.last_fetch = 0.0
-        self.retry_at = None
         self.flown = None                           # the plan that has been flown: its departure stand no longer counts
         self.on_stand = False
-        self.plan_source = None
         self.menu = None
         self.label_dirty = False
         self.bar_win = None
         self.bar_taxi = None
-        self.bar_gs = None
         self.bar_shown = False
         self.in_air = False
         self.lined_up = False                       # past the holding point before the take-off (standalone.lined_up)
         self.hold_end = (None, None)                # (our route's key, where its line ends: the holding position)
         self.bar_grab = None
         self.bar_geo_now = ""
+        self.bar_screen: dict[str, tuple[int, ...]] = {}    # per bar the screen it was placed on
         self.bar_next = 0.0
         self.fbar_win, self.fbar_data, self.fbar_shown, self.fbar_grab = None, None, False, None
         self.fbar_hits = []                         # the signs in the flight bar
@@ -1142,9 +1137,6 @@ class PythonInterface:
         own = self.cfg.get("simbrief_id", "")
         return own or (self.tp_simbrief_id() if self.cfg.get("tarmacpilot") else "")
 
-    def prefs(self):                                # kept for older callers: the address settings
-        return {"host": self.cfg.get("host", HOST), "port": self.cfg.get("port", "")}
-
     def sel_path(self):
         return os.path.join(self.root, "Output", "TarmacSync", "selection.json")
 
@@ -1191,7 +1183,6 @@ class PythonInterface:
                 with self.state.lock:
                     self.state.plan = plan
                     self.state.status = "plan %s-%s" % (plan["origin"], plan["destination"])
-                self.plan_source = path
                 self.label_dirty = True             # the menu label is written in the flight loop (X-Plane calls only there)
                 return True
         return False
@@ -1485,11 +1476,20 @@ class PythonInterface:
     def bar_place(self, p):
         geo = self.bar_geo_show(p)
         xp.setWindowGeometry(getattr(self, p + "_win").windowID, *geo)
+        self.bar_placed(p, geo)
+
+    def bar_placed(self, p: str, geo: tuple[int, int, int, int]) -> None:
+        """Note where the bar was put and how big the screen was then."""
         setattr(self, p + "_geo_now", "%d %d %d %d" % tuple(geo))
+        self.bar_screen[p] = tuple(xp.getScreenBoundsGlobal())
 
     def bar_remember(self, p):
         """Once a second: a new size or place is saved, so the next flight starts with it. Of a minimised bar only the
-        place is new: the size of the square never replaces the size of the bar."""
+        place is new: the size of the square never replaces the size of the bar. Another screen size (X-Plane still loading,
+        window or full screen): the bar is put in its place again; where X-Plane moved it is not the pilot's choice."""
+        if getattr(self, p + "_grab") is None and self.bar_screen.get(p) not in (None, tuple(xp.getScreenBoundsGlobal())):
+            self.bar_place(p)
+            return
         try:
             geo = tuple(xp.getWindowGeometry(getattr(self, p + "_win").windowID))
         except Exception:                           # noqa
@@ -1513,6 +1513,9 @@ class PythonInterface:
             self.bar_geo_save(p, bar_on_screen(self.bar_geo_full(p), xp.getScreenBoundsGlobal()))
         self.cfg[p + "_min"] = on
         self.save_cfg(**{p + "_min": "1" if on else "0"})
+        if p == "bar" and self.cfg.get("map_open"):         # the icon opens only the bar; the map opens with a click on the aircraft
+            self.cfg["map_open"] = False
+            self.save_cfg(map_open="0")
         self.bar_place(p)
 
     def bar_controls_draw(self, p):
@@ -1561,17 +1564,17 @@ class PythonInterface:
     def bar_make(self):
         geo = self.bar_geo_show("bar")
         self.bar_win = barcanvas.Window(xp, geo, self.bar_draw, "taxi bar")
-        self.bar_geo_now = "%d %d %d %d" % tuple(geo)
+        self.bar_placed("bar", geo)
 
     # -- flight bar (the sibling of the taxi bar: progress origin > destination; own settings, own place)
     def fbar_geo_default(self):
-        """First start: at the top in the middle, so it does not cover the taxi bar at the bottom."""
-        return bar_geo_default(xp.getScreenBoundsGlobal(), at_top=True)
+        """First start: the same place as the taxi bar, which it takes turns with."""
+        return bar_geo_default(xp.getScreenBoundsGlobal())
 
     def fbar_make(self):
         geo = self.bar_geo_show("fbar")
         self.fbar_win = barcanvas.Window(xp, geo, self.fbar_draw, "flight bar")
-        self.fbar_geo_now = "%d %d %d %d" % tuple(geo)
+        self.bar_placed("fbar", geo)
 
     def bar_under(self, win, geo, hits):
         """What the mouse lights up now: (a thing to click, "close" / "icon" / None, is it over the bar)."""
@@ -2090,7 +2093,6 @@ class PythonInterface:
             except Exception as exc:                # noqa - a calm bar in any case
                 print("TarmacSync: taxi bar:", repr(exc))
                 self.bar_taxi = {"waiting": "No taxi route yet", "icao": "", "stand": ""}
-        self.bar_gs = live["gs_kt"] if live else None
         show = self.bar_taxi is not None
         if show and self.bar_win is None:
             try:

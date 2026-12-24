@@ -206,7 +206,7 @@ Tested/confirmed with: **[Tamperish](https://github.com/username0x0a/Tamperish)*
 
 ## 10. Taxi bar in X-Plane 12
 
-The TarmacSync plugin shows your taxi route at the bottom of the X-Plane screen as one straight bar, live. Click the aircraft in the bar and
+The TarmacSync plugin shows your taxi route at the top of the X-Plane screen as one straight bar, live. Click the aircraft in the bar and
 the map unfolds under it:
 
 <img class="shot" src="../Screenshots/TarmacSync_Taxi_Bar.png" alt="The taxi bar with the map open under it: from stand C8 to the holding point S4 of runway 24, with the red stripes of the holding points">
@@ -230,6 +230,15 @@ Closing and minimising, the same for both bars:
 - A click on the **TarmacSync icon** minimises the bar: only the icon stays. Click it to open the bar again in its old size; drag it to move it.
 
 <img class="shot" style="width:96%" src="../Screenshots/TarmacSync_Taxi_Bar_Explained.png" alt="The taxi bar and the map explained, with numbers in the picture">
+
+**You do not see the bar? Put it back:**
+
+1. Choose **Plugins → TarmacSync → Settings...**.
+2. Open **Progress bars** and then **Taxi bar** (or **Flight bar**).
+3. Tick **Taxi bar in X-Plane** (or **Flight bar in X-Plane**), if it is off.
+4. Click **Reset**, next to **Size and place**. The bar opens in its first size, at the top of the screen.
+
+The taxi bar shows on the ground, the flight bar from the holding point to the landing.
 
 ### The warning icon: another stand than in SimBrief
 
@@ -256,7 +265,7 @@ close the map. With no room under the bar it unfolds upwards.
 - **The text grows along** with the size of the bar, with **text size** under Taxi bar in the settings, and when you zoom in.
 - **Mouse wheel** or **[+]** and **[-]** = zoom, **drag** = move, **click** = your aircraft in the middle again.
 
-The map moves with the bar and closes with it: also when the bar is minimised, and when the flight bar takes over at line-up. Everything comes from the
+The map moves with the bar and closes with it, also when the flight bar takes over at line-up. When you minimise the bar the map closes too; the icon then opens only the bar. Click the aircraft for the map. Everything comes from the
 airport data of X-Plane (`apt.dat`). An airport without painted lines in that data shows its taxi network instead. The
 blue route is TarmacPilot's (v1.0.26 or later) when it shows one, else the route TarmacSync plans itself.
 
@@ -397,6 +406,7 @@ Drag a bar to move it. Drag the **three yellow stripes** in its bottom right cor
 
 | Message | Cause | Fix |
 |---|---|---|
+| The taxi bar or flight bar is not on the screen | It is closed, minimised or moved out of view | **Plugins → TarmacSync → Settings... → Progress bars → Taxi bar** (or **Flight bar**): tick it, then click **Reset** next to **Size and place** |
 | "No AirLabs API key set" | No key loaded yet | Click "Load key" and paste your key |
 | `unknown_api_key` (in Debug log) | The key content is wrong (typo, extra characters, wrong file) | Copy the key again at airlabs.co, click "change key" and paste it. |
 | `x CORS/network` | No connection, or AirLabs is blocking the request | Check your internet connection, try again later |
