@@ -20,7 +20,6 @@
   "docs": [
     "README.md",
     "Documentation/TarmacSync_MANUAL.md",
-    "install.html",
     "Documentation/infographic.html"
   ],
   "suite_docs": [
@@ -89,9 +88,7 @@
       "TarmacSync/TarmacSync_lib/aptdata.py",
       "TarmacSync/TarmacSync_web/index.html"
     ],
-    "page": [
-      "install.html"
-    ],
+    "page": ["../TarmacXP-website/TarmacXP/install/index.html"],
     "committed": false
   },
   "depot": {

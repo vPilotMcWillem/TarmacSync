@@ -27,15 +27,19 @@ The route is TarmacPilot's while it shows one, else TarmacSync's own, planned fr
 
 ## The flight bar
 
-On by default, like the taxi bar. It shows in the air, with route, gates, aircraft, callsign, altitude, speed and distance to go.
+On by default, like the taxi bar. It shows from the holding point of your departure runway until the landing, with route, gates, aircraft, callsign, altitude, speed and distance to go. With the flight bar off, the taxi bar stays until you are airborne.
+
+## OBS and tablet
+
+`http://127.0.0.1:8737/bar` shows the taxi bar with the map under it and changes to the flight bar by itself. For a tablet in the cockpit use AviTab with the free add-on [avitab-browser](https://github.com/rswilem/avitab-browser). In OBS the same address shows only the bar (`?map=1` adds the map). More in chapter 20 of the guide.
 
 ## Install
 1. You need X-Plane 12 with **XPPython3**. **TarmacPilot** is optional: without it TarmacSync plans the route itself (runways from SimBrief; another runway, holding point, exit or stand is a click in the bars).
-2. Open the [install page](https://vpilotmcwillem.github.io/TarmacSync/install.html) and use step 4: choose your X-Plane folder (Chrome, Edge, Opera) or unpack the zip there (every browser). By hand: copy `PI_TarmacSync.py` and the `TarmacSync` folder to `X-Plane 12/Resources/plugins/PythonPlugins/`.
+2. Open the [TarmacXP install page](https://vpilotmcwillem.github.io/TarmacXP/install/) and choose **TarmacSync**: click **Choose X-Plane folder** at the top (Chrome, Edge, Opera), then **Install TarmacSync** in step 4, or unpack the zip from step 4 there (every browser). By hand: copy `PI_TarmacSync.py` and the `TarmacSync` folder to `X-Plane 12/Resources/plugins/PythonPlugins/`.
 3. Start X-Plane.
 
 ## Updates
 The **SkunkCrafts Updater** keeps the `TarmacSync` folder up to date. `PI_TarmacSync.py` never changes.
 
 ## Settings
-**Plugins → TarmacSync → Settings...**: your SimBrief Pilot ID, metric or imperial units (bars and map), TarmacPilot on or off, real traffic on or off with your VATSIM or IVAO pilot ID. Switch the taxi bar and the flight bar on or off, and set their opacity and text size. Drag a bar to move it; its bottom right corner resizes it. At its top left, **x** closes the bar (switch it on again in the settings). Click the TarmacSync icon to make the bar a small square; click the square to open the bar again. Click the aircraft in the taxi bar to open or close the map. The flight bar shows in the air, from take-off to touchdown; on the ground the taxi bar shows. They switch by themselves, a bounce on landing does not count.
+**Plugins → TarmacSync → Settings...**: your SimBrief Pilot ID, metric or imperial units (bars and map), TarmacPilot on or off, real traffic on or off with your VATSIM or IVAO pilot ID. Switch the taxi bar and the flight bar on or off, and set their opacity and text size. Drag a bar to move it; its bottom right corner resizes it. At its top left, **x** closes the bar (switch it on again in the settings). Click the TarmacSync icon to minimise the bar to just the icon; click it to open the bar again. Click the aircraft in the taxi bar to open or close the map. When both are on, the flight bar shows from the holding point of your departure runway until touchdown; the rest of the time on the ground the taxi bar shows. They switch by themselves, a bounce on landing does not count.

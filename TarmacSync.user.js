@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TarmacSync (for SimBrief)
 // @namespace    https://dispatch.simbrief.com/
-// @version      2.5
+// @version      2.6
 // @description  Fills in a real flight number on dispatch.simbrief.com (AirLabs data), with gate, terminal, baggage, status and delay. Load your API key with the button on the page.
 // @match        https://dispatch.simbrief.com/*
 // @updateURL    https://raw.githubusercontent.com/vPilotMcWillem/TarmacSync/main/TarmacSync.user.js
@@ -106,15 +106,6 @@
     // Ook naar GM-opslag schrijven als die beschikbaar is (Tampermonkey),
     // puur voor compatibiliteit met oudere installaties van dit script.
     try { if (typeof GM_setValue === 'function') GM_setValue(LEGACY_GM_KEY_NAME, value); } catch (e) { /* negeren */ }
-  }
-
-  // Wist ALLE opslagvormen van de key (localStorage én GM-opslag als die
-  // bestaat), zodat een nieuwe key nooit meer overschreven kan worden door een
-  // oude/foutieve waarde die ergens is blijven hangen.
-  function resetStoredKey() {
-    localStorage.removeItem(LS_KEY_NAME);
-    localStorage.setItem(LS_MIGRATED_FLAG, '1');
-    try { if (typeof GM_deleteValue === 'function') GM_deleteValue(LEGACY_GM_KEY_NAME); } catch (e) { /* negeren */ }
   }
 
   // ----------------------------------------------------------------------
@@ -917,7 +908,7 @@
   async function apply() {
     const apiKey = getApiKey();
     if (!apiKey) {
-      window.alert('No AirLabs API key set.\nClick the "Load key" button and choose a text file containing your API key.');
+      window.alert('No AirLabs API key set.\nClick the "Load key" button and paste your API key.');
       return { ok: false, reason: 'no API key' };
     }
     // Diagnose zonder de key zelf te loggen: lengte + eerste/laatste 2 tekens
@@ -1227,6 +1218,10 @@
       if (!file) return;
       const reader = new FileReader();
       reader.onload = () => {
+        if (/^\s*\{\\rtf/.test(reader.result)) {
+          window.alert('"' + file.name + '" is an RTF file, that does not work.\nSave it as plain text (.txt), or paste your key in the field.');
+          return;
+        }
         const key = extractApiKeyFromText(reader.result);
         if (key) {
           setApiKey(key);
@@ -1241,6 +1236,84 @@
     });
     document.body.appendChild(fileInput);
     return fileInput;
+  }
+
+  // Venster voor de key: plakken en opslaan, of een bestand kiezen. Een oude
+  // key blijft staan tot er een nieuwe is (Cancel verandert dus niets).
+  function openKeyDialog(fileInput, onSaved) {
+    const old = document.getElementById('tsync-key-dialog');
+    if (old) old.remove();
+    const dlg = document.createElement('dialog');
+    dlg.id = 'tsync-key-dialog';
+    dlg.setAttribute('aria-labelledby', 'tsync-key-title');
+    const font = 'system-ui, -apple-system, "Segoe UI", sans-serif';
+    Object.assign(dlg.style, {
+      width: 'min(440px, 92vw)', boxSizing: 'border-box', margin: 'auto', padding: '20px', border: '1px solid ' + BRAND.edge,
+      borderRadius: '12px', background: BRAND.navyBottom, color: BRAND.ink, font: '15px/1.5 ' + font, textAlign: 'left',
+    });
+    const el = (tag, text, style) => { const e = document.createElement(tag); e.textContent = text; Object.assign(e.style, style || {}); return e; };
+    const title = el('label', 'Paste your AirLabs API key', { display: 'block', fontWeight: '700', fontSize: '17px', marginBottom: '10px', color: BRAND.ink });
+    title.id = 'tsync-key-title';
+    title.htmlFor = 'tsync-key-input';
+    const input = document.createElement('input');
+    input.id = 'tsync-key-input';
+    input.type = 'text';
+    input.autocomplete = 'off';
+    input.spellcheck = false;
+    Object.assign(input.style, {
+      display: 'block', width: '100%', height: '42px', boxSizing: 'border-box', padding: '0 12px', margin: '0', border: '1px solid ' + BRAND.edge,
+      borderRadius: '8px', background: '#fff', color: '#111', font: '15px ui-monospace, Menlo, Consolas, monospace',
+    });
+    const error = el('p', '', { margin: '8px 0 0', color: '#FFB323', minHeight: '1.5em' });
+    error.setAttribute('role', 'alert');
+    const button = (text, main) => {
+      const b = el('button', text, {
+        height: '40px', padding: '0 16px', margin: '0', borderRadius: '8px', cursor: 'pointer', font: '600 15px ' + font,
+        border: '1px solid ' + (main ? '#1E8BFF' : BRAND.edge), background: main ? '#1370E6' : 'transparent', color: '#fff',
+      });
+      b.type = 'button';
+      return b;
+    };
+    const row = el('div', '', { display: 'flex', flexWrap: 'wrap', gap: '10px', marginTop: '8px' });
+    const save = button('Save key', true), choose = button('Choose a file...', false), cancel = button('Cancel', false);
+    const note = el('p', 'A file must be plain text (.txt or .ini). RTF does not work. No key yet? Get a free one at airlabs.co.', { margin: '14px 0 0', fontSize: '13px', opacity: '.85' });
+    const close = () => { if (dlg.open) dlg.close(); };
+    const store = () => {
+      const key = extractApiKeyFromText(input.value);
+      if (!key || /\s/.test(key)) { error.textContent = key ? 'A key has no spaces. Paste only the key.' : 'Paste your key first.'; input.focus(); return; }
+      setApiKey(key);
+      close();
+      if (onSaved) onSaved();
+    };
+    save.addEventListener('click', store);
+    choose.addEventListener('click', () => { close(); fileInput.click(); });
+    cancel.addEventListener('click', close);
+    dlg.addEventListener('keydown', (e) => { e.stopPropagation(); if (e.key === 'Enter' && e.target === input) { e.preventDefault(); store(); } });
+    dlg.addEventListener('close', () => dlg.remove());
+    row.append(save, choose, cancel);
+    dlg.append(title, input, error, row, note);
+    document.body.appendChild(dlg);
+    dlg.showModal();
+    input.focus();
+  }
+
+  // Key van de installatiepagina: die opent SimBrief en geeft de geplakte key
+  // rechtstreeks aan dit venster (postMessage). Alleen die ene website mag dat;
+  // de key komt dus nooit in een adres of op een server.
+  const INSTALL_ORIGIN = 'https://vpilotmcwillem.github.io';
+  function receiveKeyFromInstaller() {
+    const opener = window.opener;
+    if (!opener) return;
+    window.addEventListener('message', (e) => {
+      if (e.origin !== INSTALL_ORIGIN || !e.data || e.data.type !== 'tsync-key') return;
+      const key = extractApiKeyFromText(e.data.key);
+      if (!key || /\s/.test(key)) return;
+      setApiKey(key);
+      console.log('[SBRF] AirLabs API key received from the install page.');
+      opener.postMessage({ type: 'tsync-key-saved' }, INSTALL_ORIGIN);
+      addKeyImportButton();
+    });
+    opener.postMessage({ type: 'tsync-ready' }, INSTALL_ORIGIN);
   }
 
   // Twee varianten, allebei naast "Debug" en onder "Real Flights" (niet meer
@@ -1268,8 +1341,9 @@
     const btn = document.createElement('button');
     btn.id = 'tsync-key-btn';
     brandButton(btn, 'key', 'Load key', false);
-    const fileInput = createKeyFileInput(() => { btn.remove(); fileInput.remove(); });
-    btn.addEventListener('click', () => { resetStoredKey(); fileInput.click(); });
+    const saved = () => { btn.remove(); fileInput.remove(); };
+    const fileInput = createKeyFileInput(saved);
+    btn.addEventListener('click', () => openKeyDialog(fileInput, saved));
     getToolbar().appendChild(btn);
   }
 
@@ -1279,7 +1353,7 @@
     btn.id = 'tsync-change-key-btn';
     brandButton(btn, 'key', 'change key', false);
     const fileInput = createKeyFileInput(() => { /* zichtbaarheid wordt door addKeyImportButton() bepaald */ });
-    btn.addEventListener('click', () => { resetStoredKey(); fileInput.click(); });
+    btn.addEventListener('click', () => openKeyDialog(fileInput));
     getToolbar().appendChild(btn);
   }
 
@@ -1290,6 +1364,7 @@
     addKeyImportButton();
     addEndpointModeButton();
     addPreferredAirlineInput();
+    try { receiveKeyFromInstaller(); } catch (e) { console.warn('[SBRF] Install page not reachable:', e); }
     if (!getApiKey()) {
       console.warn('[SBRF] No AirLabs API key set. Click "Load key" in the toolbar.');
     }

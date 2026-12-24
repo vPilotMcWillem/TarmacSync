@@ -2,61 +2,82 @@
 
 A userscript for `dispatch.simbrief.com` that fills in a real (or as realistic as possible) flight number via the AirLabs API, the departure and arrival gate and terminal, baggage claim, status and delay, and the arrival stand for openSAM. In X-Plane 12 the TarmacSync plugin shows your taxi route live as a taxi bar (chapter 10). Flights can optionally be filtered/preferred by airline (IATA or ICAO code) — see chapter 4.
 
-**Works with any JS userscript extension** (Tamperish, Tampermonkey, Violentmonkey, Greasemonkey, Safari's built-in "Userscripts" extension, etc.) — the script uses only standard browser APIs (`localStorage`, `fetch`, `FileReader`, `Blob`) for its core functionality. It optionally talks to Tampermonkey-style `GM_*` storage functions for one-time legacy migration, but every such call is guarded (`typeof ... === 'function'`), so it degrades gracefully and never breaks on extensions that don't support them.
+**Works with any JS userscript extension** (Tamperish, Tampermonkey, Violentmonkey, Greasemonkey, the free "Userscripts" app for Safari, etc.) — the script uses only standard browser APIs (`localStorage`, `fetch`, `FileReader`, `Blob`) for its core functionality. It optionally talks to Tampermonkey-style `GM_*` storage functions for one-time legacy migration, but every such call is guarded (`typeof ... === 'function'`), so it degrades gracefully and never breaks on extensions that don't support them.
 
 > ⚠️ **Critical limitation — read this first.** In "Schedules" mode (the default), AirLabs only returns flights up to **~10 hours ahead of the actual current real-world time** — and **zero hours in the past** (no historical/already-departed flights at all). This has nothing to do with your SimBrief flight's planned date/time. If you plan a flight further into the future than that (which is normal — most dispatches are prepared well in advance), the lookup will find few or no candidates and the script falls back to the reverse-direction or SBRF-format guess. See chapter 6 below for the alternative ("Routes" mode) and its trade-off — and the "Mode" button that lets you switch between them at any time.
 
 ## 1. What you need
 
-- A browser with any userscript manager installed (Tamperish, Tampermonkey, Violentmonkey, Safari's native "Userscripts" extension, etc.).
+- A browser with any userscript manager installed (Tamperish, Tampermonkey, Violentmonkey, the free "Userscripts" app for Safari, etc.).
 - A free or paid **AirLabs** account with an API key. Sign up at `https://airlabs.co` → dashboard → copy your API key.
   Note: the free plan gives roughly **1,000 queries/month**. Each click on the button uses 1 or 2 calls (forward direction + optional reverse-direction fallback) — see chapter 6 for the exact math.
-- The file `TarmacSync.user.js` (the install page installs it for you).
-- A plain text file containing your API key (e.g. `apikey.ini`) — see chapter 2.
+- The file `TarmacSync.user.js` (the TarmacXP install page installs it for you).
+- Your free AirLabs API key — see chapter 2.
 - Optional, for the taxi bar in X-Plane 12: X-Plane 12 with the free **XPPython3** plugin (chapter 10). It works with the most common aircraft.
 
 ## 2. Install
 
 > **This is a one-time setup.** Steps 1–4 only need to happen once. After that the script stays installed and runs automatically every time you visit `dispatch.simbrief.com`, even after restarting your browser or computer, as long as you do not uninstall the extension or delete the script yourself.
 
-Open the [install page](https://vpilotmcwillem.github.io/TarmacSync/install.html) and follow its four steps:
+Open the [TarmacXP install page](https://vpilotmcwillem.github.io/TarmacXP/install/), choose **TarmacSync** and follow its four steps:
 
-1. **Get Tampermonkey**, or any other userscript manager (Tamperish, Violentmonkey, Safari's "Userscripts", etc.).
+1. **Get Tampermonkey**, or any other userscript manager (Tamperish, Violentmonkey, etc.). On a Mac with Safari: the free "Userscripts" app (Tampermonkey for Safari is paid).
 2. **Install TarmacSync:** click the button → click **Install** in your userscript manager. Did you use **RFD (RealFlight Dispatcher)**, the old version? Remove it first: Tampermonkey icon → **Dashboard** → the bin at *RFD - RealFlight Dispatcher*. Your key and settings stay. If it is still there, TarmacSync switches its buttons off and tells you.
-3. **Load your key:** sign up at `https://airlabs.co` → copy your API key → save it into a plain text file (e.g. `apikey.ini`). Open `https://dispatch.simbrief.com/` → click **"Load key"** in the toolbar → pick that file.
+3. **Load your key:** sign up at `https://airlabs.co` → copy your API key → paste it on the page → **Save key and open SimBrief**.
 4. **Install the taxi bar (optional):** choose your X-Plane 12 folder, or unpack the zip there (chapter 10).
+
+**Safari on a Mac**
+
+1. Get the free app **Userscripts** (by Justin Wasack) in the [Mac App Store](https://apps.apple.com/app/userscripts/id1463298887) and open it once.
+2. Does it say **Safari Extension Disabled**? Click **Open Safari Settings** and tick **Userscripts**.
+3. In the same window click **Edit Websites...** and set `vpilotmcwillem.github.io` and `dispatch.simbrief.com` to **Allow**. Is a site not in the list yet? Safari asks when you open it.
+4. On the install page click **Install TarmacSync**. You stay on that page. Click the Userscripts icon **&lt;/&gt;** next to the address bar, then the **yellow bar** *Userscript Detected: Click to install*. **Scroll down** in that window and click **Install**.
+5. Is there a small warning triangle on the Userscripts icon? Click the icon, choose **Always Allow on This Website** and click it again. Safari asks this once on the install page and once on `dispatch.simbrief.com`; reload SimBrief after it.
+
+<img class="shot" src="https://raw.githubusercontent.com/vPilotMcWillem/TarmacSync/main/Screenshots/TarmacSync_Mac_Userscripts.png" alt="Left: Userscripts in the Mac App Store. Right: the app with the red dot, Safari Extension Disabled, and the button Open Safari Settings">
+
+<img class="shot" style="width:75%" src="https://raw.githubusercontent.com/vPilotMcWillem/TarmacSync/main/Screenshots/TarmacSync_Mac_Safari_Extensions.png" alt="Safari settings, Extensions: Userscripts is ticked; the button on the left under the permissions opens the list of websites">
+
+<img class="shot" src="https://raw.githubusercontent.com/vPilotMcWillem/TarmacSync/main/Screenshots/TarmacSync_Mac_Safari_Install.png" alt="1: allow this website. 2: click the yellow bar, Userscript Detected, Click to install. 3: scroll down and click Install">
 
 ### Install the script
 
-1. Open the [install page](https://vpilotmcwillem.github.io/TarmacSync/install.html) and click **Install TarmacSync**, then **Install** in your userscript manager.
+1. Open the [TarmacXP install page](https://vpilotmcwillem.github.io/TarmacXP/install/), choose **TarmacSync** and click **Install TarmacSync** (step 2), then **Install** in your userscript manager.
    *Manual alternative:* create a new script in your manager and paste in the full contents of `TarmacSync.user.js`.
 2. Save. The script is active on `https://dispatch.simbrief.com/*` — this includes `/options/new`, `/options/latest`, `/briefing/latest`, and any other route on that domain, including SPA (in-app) navigation without a full page reload (the script re-checks its buttons every second and re-adds them if the page's own React re-render removed them).
 
 ### Set the API key
 
-The API key is stored in the browser's own `localStorage` — a standard, neutral storage mechanism that works identically regardless of which extension you use. No file on disk is read directly by the script (browsers cannot do that for security reasons); instead, you point the script at a text file **once**, via the operating system's normal file picker, and the script reads its contents through you.
+The API key is stored in the browser's own `localStorage` — a standard, neutral storage mechanism that works identically regardless of which extension you use. The script never reads a file on your disk by itself: you paste the key, or choose the file yourself.
 
-**Your key file:** recommended format is `apikey.ini`, with a self-explanatory `api_key=` line (a blank template ships alongside the script):
+**The easy way:** paste your key in step 3 of the [TarmacXP install page](https://vpilotmcwillem.github.io/TarmacXP/install/) and click **Save key and open SimBrief**. Log in to SimBrief first. The key goes straight to SimBrief in your own browser, not to the website.
+
+**Or in SimBrief itself:**
+
+1. Copy your key at `https://airlabs.co`.
+2. Go to `https://dispatch.simbrief.com/` and click **"Load key"** in the toolbar (see chapter 4). The button shows as long as no key is stored.
+3. Paste the key and click **Save key**. This works the same on Windows, Mac and Linux.
+
+You do this once: an update keeps your key. In another browser or on another computer you paste it again.
+
+Once the key has worked (a real, error-free AirLabs API call), the button disappears.
+
+**Rather use a file?** Click **Choose a file...** in the same window. **Save the file as plain text (.txt or .ini): an .rtf file does not work.** The recommended format is `apikey.ini`, with a self-explanatory `api_key=` line (a blank template ships alongside the script):
 ```ini
 api_key=YOUR_AIRLABS_KEY
 ```
 A plain text file containing just the key (nothing else) also works, if you prefer.
 
-**To load it:**
+On a Mac, choose **Format → Make Plain Text** in TextEdit before you save; otherwise it becomes an .rtf file.
 
-1. Go to `https://dispatch.simbrief.com/`.
-2. If no key is stored yet, a **"Load key"** button appears in the toolbar (see chapter 4).
-3. Click it, choose your key file in the picker. You'll see a confirmation: *"AirLabs API key saved from file: ..."*.
-4. Once the key has been used successfully at least once (a real, error-free AirLabs API call), the button disappears — you don't need it while things work.
-
-**Changing/fixing the key:** as long as the key hasn't been proven to work yet (or if a later call returns a key-related error), a small, subtle **"change key"** button stays visible in the toolbar, so you can reload a corrected file at any time — no manual `localStorage` clearing needed. Clicking either button always fully clears any previously stored key (both `localStorage` and legacy Tampermonkey `GM` storage) before loading the new one, so a bad old value can never silently survive migration.
+**Changing/fixing the key:** as long as the key hasn't been proven to work yet (or if a later call returns a key-related error), a small, subtle **"change key"** button stays visible in the toolbar, so you can enter another key at any time. The old key stays until you save a new one; **Cancel** changes nothing.
 
 Without a stored key, the main button shows an error and does nothing — no AirLabs call is made.
 
 ### Install the taxi bar (optional)
 
 1. You need X-Plane 12 with **XPPython3**. **TarmacPilot** is optional: without it TarmacSync plans your taxi route itself.
-2. Close X-Plane. Open the [install page](https://vpilotmcwillem.github.io/TarmacSync/install.html), step 4: choose your X-Plane 12 folder (Chrome, Edge, Opera), or unpack the zip there (every browser). By hand: copy `PI_TarmacSync.py` and the `TarmacSync` folder into `X-Plane 12/Resources/plugins/PythonPlugins/` (chapter 10).
+2. Close X-Plane. Open the [TarmacXP install page](https://vpilotmcwillem.github.io/TarmacXP/install/) and choose **TarmacSync**. In Chrome, Edge or Opera: click **Choose X-Plane folder** at the top, choose your X-Plane 12 folder, then click **Install TarmacSync** in step 4. In every browser: download the zip in step 4 and unpack it in that folder. By hand: copy `PI_TarmacSync.py` and the `TarmacSync` folder into `X-Plane 12/Resources/plugins/PythonPlugins/` (chapter 10).
 3. Start X-Plane.
 
 ## 3. Quick start
@@ -177,9 +198,9 @@ The line `PICKED_GATES=...;` in the remarks names the gates that TarmacSync chos
 - AirLabs API calls → plain `fetch()` (universal web standard; works as long as AirLabs' server allows cross-origin requests from the browser, which it does).
 - The flight-picker popup, endpoint-mode toggle, and airline-preference field → plain DOM elements, no special API needed.
 
-The only manager-specific calls (`GM_getValue`, `GM_setValue`, `GM_deleteValue`, `GM_registerMenuCommand`) are legacy, optional, and **wrapped in `typeof` checks and `try`/`catch`** — they're used only to migrate an old Tampermonkey-stored key once, and to offer an extra menu-command shortcut on managers that support it. If an extension doesn't support them (e.g. Safari's native "Userscripts" extension, or Tamperish), those calls are silently skipped and the script works exactly the same via `localStorage`.
+The only manager-specific calls (`GM_getValue`, `GM_setValue`, `GM_deleteValue`, `GM_registerMenuCommand`) are legacy, optional, and **wrapped in `typeof` checks and `try`/`catch`** — they're used only to migrate an old Tampermonkey-stored key once, and to offer an extra menu-command shortcut on managers that support it. If an extension doesn't support them (e.g. the "Userscripts" app for Safari, or Tamperish), those calls are silently skipped and the script works exactly the same via `localStorage`.
 
-Tested/confirmed with: **[Tamperish](https://github.com/username0x0a/Tamperish)** (macOS/Safari only — a native Safari extension, not a store-installed one; setup is: pick a local "Tampers" folder once, then drop scripts into domain-named subfolders, e.g. `dispatch.simbrief.com/`). Expected to work identically with: **Tampermonkey, Violentmonkey, Greasemonkey, Safari's built-in "Userscripts" extension**, and any other manager that supports `@match` and `document-idle` — since none of those are manager-specific requirements.
+Tested/confirmed with: **[Tamperish](https://github.com/username0x0a/Tamperish)** (macOS/Safari only — a native Safari extension, not a store-installed one; setup is: pick a local "Tampers" folder once, then drop scripts into domain-named subfolders, e.g. `dispatch.simbrief.com/`). Expected to work identically with: **Tampermonkey, Violentmonkey, Greasemonkey, the "Userscripts" app for Safari**, and any other manager that supports `@match` and `document-idle` — since none of those are manager-specific requirements.
 
 **Windows note:** Tamperish itself is Safari/macOS-only (no Windows build exists, or is planned — it's a native Safari extension). On Windows, use **Tampermonkey** or **Violentmonkey** instead (Chrome/Edge/Firefox) — setup goes through the extension's own dashboard rather than a local folder, but is equally quick (see chapter 2).
 
@@ -199,16 +220,14 @@ What you see in the bar:
 - **Left and right:** where you start and where you go: here stand C8 and the holding point S4 of runway 24. The runway is a blue sign with yellow letters; the sign of your holding point stands next to it. Your stand is a blue sign too. A click on a sign opens a list to choose from (chapter 10).
 - **Top row:** TAXI OUT or TAXI IN and the airport, the time you have been taxiing (CHRONO), the time to go, the arrival time, the distance to go and your ground speed. With enough room it also shows the distance you have taxied.
 
-The plugin also has a flight bar (route, aircraft, callsign, altitude, speed and distance to go). Both bars are on by default; you can switch each of them off in the settings. The flight bar shows in the air, from take-off to touchdown; on the ground the taxi bar shows. They switch by themselves, a bounce on landing does not count. The aircraft on its line moves smoothly from origin to destination.
+The plugin also has a flight bar (route, aircraft, callsign, altitude, speed and distance to go). Both bars are on by default; you can switch each of them off in the settings. The flight bar shows from the holding point of your departure runway (as you go on to line up) until touchdown; the rest of the time on the ground the taxi bar shows. If you abandon the take-off and leave the runway, the taxi bar comes back. With the flight bar switched off, the taxi bar stays until you are airborne. They switch by themselves, a bounce on landing does not count. The aircraft on its line moves smoothly from origin to destination.
 
 <img class="shot" src="https://raw.githubusercontent.com/vPilotMcWillem/TarmacSync/main/Screenshots/TarmacSync_Flight_Bar.png" alt="The flight bar on a flight from Amsterdam to Copenhagen">
 
 Closing and minimising, the same for both bars:
 
 - The **x** at the top left closes the bar. It stays closed until you switch it on again in the settings.
-- A click on the **TarmacSync icon** makes the bar a small square with that icon. Click the square to open the bar again in its old size; drag it to move it.
-
-The bar and the map in one picture:
+- A click on the **TarmacSync icon** minimises the bar: only the icon stays. Click it to open the bar again in its old size; drag it to move it.
 
 <img class="shot" style="width:96%" src="https://raw.githubusercontent.com/vPilotMcWillem/TarmacSync/main/Screenshots/TarmacSync_Taxi_Bar_Explained.png" alt="The taxi bar and the map explained, with numbers in the picture">
 
@@ -237,7 +256,7 @@ close the map. With no room under the bar it unfolds upwards.
 - **The text grows along** with the size of the bar, with **text size** under Taxi bar in the settings, and when you zoom in.
 - **Mouse wheel** or **[+]** and **[-]** = zoom, **drag** = move, **click** = your aircraft in the middle again.
 
-The map moves with the bar and closes with it: also when the bar is minimised, and at take-off. Everything comes from the
+The map moves with the bar and closes with it: also when the bar is minimised, and when the flight bar takes over at line-up. Everything comes from the
 airport data of X-Plane (`apt.dat`). An airport without painted lines in that data shows its taxi network instead. The
 blue route is TarmacPilot's (v1.0.26 or later) when it shows one, else the route TarmacSync plans itself.
 
@@ -301,9 +320,20 @@ TarmacSync works fully on its own. You get the same taxi bar, map and blue route
 
 - **No route possible** (the airport data has no taxi network there): the simple bar with Gate → VIA → HP → RWY shows once you roll.
 - **The bar is always there on the ground** while it is switched on. With nothing to show yet, it is a calm bar with the airport and your stand, if known, and one line that says what is missing, for example **No flight plan yet** or **Choose a runway**. Click that line to open the settings or the list; click the aircraft for the map.
-- **With TarmacPilot:** TarmacPilot leads while it shows a route; the taxi bar shows that route. When TarmacPilot asks for the runway clearance, a yellow **CLEARANCE** button shows in the top row of the bar (a small square gets a yellow edge). A click is the same as TarmacPilot's clearance command. TarmacSync's own route has no clearance: it does not steer.
+- **With TarmacPilot:** TarmacPilot leads while it shows a route; the taxi bar shows that route. When TarmacPilot asks for the runway clearance, a yellow **CLEARANCE** button shows in the top row of the bar (on a minimised bar the icon gets a yellow edge). A click is the same as TarmacPilot's clearance command. TarmacSync's own route has no clearance: it does not steer.
 
 While the TarmacSync taxi bar is switched on, TarmacPilot can leave its own wayfinder away. With TarmacPilot switched off under Connections, TarmacPilot keeps its wayfinder.
+
+### On a tablet in the cockpit (AviTab)
+
+The same bars and the map are a web page, so you can use them on a tablet in the cockpit. With [AviTab](https://github.com/fpw/avitab) and the free add-on [avitab-browser](https://github.com/rswilem/avitab-browser):
+
+1. Open the browser in AviTab.
+2. Type `http://127.0.0.1:8737/bar` in the address bar.
+
+You see the taxi bar with the map open under it. Past the holding point the flight bar takes its place, and after the landing the taxi bar comes back. Zoom the map with **[+]** and **[-]** or the mouse wheel. `?pos=bottom` puts the bar at the bottom: `http://127.0.0.1:8737/bar?pos=bottom`. The address works on the X-Plane computer only; for another device see chapter 20.
+
+<img class="shot" src="https://raw.githubusercontent.com/vPilotMcWillem/TarmacSync/main/Screenshots/TarmacSync_Web_Bar.png" alt="The page at /bar: the taxi bar with the airport map under it, from stand B24 to runway 24">
 
 ### Folder layout
 
@@ -313,7 +343,7 @@ X-Plane 12/Resources/plugins/PythonPlugins/
 └── TarmacSync/             <- everything else
     ├── main.py
     ├── TarmacSync_lib/     <- code
-    ├── TarmacSync_web/     <- the pages for OBS (chapter 20)
+    ├── TarmacSync_web/     <- the web pages for OBS and tablets (chapter 20)
     ├── changelog.txt
     ├── TarmacSync_Guide.pdf   <- the guide
     ├── TarmacSync_MANUAL.md   <- this manual
@@ -332,7 +362,7 @@ To update by hand, copy the new files over the old ones. Your choices and settin
 |---|---|
 | **Real Flights** (blue) | Runs the lookup and fills in Flight Number / Airline / Gate / Terminal / Baggage / Remarks |
 | **Debug** | Downloads `debug.txt` — full log of the last run(s) |
-| **Load key** / **change key** | Load or replace your AirLabs API key (only shown when relevant) |
+| **Load key** / **change key** | Paste your AirLabs API key, or choose a text file with it (only shown when relevant) |
 | **Mode: Schedules / Routes** | Toggle AirLabs data source — precise-but-narrow vs. broad-but-generic (chapter 6) |
 | **Airline** field | Optional IATA/ICAO code to prefer one airline on the route (chapter 4) — leave empty for "any airline" |
 
@@ -348,7 +378,7 @@ The window has four groups. All are closed the first time: click a heading to op
 | | Units | Metric or imperial for the taxi bar and its map (distances, temperature and pressure). Wind is always in knots; the flight bar keeps ft, kt and nm |
 | **Route and traffic** | Real traffic | On or off, with the source in use; your VATSIM and IVAO pilot ID |
 | **Connections** | TarmacPilot | On or off ("not installed" when you do not have it; that is fine) |
-| | OBS | The addresses of the two pages for OBS (chapter 20) |
+| | OBS | The address of the bar page (**Bar**), for OBS or a tablet (chapter 20) |
 
 The airports, runways and stands come from your SimBrief plan; change only what you want different.
 
@@ -356,15 +386,15 @@ Drag a bar to move it. Drag the **three yellow stripes** in its bottom right cor
 
 ## 12. Updates
 
-- **The script:** installed through the install page, TarmacSync updates itself. Tampermonkey checks GitHub about once a day and installs a newer version automatically. If you installed an older version, press **Install TarmacSync** on the install page once more to get automatic updates.
+- **The script:** installed through the TarmacXP install page, TarmacSync updates itself. Tampermonkey checks GitHub about once a day and installs a newer version automatically. If you installed an older version, press **Install TarmacSync** on the TarmacXP install page once more to get automatic updates.
 - **The plugin:** the **SkunkCrafts Updater** keeps the `TarmacSync` folder up to date. `PI_TarmacSync.py` never changes.
 
 ## 13. Troubleshooting and debug log
 
 | Message | Cause | Fix |
 |---|---|---|
-| "No AirLabs API key set" | No key loaded yet | Click "Load key", pick your key file |
-| `unknown_api_key` (in Debug log) | The key content is wrong (typo, extra characters, wrong file) | Re-check your key file's exact content — check for stray characters at the end. Click "change key" and reload it. |
+| "No AirLabs API key set" | No key loaded yet | Click "Load key" and paste your key |
+| `unknown_api_key` (in Debug log) | The key content is wrong (typo, extra characters, wrong file) | Copy the key again at airlabs.co, click "change key" and paste it. |
 | `x CORS/network` | No connection, or AirLabs is blocking the request | Check your internet connection, try again later |
 | `x no flight` / `x nothing found` | No route/flight found at AirLabs for this combination | Normal for lesser-known routes, or if your preferred airline doesn't fly this route; the script falls back to the SBRF format |
 | Airline preference seems ignored, all airlines shown | The preferred airline genuinely has no flights on this specific route in AirLabs' data | Expected fallback behavior, not a bug — check the downloaded `debug.txt`'s "Candidates" list to confirm |
@@ -389,6 +419,7 @@ Please include:
 
 ## 15. What changed
 
+- **Script 2.6:** paste your AirLabs key on the install page or in a window on SimBrief; a text file (.txt or .ini) still works. An RTF file does not work; TarmacSync now says so.
 - **Script 2.5:** all messages on the button and in `debug.txt` are in English.
 - **Script 2.4:** no arrival gate in AirLabs? With X-Plane running, TarmacSync gives a stand of your own scenery that fits your aircraft. The remarks say which gates were chosen by TarmacSync. The buttons of RFD, the old version, are switched off when it is still installed. (chapters 2 and 7)
 - **Script 2.3:** the SimBrief toolbar, the flight picker and the install page use the Tarmac colours and the TarmacXP icons. New install step for the X-Plane plugin. The search itself is unchanged.
@@ -434,16 +465,18 @@ TarmacSync is free. If you like it and want to support its development, you can 
 
 ## 20. Streaming with OBS
 
-The plugin serves two pages for OBS on your own computer, and the `Streaming` folder of TarmacSync has ready-made pictures in the style of the brand project **TarmacXP**.
+The plugin serves the bars as web pages on your own computer, and the `Streaming` folder of TarmacSync has ready-made pictures in the style of the brand project **TarmacXP**.
 
 ### Live bars (Browser source)
 
 1. In OBS click **Sources → + → Browser**.
 2. Untick **Local file**.
-3. As **URL** use `http://127.0.0.1:8737/flight` for the flight bar or `http://127.0.0.1:8737/taxi` for the taxi bar (X-Plane must be running).
+3. As **URL** use `http://127.0.0.1:8737/bar` (X-Plane must be running). It shows the taxi bar at the top, the flight bar from the holding point until the landing, then the taxi bar again.
 4. Set **Width** to 1920 and **Height** to 1080.
 
-`http://127.0.0.1:8737/` shows both links and the current status. OBS on another computer? Put the line `host 192.168.1.150` (the address of the X-Plane computer) in `TarmacSync.prf`.
+In OBS only the bar is shown, on a transparent background. Add `?map=1` for the map under it, and `?pos=bottom` to put the bar at the bottom (both: `/bar?map=1&pos=bottom`). In a normal browser the map is there already (`?map=0` hides it). The old addresses `/taxi` and `/flight` keep working.
+
+`http://127.0.0.1:8737/` shows the link and the current status. These addresses work on the X-Plane computer only. OBS or a tablet on another device? Put the line `host 192.168.1.150` (the address of the X-Plane computer) in `TarmacSync.prf`, restart X-Plane, and use that address instead of `127.0.0.1`, on every device.
 
 ### Pictures
 

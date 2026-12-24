@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>TarmacSync bar</title>
+<!-- One address for OBS or the browser of a tablet: http://127.0.0.1:8737/bar
+     The taxi bar, the flight bar from the holding point on, the taxi bar again after the landing (state.json "show").
+     ?pos=top|bottom (default top)  ?y=100 (clear of the address bar of the tablet)  ?h=170 (taxi bar height)  ?p=sync|pilot|view|xp (flight bar icon)
+     Under the taxi bar the airport map, as in X-Plane ([+] [-] or the wheel zoom): ?map=0 without it.
+     In the house style with the TarmacXP logo; in OBS only the bar, on a transparent page (?map=1: with the map). -->
+<link rel="stylesheet" href="brand.css"><!-- house-style colours: brand/brand.json -->
+<style>
+  html, body { margin: 0; width: 100%; height: 100%; overflow: hidden; }
+  body { background-color: var(--tarmac-navy-bottom); }
+  .obs, .obs body { background-color: transparent; }
+  .obs #logo { display: none; }
+  #logo { position: absolute; right: 2.5%; bottom: 4%; width: 18%; }
+  iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; visibility: hidden; }
+  #map { position: absolute; z-index: 1; visibility: hidden; border: 2px solid var(--tarmac-edge); border-radius: 14px; overflow: hidden; }
+  #map.show { visibility: visible; }
+  #map canvas { display: block; width: 100%; height: 100%; }
+  #map .zoom { position: absolute; right: 8px; top: 34px; display: flex; flex-direction: column; gap: 8px; }
+  #map button { width: 52px; height: 52px; border: 2px solid var(--tarmac-edge); border-radius: 12px; background: var(--tarmac-panel);
+    color: var(--tarmac-ink); font: 600 28px "Segoe UI", Arial, sans-serif; touch-action: manipulation; }
+  #map button:active { background: var(--tarmac-panel-blue); }
+  .mapped #logo { z-index: 2; width: 84px; bottom: 20px; right: calc(max(8px, 1.9vw) + 12px); pointer-events: none; }
+</style></head>
+<body>
+<img id="logo" src="TarmacXP_logo.svg" alt="TarmacXP">
+<iframe id="taxi" title="taxi bar"></iframe>
+<iframe id="flight" title="flight bar"></iframe>
+<div id="map"><canvas></canvas>
+  <div class="zoom"><button id="in" type="button" aria-label="zoom in">+</button><button id="out" type="button" aria-label="zoom out">&minus;</button></div>
+</div>
+<script>
+  if (window.obsstudio) document.documentElement.classList.add('obs');
+  const q = new URLSearchParams(location.search);
+  if (!q.has('pos')) q.set('pos', 'top');
+  if (!q.has('y')) q.set('y', '100');
+  const taxi = document.getElementById('taxi'), flight = document.getElementById('flight');
+  taxi.src = '/taxi?' + q; flight.src = '/flight?' + q;
+  const tick = async () => {
+    try {
+      const s = await (await fetch('/state.json', { cache: 'no-store' })).json();
+      const air = s.show === 'flight';
+      window.barFlight = air;                  // the flight bar has no map, as in X-Plane
+      if (air) document.getElementById('map').classList.remove('show'), document.body.classList.remove('mapped');
+      taxi.style.visibility = air ? 'hidden' : 'visible';
+      flight.style.visibility = air ? 'visible' : 'hidden';
+    } catch (e) { }          // X-Plane closed: the bars hide themselves
+  };
+  tick(); setInterval(tick, 1000);
+</script>
+<script src="barmap.js"></script>
+</body></html>

@@ -5,6 +5,8 @@ import os
 import sys
 import time
 
+import pytest
+
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(HERE))))
 
@@ -567,3 +569,22 @@ def test_a_holding_point_whose_last_piece_has_another_name_is_found_by_its_place
     assert ownroute.departure_goals(router, "12", "K", airport) == {(1, True)}
     assert ownroute.departure_goals(router, "12", "F", airport) == {(1, True)}
     assert ownroute.departure_goals(router, "12", "F", None) == {(2, True)}
+
+
+@pytest.mark.parametrize("system, place", [
+    ("win32", ("win_x64", "python.exe")),
+    ("darwin", ("mac_x64", "python3.12", "bin", "python3.12")),
+    ("darwin", ("mac_arm64", "python3.13", "bin", "python3.13")),
+    ("linux", ("lin_x64", "python3.12", "bin", "python3.12")),
+    ("linux", ("lin_x64", "bin", "python3")),
+])
+def test_the_python_of_xppython3_is_found_on_every_system(monkeypatch, tmp_path, system, place):
+    netcache = ownroute.netcache
+    monkeypatch.setattr(netcache.sys, "platform", system)
+    assert netcache.python_exe(str(tmp_path)) is None
+    exe = tmp_path.joinpath("Resources", "plugins", "XPPython3", *place)
+    exe.parent.mkdir(parents=True)
+    exe.with_name(exe.name + "-config").write_text("")
+    assert netcache.python_exe(str(tmp_path)) is None
+    exe.write_text("")
+    assert netcache.python_exe(str(tmp_path)) == str(exe)

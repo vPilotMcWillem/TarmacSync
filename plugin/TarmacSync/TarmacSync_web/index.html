@@ -4,8 +4,8 @@
 <style>body{margin:0;padding:40px;background:linear-gradient(var(--tarmac-navy-top),var(--tarmac-navy-bottom)) fixed;color:var(--tarmac-ink);font:18px Inter,"Segoe UI",Arial,sans-serif}
 a{color:var(--tarmac-route-b)}code{color:var(--tarmac-yellow)}h1{font:900 italic 44px "Inter Display",Inter,Arial}pre{background:var(--tarmac-navy-bottom);padding:16px;border:2px solid var(--tarmac-edge);border-radius:12px}</style></head>
 <body><h1>TarmacSync</h1>
-<p>Add these as <b>Browser</b> sources in OBS (width 1920, height 1080):</p>
-<ul><li><a href="/flight">/flight</a> — flight bar</li><li><a href="/taxi">/taxi</a> — taxi bar (TarmacPilot's taxi route)</li></ul>
+<p>Add this as a <b>Browser</b> source in OBS (width 1920, height 1080), or open it in the browser of a tablet:</p>
+<ul><li><a href="/bar">/bar</a> — the taxi bar; the flight bar from the holding point until the landing</li></ul>
 <p>Status from X-Plane:</p><pre id="s">waiting…</pre>
 <script>setInterval(async()=>{try{const s=await (await fetch('/state.json')).json();
 document.getElementById('s').textContent=s.status+'\n'+(s.plan?`${s.plan.origin} → ${s.plan.destination}  ${s.plan.callsign||''}  ${s.plan.aircraft||''}  ${s.plan.total_nm} nm`:'no plan')+

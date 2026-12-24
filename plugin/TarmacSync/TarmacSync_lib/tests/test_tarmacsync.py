@@ -987,7 +987,7 @@ def test_warning_icon_while_parked_on_another_stand_than_simbrief(tmp_path, monk
         im, t = FakeImgui(), p.taxi_now(now, 0.0)
         icons.clear()
         TS.draw_taxi_bar(im, t, 0)
-        TS.draw_bar_tile(im, 92, bool(t.get("wrong_stand")))
+        TS.draw_bar_tile(im, bool(t.get("wrong_stand")))
         return list(icons), [str(q) for q in im.texts]
 
     seen, texts = bar(live)

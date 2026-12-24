@@ -339,6 +339,9 @@ def check_zip(pr):
         else:
             ok("%s: %d files, all in %s, same bytes as the sources" % (spec["file"], len(have), pref))
     for html in spec.get("page", []):
+        if html.startswith("..") and not os.path.isfile(pr.path(html)):   # the website repo next to this one is not here
+            warn("%s: not found, not checked" % html)
+            continue
         if spec["file"] not in read(pr.path(html)):
             fail("%s does not point to %s" % (html, spec["file"]))
 

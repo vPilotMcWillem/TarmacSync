@@ -6,21 +6,17 @@
 
 A userscript for [dispatch.simbrief.com](https://dispatch.simbrief.com/) that fills in a **real flight number** for your planned route using the [AirLabs](https://airlabs.co) API. It also fills in the **departure and arrival gate and terminal** and the **baggage claim**, writes them with **status and delay** into the Dispatcher Remarks, and sets the **arrival stand for openSAM**. In X-Plane 12 the TarmacSync plugin shows your taxi route live as a **taxi bar**.
 
-Works with any userscript manager: Tampermonkey, Violentmonkey, Tamperish, Greasemonkey, Safari's built-in *Userscripts*. The taxi bar in X-Plane 12 works with the most common aircraft.
+Works with any userscript manager: Tampermonkey, Violentmonkey, Tamperish, Greasemonkey, the free *Userscripts* app for Safari. The taxi bar in X-Plane 12 works with the most common aircraft.
 
 ## Quick install (one-time)
 
-Open the **[TarmacXP install page](https://vpilotmcwillem.github.io/TarmacXP/install/)**, choose **TarmacSync** and follow its four steps:
+Open the **[TarmacXP install page](https://vpilotmcwillem.github.io/TarmacXP/install/)**, choose **TarmacSync** and follow its four steps.
 
-1. **Get Tampermonkey:** the free extension that runs the script. The page detects your browser and links the right one.
-2. **Install TarmacSync:** click the button, then **Install** in Tampermonkey. Did you use **RFD (RealFlight Dispatcher)**, the old version? Remove it first: Tampermonkey icon → **Dashboard** → the bin at *RFD - RealFlight Dispatcher*. Your key and settings stay. If it is still there, TarmacSync switches its buttons off and tells you.
-   *Manual alternative:* any userscript manager (Violentmonkey, Safari *Userscripts*, …) with the [raw `TarmacSync.user.js`](https://raw.githubusercontent.com/vPilotMcWillem/TarmacSync/main/TarmacSync.user.js).
-3. **Load your key:** get a free API key at [airlabs.co](https://airlabs.co) (about 1,000 queries/month) and put it in [`apikey.ini`](apikey.ini) (`api_key=YOUR_KEY`). Open [dispatch.simbrief.com](https://dispatch.simbrief.com/), click **Load key** in the TarmacSync toolbar and select the file.
-4. **Install the taxi bar (optional):** choose your X-Plane 12 folder (Chrome, Edge, Opera) or unpack the zip there (every browser). Needs XPPython3.
+- **Manual alternative for the script:** any userscript manager (Violentmonkey, Safari *Userscripts*, …) with the [raw `TarmacSync.user.js`](https://raw.githubusercontent.com/vPilotMcWillem/TarmacSync/main/TarmacSync.user.js).
+- **Your AirLabs key:** get a free key at [airlabs.co](https://airlabs.co) (about 1,000 queries/month). The template [`apikey.ini`](apikey.ini) has the line `api_key=YOUR_KEY`.
+- **Taxi bar (optional):** needs [XPPython3](https://xppython3.readthedocs.io/).
 
-Ready: fill in Depart / Arrive as usual and click **Real Flights**.
-
-The script stays installed and runs every time you visit SimBrief Dispatch.
+Ready: fill in Depart / Arrive as usual and click **Real Flights**. The script stays installed and runs every time you visit SimBrief Dispatch.
 
 After installing, this toolbar is on SimBrief; click **Real Flights**.
 
@@ -64,7 +60,7 @@ The taxi bar shows your way from the gate to the runway, and after landing from 
 - **The aircraft:** the map of the airport opens under the bar. Click it again to close the map.
 - **A taxiway with a blue edge:** choose another one, for when ATC gives you another way. The rest of the route is planned again by itself.
 - **The holding point:** choose another holding point of the same runway. You see how much runway is left from each one.
-- **The TarmacSync icon:** the bar becomes a small square. Click the square to open it again.
+- **The TarmacSync icon:** the bar is minimised to just the icon. Click it to open the bar again.
 
 **What the map shows**
 
@@ -85,11 +81,11 @@ The taxi bar shows your way from the gate to the runway, and after landing from 
 
 **Real traffic:** the route goes the way the real traffic goes: VATSIM or IVAO when you fly online, else a live traffic map, else LiveTraffic. You can switch it off in the settings.
 
-**Flight bar** (on by default, like the taxi bar): in the air it takes the place of the taxi bar, with your route, gates, aircraft, callsign, altitude, speed and distance to go.
+**Flight bar** (on by default, like the taxi bar): from the moment you pass the holding point of your departure runway until the landing it takes the place of the taxi bar, with your route, gates, aircraft, callsign, altitude, speed and distance to go. With the flight bar off, the taxi bar stays until you are airborne.
 
 ![TarmacSync flight bar](Screenshots/TarmacSync_Flight_Bar.png)
 
-**Install:** step 4 of the [install page](https://vpilotmcwillem.github.io/TarmacXP/install/). You need X-Plane 12 with XPPython3. **TarmacPilot** is optional: the taxi bar and the map work without it. Updates come through the **SkunkCrafts Updater**. On and off: **Plugins → TarmacSync → Settings...** More in [plugin/README.md](plugin/README.md).
+**Install:** open the [TarmacXP install page](https://vpilotmcwillem.github.io/TarmacXP/install/), choose **TarmacSync**, step 4. You need X-Plane 12 with XPPython3. **TarmacPilot** is optional: the taxi bar and the map work without it. Updates come through the **SkunkCrafts Updater**. On and off: **Plugins → TarmacSync → Settings...** More in [plugin/README.md](plugin/README.md).
 
 ## Works with the TarmacXP Suite
 
@@ -107,7 +103,7 @@ The toolbar on SimBrief Dispatch (bottom right):
 | **Airline** | Optional IATA/ICAO code to prefer one airline on the route |
 | **Mode: Schedules / Routes** | *Schedules*: live, precise data (about 10 h ahead only). *Routes*: weekly patterns, generic data, unlimited range |
 | **Debug** | Downloads `debug.txt` with a full log of the run, for troubleshooting |
-| **Load key / change key** | Load or replace your AirLabs API key (only shown when needed) |
+| **Load key / change key** | Paste your AirLabs API key, or choose a text file with it (only shown when needed) |
 
 Button feedback: `✓ <number>` = success, `x <reason>` = failed, `...` = lookup in progress.
 
@@ -115,11 +111,11 @@ If no real flight matches, TarmacSync falls back to a reverse-direction parity g
 
 ### In X-Plane
 
-**Plugins → TarmacSync → Settings...**: your SimBrief Pilot ID, metric or imperial units, TarmacPilot on or off, real traffic, the taxi bar and the flight bar on or off, and their opacity and text size. Click a blue sign in the bars to choose another runway (best wind first), exit or stand. Drag a bar to move it; its bottom right corner resizes it. At its top left, **x** closes the bar (switch it on again in the settings). Click the TarmacSync icon to make the bar a small square; click the square to open the bar again. Click the aircraft in the taxi bar to open or close the map.
+**Plugins → TarmacSync → Settings...**: your SimBrief Pilot ID, metric or imperial units, TarmacPilot on or off, real traffic, the taxi bar and the flight bar on or off, and their opacity and text size. Click a blue sign in the bars to choose another runway (best wind first), exit or stand. Drag a bar to move it; its bottom right corner resizes it. At its top left, **x** closes the bar (switch it on again in the settings). Click the TarmacSync icon to minimise the bar to just the icon; click it to open the bar again. Click the aircraft in the taxi bar to open or close the map.
 
 ## Updates
 
-Installed through the [installer page](https://vpilotmcwillem.github.io/TarmacXP/install/), TarmacSync updates itself: Tampermonkey checks GitHub about once a day and installs a newer version automatically. If you installed an older version, press **Install TarmacSync** on the installer page once more to get automatic updates.
+Installed through the [TarmacXP install page](https://vpilotmcwillem.github.io/TarmacXP/install/), TarmacSync updates itself: Tampermonkey checks GitHub about once a day and installs a newer version automatically. If you installed an older version, press **Install TarmacSync** on the TarmacXP install page once more to get automatic updates.
 
 The plugin: the **SkunkCrafts Updater** keeps the `TarmacSync` folder up to date.
 
@@ -148,6 +144,7 @@ Found a bug or have an idea? [Open an issue](https://github.com/vPilotMcWillem/T
 - **Plugin 1.2.6:** the taxi bar and the flight bar have an x (close) and a - (minimise) at the top left. A minimised bar is a small square with the icon; click it to open the bar again. The flight bar shows in the air, from take-off to touchdown; on the ground the taxi bar shows. They switch by themselves, a bounce on landing does not count.
 - **Plugin 1.2.5:** the taxi bar and the flight bar can also be switched from the TarmacPilot settings window (Integrations); a change works at once, without a restart.
 - **Plugin 1.2.4:** smaller and tidier: everything sits in the `TarmacSync` folder. Without TarmacPilot you choose runway, holding point or exit, stand and VIA yourself.
+- **Script 2.6:** paste your AirLabs key on the install page or in a window on SimBrief; a text file (.txt or .ini) still works. An RTF file does not work; TarmacSync now says so.
 - **Script 2.5:** all messages on the button and in `debug.txt` are in English.
 - **Script 2.4:** no arrival gate in AirLabs? With X-Plane running, TarmacSync gives a stand of your own scenery that fits your aircraft. The remarks say which gates were chosen by TarmacSync. The buttons of RFD, the old version, are switched off when it is still installed.
 - **Script 2.3:** the toolbar, flight picker and install page in the Tarmac colours; install step for the X-Plane plugin.
@@ -157,7 +154,7 @@ All versions: [CHANGELOG.md](CHANGELOG.md) (SimBrief script) and [changelog.txt]
 ## Documentation
 
 - [User guide (PDF)](Documentation/TarmacSync_Guide.pdf): install, API key, usage, taxi bar, troubleshooting, compatibility
-- [Install page](https://vpilotmcwillem.github.io/TarmacXP/install/) and the [infographic](Screenshots/TarmacSync_Infographic_Map.png)
+- [TarmacXP install page](https://vpilotmcwillem.github.io/TarmacXP/install/) and the [infographic](Screenshots/TarmacSync_Infographic_Map.png)
 - [Changelog](CHANGELOG.md)
 - The latest release contains the complete package as a zip: [Releases](../../releases/latest)
 
@@ -165,9 +162,16 @@ All versions: [CHANGELOG.md](CHANGELOG.md) (SimBrief script) and [changelog.txt]
 
 TarmacSync is licensed under the [Mozilla Public License, version 2.0](LICENSE). The license text is also in the `TarmacSync` plugin folder. Gates taken from OpenStreetMap are © OpenStreetMap contributors, ODbL 1.0.
 
-## Streaming with OBS
+## OBS and tablet
 
-The plugin serves the flight bar and the taxi bar for OBS: add a **Browser** source with `http://127.0.0.1:8737/flight` or `http://127.0.0.1:8737/taxi` (1920 x 1080). The [Streaming folder](https://github.com/vPilotMcWillem/TarmacSync/tree/main/Streaming) also has a stream frame (`Streaming/TarmacSync_stream_frame_1080p.png` and `_4K.png`), a start screen (`Streaming/TarmacSync_start_screen.png`), the scenes in `Streaming/` and the animated overlay `Streaming/overlay.html?p=sync`. More in chapter 20 of the guide.
+The plugin serves one web page: `http://127.0.0.1:8737/bar`. It shows the taxi bar with the airport map open under it, the flight bar once you are past the holding point, and the taxi bar again after the landing.
+
+- **Tablet in the cockpit:** in AviTab with the free add-on [avitab-browser](https://github.com/rswilem/avitab-browser), type the address in the address bar. Zoom with **[+]** and **[-]** or the mouse wheel.
+- **OBS:** add a **Browser** source with the same address (1920 x 1080). It shows only the bar, on a transparent background; `?map=1` adds the map, `?pos=bottom` puts the bar at the bottom.
+
+![The /bar page: the taxi bar with the map under it](Screenshots/TarmacSync_Web_Bar.png)
+
+The address works on the X-Plane computer only, unless you set `host` (chapter 20 of the guide). The [Streaming folder](https://github.com/vPilotMcWillem/TarmacSync/tree/main/Streaming) also has a stream frame (`Streaming/TarmacSync_stream_frame_1080p.png` and `_4K.png`), a start screen (`Streaming/TarmacSync_start_screen.png`), more scenes and the animated overlay `Streaming/overlay.html?p=sync`.
 
 ## Support the project
 

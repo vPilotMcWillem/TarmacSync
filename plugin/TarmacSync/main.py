@@ -2,6 +2,7 @@
 #
 # Fetches the latest SimBrief flight plan (OFP, XML), reads the aircraft position from X-Plane and
 # serves both to OBS on this computer only:
+#     http://127.0.0.1:8737/bar      the one to use: the taxi bar, the flight bar from the holding point to the landing
 #     http://127.0.0.1:8737/flight   flight bar  (route, aircraft, callsign, altitude, speed, distance to go)
 #     http://127.0.0.1:8737/taxi     taxi bar    (TarmacPilot's taxi route: runway exit -> stand, or stand -> runway)
 #     http://127.0.0.1:8737/state.json   the data itself
@@ -14,6 +15,7 @@
 # choices. With TarmacPilot on, TarmacPilot leads while it shows a route (Output/TarmacPilot/taxi_route.json).
 # SimBrief Pilot ID: our own; when empty and TarmacPilot is on, the one TarmacPilot saved. Without a Pilot ID the newest
 # SimBrief OFP in Output/FMS plans is read. Nothing here changes TarmacPilot or the flight.
+import gzip
 import json
 import math
 import os
@@ -30,7 +32,7 @@ try:
 except ImportError:                                 # outside X-Plane (tests)
     xp = None
 
-from .TarmacSync_lib import airmap, aptdata, barcanvas, choices, glui, ownroute, standalone, settings_ui, units, weather
+from .TarmacSync_lib import airmap, aptdata, barcanvas, choices, glui, ownroute, standalone, settings_ui, units, weather, webmap
 from .TarmacSync_lib.route import gearlayout, localtraffic, presence, trafficsource
 from .TarmacSync_lib.route.config import FLOW_FOLLOW_MIN_PIECES
 
@@ -294,17 +296,16 @@ def draw_bar_buttons(gl, over):
     dl.add_line(x0 + m, y1 - m, x1 - m, y0 + m, col, th)
 
 
-def draw_bar_tile(gl, opacity=BAR_OPACITY, warn=False, ask=False):
-    """The minimised bar: a small square with the TarmacSync icon; warn: with the warning icon; ask: a yellow edge (the
+def draw_bar_tile(gl: barcanvas.Canvas, warn: bool = False, ask: bool = False) -> None:
+    """The minimised bar: only the TarmacSync icon, no border around it; warn: the warning icon; ask: a yellow edge (the
     ATC clearance can be confirmed)."""
     dl, c = gl.get_window_draw_list(), gl.get_color_u32_rgba
     wx, wy = gl.get_window_position()
     size = min(gl.get_window_size())
-    dl.add_rect_filled(wx, wy, wx + size, wy + size, c(*(BAR_NAVY[:3] + (max(0.0, min(1.0, opacity / 100.0)),))), size * 0.2)
     pad = size * 0.1
     (draw_warning_icon if warn else draw_sync_icon)(dl, c, wx + pad, wy + pad, size - 2 * pad)
-    edge = BAR_YELLOW if ask else BAR_BLUE if gl.is_window_hovered() else BAR_EDGE
-    dl.add_rect(wx, wy, wx + size, wy + size, c(*edge), size * 0.2, 0, max(2.0, size * 0.07) if ask else 1.5)
+    if ask:
+        dl.add_rect(wx, wy, wx + size, wy + size, c(*BAR_YELLOW), size * 0.2, 0, max(2.0, size * 0.07))
 
 
 def draw_bar_grip(gl: barcanvas.Canvas) -> None:
@@ -843,6 +844,8 @@ class State:
         self.plan, self.live, self.status = None, None, "starting"
         self.taxi = None                            # the taxi route the bars show now (TarmacPilot's or our own), with times
         self.root, self.aircraft = "", ""           # aircraft: the ICAO type loaded in X-Plane
+        self.show = "taxi"                          # which bar the /bar page shows: "taxi" or "flight"
+        self.map = webmap.WebMap()                  # the map under the taxi bar on the /bar page
 
     def stand(self, icao, ac_type, airline):
         """For our SimBrief script, when the flight has no gate: a stand of the scenery that fits the aircraft, else None."""
@@ -855,7 +858,7 @@ class State:
         if taxi and time.time() - float(taxi.get("t", 0)) > TAXI_FRESH_S:
             taxi = None
         out = {"ok": plan is not None, "version": VERSION, "status": status, "live": live, "plan": None, "progress": None,
-               "taxi": taxi}
+               "taxi": taxi, "show": self.show}
         if plan:
             out["plan"] = {k: v for k, v in plan.items() if k != "points"}
             out["plan"]["points"] = [{"ident": p["ident"], "nm": p["nm"], "kind": p["kind"], "label": p["label"]}
@@ -867,14 +870,17 @@ class State:
 
 class Handler(BaseHTTPRequestHandler):
     state = None
-    PAGES = {"/flight": "flight.html", "/route": "route.html", "/taxi": "route.html", "/": "index.html"}
+    PAGES = {"/flight": "flight.html", "/route": "route.html", "/taxi": "route.html", "/bar": "bar.html",
+             "/": "index.html"}
     TYPES = {".html": "text/html; charset=utf-8", ".svg": "image/svg+xml", ".js": "text/javascript", ".css": "text/css"}
 
     def log_message(self, *args):                   # keep X-Plane's log clean
         pass
 
-    def send(self, code, body, ctype):
+    def send(self, code, body, ctype, encoding=""):
         self.send_response(code)
+        if encoding:
+            self.send_header("Content-Encoding", encoding)
         self.send_header("Content-Type", ctype)
         self.send_header("Cache-Control", "no-store")
         self.send_header("Access-Control-Allow-Origin", "*")
@@ -889,6 +895,8 @@ class Handler(BaseHTTPRequestHandler):
             return self.send(200, json.dumps({"icao": icao, "stand": self.state.stand(icao, kind, airline)}).encode(), "application/json")
         if path == "/state.json":
             return self.send(200, json.dumps(self.state.snapshot()).encode(), "application/json")
+        if path == "/map.json":
+            return self.send_map(query)
         name = self.PAGES.get(path, path.lstrip("/"))
         if not re.fullmatch(r"[A-Za-z0-9_\-]+\.(html|svg|js|css)", name):
             return self.send(404, b"not found", "text/plain")
@@ -898,6 +906,20 @@ class Handler(BaseHTTPRequestHandler):
         except OSError:
             return self.send(404, b"not found", "text/plain")
         self.send(200, body, self.TYPES[os.path.splitext(name)[1]])
+
+    def send_map(self, query):
+        """The map of the /bar page; a fault here leaves the bars as they are."""
+        try:
+            with self.state.lock:
+                live = self.state.live
+            have, route = (query.get(k, [""])[0] for k in ("have", "route"))
+            body = self.state.map.answer(live, have, route).encode()
+        except Exception as exc:                    # noqa
+            print("TarmacSync: web map:", repr(exc))
+            return self.send(500, b'{"key":null}', "application/json")
+        if len(body) > 2000 and "gzip" in (self.headers.get("Accept-Encoding") or ""):
+            return self.send(200, gzip.compress(body, 5), "application/json", "gzip")
+        self.send(200, body, "application/json")
 
 
 # ---------------------------------------------------------------- settings (files, no X-Plane calls)
@@ -980,6 +1002,8 @@ class PythonInterface:
         self.bar_gs = None
         self.bar_shown = False
         self.in_air = False
+        self.lined_up = False                       # past the holding point before the take-off (standalone.lined_up)
+        self.hold_end = (None, None)                # (our route's key, where its line ends: the holding position)
         self.bar_grab = None
         self.bar_geo_now = ""
         self.bar_next = 0.0
@@ -990,6 +1014,7 @@ class PythonInterface:
         self.plane_hit = None                       # where the aircraft is on the taxi bar: a click opens the map
         self.map_options = (None, set())            # (route, the other taxiways its lists gave): named on the map
         self.map_win, self.map_line, self.maps = None, (None, None), {}      # maps: ICAO -> airmap.read(), "loading" or None
+        self.web_map_next = 0.0
         self.read_failed = {}
         self.fbar_geo_now, self.fbar_next = "", 0.0
         self.cfg = {}
@@ -1560,7 +1585,7 @@ class PythonInterface:
 
     def bar_tile_draw(self, win, geo, opacity, warn=False, ask=False):
         win.show(geo, ("tile", opacity, warn, ask, win.is_window_hovered()),
-                 lambda canvas: draw_bar_tile(canvas, opacity, warn, ask))
+                 lambda canvas: draw_bar_tile(canvas, warn, ask))
 
     def fbar_draw(self, windowID, refCon):
         if not self.cfg.get("flight_bar"):          # just closed: nothing to see until the loop hides the window
@@ -1607,13 +1632,60 @@ class PythonInterface:
             st["air"], st["since"] = air, None
         return st["air"]
 
+    @property
+    def flight_phase(self):
+        """The flight bar's turn: in the air, and at departure from the holding point on."""
+        return self.in_air or self.lined_up
+
+    def line_up(self, live):
+        """Past the holding point of the chosen departure runway?  Only from what is already in memory."""
+        own, plan = self.own, self.own.plan
+        if plan and plan.get("kind") == "departure":        # kept: the plan is gone once the holding point is reached
+            if self.hold_end[0] != own.key:
+                net, (x, y) = plan["net"], plan["points"][-1][:2]
+                self.hold_end = (own.key, (net.lat0 + y / net.ky, net.lon0 + x / net.kx))
+        icao = self.side_icao("dep").strip().upper()
+        apt = self.airports.get(icao)
+        if not isinstance(apt, dict):
+            return False
+        side = aptdata.saved_choice(apt, self.sel.get("dep"), "departure")
+        rwy = side.get("rwy") or ""
+        runway = standalone.departure_runway(apt, rwy)
+        if runway is None:
+            return False
+        key = own.key
+        reached = bool(key and key in own.done and key[:2] == ("departure", apt.get("icao")) and key[3] == side.get("rwy"))
+        points = (apt.get("holds") or {}).get(rwy) or ()
+        hold = aptdata.item(points, side.get("hp"))
+        offs = [runway.off_along(h["lat"], h["lon"])[0] for h in ([hold] if hold else points)]
+        hold_m = min(offs) if offs else None
+        if reached and self.hold_end[0] == key:             # where the line ends is where one waits
+            end_m = runway.off_along(*self.hold_end[1])[0]
+            hold_m = end_m if hold is None else min(hold_m, end_m)
+        return standalone.lined_up(self.lined_up, live, self.alone.airborne_seen, runway, hold_m, reached)
+
+    def follow_phase(self, live):
+        """Which bar now; on a change both are redrawn at once."""
+        was = self.flight_phase
+        self.in_air = self.phase(live["on_ground"])
+        try:
+            self.lined_up = False if self.in_air else self.line_up(live)
+        except Exception as exc:                    # noqa - then as before: the flight bar from take-off
+            self.lined_up = False
+            if not getattr(self, "lineup_err_logged", False):
+                self.lineup_err_logged = True
+                print("TarmacSync: line-up not seen:", repr(exc))
+        self.state.show = "flight" if self.flight_phase else "taxi"
+        if was != self.flight_phase:                # both bars change over at once, their maps with them
+            self.bar_next = self.fbar_next = 0.0
+
     def fbar_tick(self, live):
         """Twice a second, with every live position: the flight bar's data from the plan (cached for the draw callback)."""
         now = time.time()
         if now < self.fbar_next:
             return
         self.fbar_next = now + FBAR_S
-        show = bool(self.cfg.get("flight_bar", False)) and self.in_air     # the flight bar: from take-off to touchdown
+        show = bool(self.cfg.get("flight_bar", False)) and self.flight_phase   # from the holding point to touchdown
         if show:
             plan = self.state.plan
             try:
@@ -1767,13 +1839,42 @@ class PythonInterface:
         data = self.airport_map(icao)
         win.weather = self.map_weather(icao)
         win.text = "Reading the airport..." if data == "loading" else "No map of this airport"
+        win.show(data if isinstance(data, dict) else None, *self.map_inputs(t, icao))
+
+    def map_inputs(self, t, icao):
+        """What a map shows of the taxi bar t: (line, taxiways, runway, other taxiways, the one of now, holding points, ours)."""
         rwy = next((str(e.get("label") or "")[4:] for e in (t.get("start") or {}, t.get("end") or {})
                     if str(e.get("label") or "").startswith("RWY ")), "")
-        win.show(data if isinstance(data, dict) else None, self.map_route(t),
-                 tuple(str(g.get("name") or "") for g in t.get("segments") or ()), rwy,
-                 tuple(sorted(self.map_options[1])) if self.map_options[0] == t.get("route_id") else (),
-                 next((str(g.get("name") or "") for g in t.get("segments") or () if is_now(t, g, float(t.get("progress_m") or 0))), ""),
-                 *self.map_holds(t, icao, rwy))
+        return (self.map_route(t), tuple(str(g.get("name") or "") for g in t.get("segments") or ()), rwy,
+                tuple(sorted(self.map_options[1])) if self.map_options[0] == t.get("route_id") else (),
+                next((str(g.get("name") or "") for g in t.get("segments") or () if is_now(t, g, float(t.get("progress_m") or 0))), ""),
+                *self.map_holds(t, icao, rwy))
+
+    def web_map_tick(self, live):
+        """For the map on the /bar page, only while it asks: once a second what it shows is handed to the web server.
+        It does not matter whether the map or the bar in X-Plane is open."""
+        web = self.state.map
+        if not web.wanted():
+            web.publish(None)
+            self.web_map_next = 0.0
+            return
+        now = time.monotonic()
+        if now < self.web_map_next:
+            return
+        t = None
+        if self.state.show != "flight" and live["on_ground"]:
+            t = self.state.taxi or self.bar_taxi or self.waiting_bar(live)
+        icao = ((t or {}).get("icao") or "").strip().upper()
+        data = self.airport_map(icao) if icao else None
+        if not isinstance(data, dict):              # no airport, or still being read: asked again with the next loop
+            web.publish(None)
+            return
+        self.web_map_next = now + 1.0
+        line, names, rwy, options, current, holds, hold = self.map_inputs(t, icao)
+        web.publish({"data": data, "line": line, "names": names, "runway": rwy, "options": options, "current": current,
+                     "holds": holds, "hold": hold, "weather": tuple(self.map_weather(icao)), "imperial": units.imperial(),
+                     "zoom": self.cfg.get("map_zoom") or 0, "font": self.cfg.get("bar_font", BAR_FONT) / float(BAR_FONT),
+                     "opacity": self.cfg.get("bar_opacity", BAR_OPACITY)})
 
     def map_holds(self, t, icao, rwy):
         """(the holding points of the runway you leave from, the one of this route) for the map; none after landing."""
@@ -1984,8 +2085,9 @@ class PythonInterface:
             t = None
         with self.state.lock:
             self.state.taxi = t
-        self.bar_taxi = t if t and self.bar_wanted() and not self.in_air else None   # the taxi bar: on the ground
-        if not t and live and self.bar_wanted() and not self.in_air:    # switched on: always there on the ground
+        gone = self.in_air or (self.lined_up and bool(self.cfg.get("flight_bar", False)))   # never no bar at all
+        self.bar_taxi = t if t and self.bar_wanted() and not gone else None     # the taxi bar: on the ground
+        if not t and live and self.bar_wanted() and not gone:       # switched on: always there on the ground
             try:
                 self.bar_taxi = self.waiting_bar(live)
             except Exception as exc:                # noqa - a calm bar in any case
@@ -2156,7 +2258,7 @@ class PythonInterface:
                 continue
             self.server.daemon_threads = True
             threading.Thread(target=self.server.serve_forever, name="TarmacSync-web", daemon=True).start()
-            print("TarmacSync %s: OBS pages on http://%s:%d/flight and /taxi" % (VERSION, host, self.port()))
+            print("TarmacSync %s: OBS page on http://%s:%d/bar" % (VERSION, host, self.port()))
             break
         self.load_newest_plan()                     # the saved plan at once; a newer one follows
         self.own.root = self.root
@@ -2258,15 +2360,13 @@ class PythonInterface:
             pass
         with self.state.lock:
             self.state.live = live
-        was, self.in_air = self.in_air, self.phase(live["on_ground"])
-        if was != self.in_air:                      # both bars change over at once, their maps with them
-            self.bar_next = self.fbar_next = 0.0
         try:
             if self.own.poll():                     # the planner sent something: on the bar at once
                 self.bar_next = 0.0
         except Exception as exc:                    # noqa - the bar goes on without it
             print("TarmacSync: route planner:", repr(exc))
             self.stop_worker()
+        self.follow_phase(live)
         self.bar_tick(live)
         self.fbar_tick(live)
         try:
@@ -2274,6 +2374,12 @@ class PythonInterface:
         except Exception as exc:                    # noqa - the bar goes on without the map
             print("TarmacSync: map:", repr(exc))
             self.cfg["map_open"] = False
+        try:
+            self.web_map_tick(live)
+        except Exception as exc:                    # noqa - the bars go on without the map on the page
+            self.state.map.publish(None)
+            self.state.map.asked = -webmap.WANTED_S          # tried again at the next request
+            print("TarmacSync: web map:", repr(exc))
         try:
             self.pick_tick()
         except Exception as exc:                    # noqa - the bar goes on without the list
@@ -2311,4 +2417,4 @@ class SettingsView:
         self.status = pi.state.status
         self.sel = pi.sel
         base = "http://%s:%d" % (pi.host(), pi.port())
-        self.obs_urls = (("Flight bar", base + "/flight"), ("Taxi bar", base + "/taxi"))
+        self.obs_urls = (("Bar", base + "/bar"),)

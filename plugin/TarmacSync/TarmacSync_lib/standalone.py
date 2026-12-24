@@ -10,7 +10,9 @@ Without TarmacPilot there is no planned route, so:
   - progress is the straight distance to the end point (the holding point, else the runway threshold, or the stand),
     kept inside the taxiway the aircraft is on when that taxiway is one of the VIA steps.
 Pure logic, no X-Plane calls."""
+import math
 import time
+from typing import NamedTuple
 
 from . import aptdata
 
@@ -20,6 +22,13 @@ ARR_MAX_KT = 40.0           # taxi in starts after the landing below this speed
 STAND_REACHED_M = 20.0      # taxi in ends standing still this close to the stand
 FLYING_KT = 40.0            # off the ground and this fast: we have flown
 TAXI_KT = 11.0              # the usual taxi speed for the time to go (as TarmacPilot's wayfinder)
+RUNWAY_WIDTH_M = 45.0       # an airport read before the width was kept
+ON_RUNWAY_M = 5.0           # this far beside the edge still counts as on the runway
+END_MARGIN_M = 30.0         # ... and this far beyond its ends
+LINE_UP_DEG = 30.0          # lined up: the nose this close to the runway direction
+HOLD_IN_M = 10.0            # past the holding point: this much closer to the centre line than where one waits
+HOLD_OUT_M = 5.0            # back behind it: this much further
+NO_HOLD_M = 50.0            # no holding point known: off the runway this far beside its edge
 
 
 def fmt_clock(seconds, hours=False):
@@ -66,6 +75,69 @@ def _segments(names, total):
         return []
     w = total / len(out)
     return [{"name": n, "from_m": round(i * w, 1), "to_m": round((i + 1) * w, 1)} for i, n in enumerate(out)]
+
+
+class Runway(NamedTuple):
+    """The departure runway: its threshold, the other end (lat, lon) and half its width in metres."""
+    thr: tuple[float, float]
+    other: tuple[float, float]
+    half_m: float
+
+    def off_along(self, lat: float, lon: float) -> tuple[float, float]:
+        """(metres beside the centre line, metres along it from the threshold)."""
+        return aptdata._off_axis(self.thr, self.other, (lat, lon))
+
+    @property
+    def length_m(self) -> float:
+        return math.hypot(*aptdata._m(self.thr[0], self.thr, self.other))
+
+    @property
+    def heading(self) -> float:
+        east, north = aptdata._m(self.thr[0], self.thr, self.other)
+        return math.degrees(math.atan2(east, north)) % 360.0
+
+
+def departure_runway(apt: dict | None, name: str) -> Runway | None:
+    """The runway `name` of an aptdata airport; its other end is the reciprocal name (24 - 06, 18L - 36R)."""
+    digits = name.rstrip("LRC")
+    if not apt or not digits.isdigit():
+        return None
+    side = {"L": "R", "R": "L"}.get(name[len(digits):], name[len(digits):])
+    far = (int(digits) + 17) % 36 + 1
+    ends = {r["name"]: r for r in apt.get("runways") or ()}
+    this = ends.get(name)
+    other = ends.get("%02d%s" % (far, side)) or ends.get("%d%s" % (far, side))
+    if not this or not other:
+        return None
+    return Runway((this["lat"], this["lon"]), (other["lat"], other["lon"]), this.get("width", RUNWAY_WIDTH_M) / 2.0)
+
+
+def lined_up(was: bool, live: dict, flown: bool, runway: Runway | None, hold_m: float | None, hold_reached: bool) -> bool:
+    """Past the holding point of the departure runway, on the ground before the take-off: the flight bar's turn.
+
+    was: the answer of the last time (kept while off the ground, and until the holding point is behind again);
+    flown: we have been in the air; hold_m: metres from the holding point to the centre line, None when not known;
+    hold_reached: our own route has reached its holding point.
+    Without that, only standing on the runway and pointing along it counts: crossing it does not."""
+    if not live.get("on_ground"):
+        return was
+    if flown and not (was and float(live.get("gs_kt") or 0.0) > FLYING_KT):     # a bounce in the take-off run
+        return False
+    if runway is None:
+        return False
+    off, along = runway.off_along(live["lat"], live["lon"])
+    edge = runway.half_m + ON_RUNWAY_M
+    hold = max(edge, hold_m if hold_m is not None else runway.half_m + NO_HOLD_M)
+    if was:
+        return off <= hold + HOLD_OUT_M
+    between = -END_MARGIN_M <= along <= runway.length_m + END_MARGIN_M
+    turn = abs((float(live.get("hdg") or 0.0) - runway.heading + 180.0) % 360.0 - 180.0)
+    if between and off <= edge and turn <= LINE_UP_DEG:
+        return True
+    if not hold_reached:
+        return False
+    near = -200.0 <= along <= runway.length_m + 200.0
+    return near and (off <= edge and between or hold_m is not None and off <= hold_m - HOLD_IN_M)
 
 
 def via_list(text):

@@ -203,6 +203,7 @@ def parse(rows):
 
 def build(stands, runways, nodes, edges):
     ends = {e["name"]: e for r in runways for e in r["ends"]}
+    widths = {e["name"]: r.get("width", 45.0) for r in runways for e in r["ends"]}
     axis = {}                                       # runway end -> (its threshold, the other threshold)
     for r in runways:
         a, b = r["ends"]
@@ -218,7 +219,7 @@ def build(stands, runways, nodes, edges):
             taxi_edges.append([e["name"], a[0], a[1], b[0], b[1]])
     return {
         "stands": [dict(p, name=n) for n, p in sorted(stands.items(), key=lambda kv: _natural(kv[0]))],
-        "runways": [{"name": n, "lat": e["lat"], "lon": e["lon"]} for n, e in sorted(ends.items(), key=lambda kv: _natural(kv[0]))],
+        "runways": [{"name": n, "lat": e["lat"], "lon": e["lon"], "width": widths[n]} for n, e in sorted(ends.items(), key=lambda kv: _natural(kv[0]))],
         "holds": hold_lists,
         "exits": exit_lists,
         "taxiways": sorted({t[0] for t in taxi_edges}, key=_natural),

@@ -430,6 +430,19 @@ def route_names(data, lines, names, runway, options=(), holds=None):
             + [q[1:] for q in sorted(other) if not here(q)])
 
 
+def route_view(data, line, names, runway, options=(), holds=(), hold=""):
+    """What the map shows of a route, here and on the /bar page: (its pieces in metres, where it ends or None,
+    {name: point} of the holding points, [(point, direction of the taxiway)] for their stripes, the names).
+    line = as read_line, holds = ((name, lat, lon), ...), hold = the holding point of this route."""
+    pts = [[data["proj"](*p) for p in part] for part in (line or {}).get("lines") or () if len(part) > 1]
+    end = pts[-1][-1] if pts else None
+    held = {n.upper(): data["proj"](lat, lon) for n, lat, lon in holds}
+    if hold and end and math.dist(held.get(hold.upper(), end), end) < HOLD_OWN_M:
+        held[hold.upper()] = end
+    stripes = [(p, across(data["edges"], n, p)) for n, p in held.items()]
+    return pts, end, held, stripes, route_names(data, pts, names, runway, options, held)
+
+
 RUNWAY_STEPS, RUNWAY_EDGE_PX = 60, 24       # the runway sign: places tried along the runway, room to the edge of the map
 
 
@@ -705,15 +718,10 @@ class MapWindow:
         if data is not None and mark != self.route:
             again = self.route is not None and self.route[:2] == mark[:2]
             self.route, self.key = mark, None
-            pts = [[data["proj"](*p) for p in part] for part in (line or {}).get("lines") or () if len(part) > 1]
-            self.route_lines, self.route_end = Lines(pts), pts[-1][-1] if pts else None
+            pts, self.route_end, self.holds, self.stripes, self.names = route_view(data, line, names, runway, options, holds, hold)
+            self.route_lines = Lines(pts)
             flat = self.route_lines.pieces(0.0)
             self.route_flat = _packed(joined.from_iterable(flat)) if flat else None
-            self.holds = {n.upper(): data["proj"](lat, lon) for n, lat, lon in holds}
-            if hold and self.route_end and math.dist(self.holds.get(hold.upper(), self.route_end), self.route_end) < HOLD_OWN_M:
-                self.holds[hold.upper()] = self.route_end
-            self.stripes = [(p, across(data["edges"], n, p)) for n, p in self.holds.items()]
-            self.names = route_names(data, pts, names, runway, options, self.holds)
             if pts and self.auto and not again:
                 l, t, r, b = xp.getWindowGeometry(self.id)
                 lat, lon, hdg = self.here()
