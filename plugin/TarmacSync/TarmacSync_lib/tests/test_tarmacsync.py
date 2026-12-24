@@ -1129,6 +1129,92 @@ def test_the_sign_of_the_holding_point_stands_at_the_runway():
     assert other == other2                                  # the other signs stay where they were
 
 
+def test_a_short_last_piece_keeps_its_holding_point_sign_to_click() -> None:
+    boxes, texts = [], []
+    im = FakeImgui()
+    im.add_rect_filled = lambda *a, **k: boxes.append(a[:4])
+    t = {"kind": "departure", "icao": "TEST", "total_m": 1000.0, "progress_m": 0.0, "start": {"label": "C8", "sub": "STAND"},
+         "end": {"label": "RWY 24", "sub": "HOLD S4"},
+         "segments": [{"name": "A", "from_m": 0.0, "to_m": 500.0, "change": False}, {"name": "B", "from_m": 500.0, "to_m": 995.0, "change": True},
+                      {"name": "S4", "from_m": 995.0, "to_m": 1000.0, "change": True}]}
+    hits = TS.draw_taxi_bar(im, t, 0)
+    b, s4 = boxes[-4], boxes[-3]                            # the last two are the blue signs of the stand and the runway
+    assert s4[2] - s4[0] > 10 and b[2] <= s4[0]             # its own sign, and the one before it stays clear of it
+    middle = ((s4[0] + s4[2]) / 2, (s4[1] + s4[3]) / 2)
+    assert next(h[4] for h in hits if h[0] <= middle[0] <= h[2] and h[1] <= middle[1] <= h[3]) == 2
+
+
+def test_a_click_beside_the_signs_never_eats_the_next_click_on_a_sign(tmp_path, monkeypatch) -> None:
+    geo = [100, 300, 1100, 182]
+    p, _x, frame, _at = bar_rig(tmp_path, monkeypatch, "bar", geo)
+    p.pick = {"route": "r", "box": 0.0, "name": "A", "hit": (0, 0, 1, 1, 0), "since": time.time(), "state": "list", "own": True}
+    frame((600, 290), False)
+    frame((600, 290), True)                                 # a press on the bar closes the list
+    assert p.pick is None and p.pick_was == ("r", 0.0)
+    frame((600, 290), False)                                # released beside every sign
+    assert p.pick_was is None
+
+
+def test_after_every_choice_the_sign_opens_its_list_again(tmp_path, monkeypatch) -> None:
+    """Through the real drawing and mouse: click the sign, choose, a route with a very short last piece, click again."""
+    geo = [100, 300, 1100, 182]
+    p, x, frame, _at = bar_rig(tmp_path, monkeypatch, "bar", geo)
+    windows = {2: (0, 0, 0, 0)}                             # the list has a window of its own, beside that of the bar
+    bar_get, bar_set = x.getWindowGeometry, x.setWindowGeometry
+    x.getWindowGeometry = lambda wid: windows[wid] if wid in windows else bar_get(wid)
+    x.setWindowGeometry = lambda wid, *g: windows.update({wid: g}) if wid in windows else bar_set(wid, *g)
+    p.pick_win, p.bar_shown = type("Win", (), {"windowID": 2})(), True
+    monkeypatch.setattr(p.own, "ask", lambda *a: None)
+    monkeypatch.setattr(p.own, "answer", lambda n: {"n": n, "state": "list", "hold": True, "options": [{"name": "S5"}]})
+    chosen = []
+    monkeypatch.setattr(p, "settings_act", lambda name, value: chosen.append((name, value)))
+
+    def route(number: int, hold: str) -> None:
+        p.bar_taxi = {"kind": "departure", "icao": "EHAM", "total_m": 1000.0, "t": time.time(), "here": "A", "source": "tarmacsync",
+                      "route_id": "r%d" % number, "end": {"label": "RWY 24", "sub": "HOLD " + hold},
+                      "segments": [{"name": "A", "from_m": 0.0, "to_m": 995.0, "change": True},
+                                   {"name": hold, "from_m": 995.0, "to_m": 1000.0, "change": True}]}
+
+    def click_sign() -> None:
+        frame((0, 0), False)
+        h = next(h for h in p.bar_hits if h[4] == 1)
+        assert h[2] - h[0] >= 30                            # room for its sign, however short the piece is
+        pos = geo[0] + (h[0] + h[2]) / 2, geo[1] - (h[3] - 4)
+        frame(pos, True)
+        frame(pos, False)
+
+    for number, hold in enumerate(("S4", "S5", "S3", "S6")):
+        route(number, hold)
+        click_sign()
+        assert p.pick is not None and p.pick["name"] == hold
+        p.pick_tick()
+        assert p.pick["state"] == "list" and p.pick_shown
+        p.pick_choose("S5")
+        p.pick_tick()
+        assert p.pick is None and not p.pick_shown
+    assert chosen == [("dep.hp", "S5")] * 4
+    route(9, "S7")
+    for is_open in (True, False, True):                     # a second click closes the list, a third opens it again
+        click_sign()
+        assert (p.pick is not None) is is_open
+    monkeypatch.setattr(p, "map_toggle", lambda: None)      # the aircraft closes the list too, and costs no click after it
+    h = p.plane_hit
+    plane = geo[0] + (h[0] + h[2]) / 2, geo[1] - (h[1] + h[3]) / 2
+    frame(plane, True)
+    frame(plane, False)
+    assert p.pick is None
+    click_sign()
+    assert p.pick is not None
+
+
+def test_a_click_while_the_new_route_is_made_is_not_taken_for_closing_the_list(tmp_path) -> None:
+    p = plugin(tmp_path)
+    for state, was in (("list", ("r", 5.0)), ("busy", None)):
+        p.pick, p.pick_was = {"route": "r", "box": 5.0, "state": state}, None
+        p.pick_press()
+        assert p.pick is None and p.pick_was == was
+
+
 def test_only_our_own_line_moves_the_stripes_of_the_holding_point_to_its_end(tmp_path):
     p = plugin(tmp_path)
     wait_airport(p, "TEST")

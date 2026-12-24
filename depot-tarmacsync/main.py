@@ -797,8 +797,13 @@ def draw_taxi_bar(gl, t, gs_kt, extra_m=0.0, opacity=BAR_OPACITY, font=BAR_FONT,
     px = x(prog)
     dl.add_line(x0, ly, x1, ly, c(*BAR_EDGE), 7.0 * s)
     dl.live_line(x0, x1, ly, s, True)     # still to go: solid blue (house style); already taxied: the dashed yellow taxi line
-    for i, g in enumerate(t.get("segments") or []):
+    pieces = t.get("segments") or []
+    hold = str(pieces[-1].get("name") or "") if pieces and t.get("kind") == "departure" else ""
+    sign_x = min(x(pieces[-1]["from_m"]), x1 - max(40 * s, width(hold) + 16 * s)) if hold else x1
+    for i, g in enumerate(pieces):
         ga, gb = x(g["from_m"]), x(g["to_m"])
+        if hold:                                    # the holding point always has its sign just before the runway: when its
+            ga, gb = (sign_x, x1) if i == len(pieces) - 1 else (min(ga, sign_x), min(gb, sign_x))  # piece is short, the one before gives room
         cur = is_now(t, g, prog)
         done = prog >= g["to_m"]
         if i:
@@ -808,7 +813,7 @@ def draw_taxi_bar(gl, t, gs_kt, extra_m=0.0, opacity=BAR_OPACITY, font=BAR_FONT,
         can = bool(name and g.get("change"))
         if can:                                     # the whole piece, so one too short for its name can be clicked too
             hits.append((ga - wx, ly - 12 * s - wy, gb - wx, y1 - wy, i))
-        if not name or gb - ga < max(40 * s, tw + 16 * s):
+        if not name or gb - ga < max(40 * s, tw + 16 * s) - 0.01:
             continue
         m = (ga + gb) / 2.0
         if en[1] == "HOLD " + name and prog < g["to_m"] and g is t["segments"][-1]:
@@ -1497,6 +1502,8 @@ class PythonInterface:
                                  [self.plane_hit] * bool(self.plane_hit) + self.bar_hits if p == "bar" else self.fbar_hits)
         win.clicked = False                         # this press has been seen
         setattr(self, p + "_grab", grab)
+        if grab is None and (not isinstance(action, int) or action in (PLANE, CLEARANCE, SETTINGS)):
+            self.pick_was = None                    # no click on a sign: the next one always opens its list
         if grab is not None:
             self.pick_press()                       # any click on the bar closes the list
             if p == "bar" and self.map_win is not None and not tile:      # the map hangs on the bar while it is dragged or resized
@@ -1781,7 +1788,8 @@ class PythonInterface:
     # -- another taxiway: click it in the taxi bar, pick from the list; TarmacPilot plans the rest of the route again
     def pick_press(self):
         if self.pick:
-            self.pick_was, self.pick = (self.pick["route"], self.pick["box"]), None
+            seen = self.pick["state"] != "busy"     # after a choice the list is hidden: this click opens it, never closes it
+            self.pick_was, self.pick = (self.pick["route"], self.pick["box"]) if seen else None, None
 
     def choice_open(self, what, p):
         """A click on a blue sign of bar p: the list of the other runways, exits or stands.  A second click closes it."""
