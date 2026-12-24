@@ -19,15 +19,12 @@ jobs:
         run: |
           VERSION="${GITHUB_REF_NAME#v}"
           python3 tools/make_install_zip.py "TarmacSync_XPlane_$VERSION.zip"
-          python3 tools/shipped_docs.py "$RUNNER_TEMP/docs/TarmacSync"
-          (cd plugin && zip -r "../TarmacSync_plugin_$VERSION.zip" PI_TarmacSync.py TarmacSync -x '*__pycache__*' -x '*/tests/*')
-          (cd "$RUNNER_TEMP/docs" && zip -r "$GITHUB_WORKSPACE/TarmacSync_plugin_$VERSION.zip" TarmacSync)
 
       - name: Create GitHub release
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ github.ref_name }}
         run: |
-          gh release create "$TAG" TarmacSync.user.js install.html "TarmacSync_XPlane_${TAG#v}.zip" "TarmacSync_plugin_${TAG#v}.zip" Documentation/TarmacSync_Guide.pdf \
+          gh release create "$TAG" TarmacSync.user.js install.html "TarmacSync_XPlane_${TAG#v}.zip" Documentation/TarmacSync_Guide.pdf \
             --title "TarmacSync $TAG" \
             --notes-file ".github/release-notes/$TAG.md"

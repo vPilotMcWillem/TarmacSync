@@ -98,8 +98,7 @@
   },
   "release_assets": [
     "TarmacSync.user.js",
-    "install.html",
-    "TarmacSync_plugin.zip"
+    "install.html"
   ],
   "build": [
     [
