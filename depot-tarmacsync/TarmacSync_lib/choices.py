@@ -1,0 +1,125 @@
+"""What the pilot can choose in the bars themselves: the runways with the best wind first, and the stands in a grid.
+
+No X-Plane calls: the plugin asks for the rows, draws them on a canvas and says which one the mouse is on."""
+import math
+from typing import Any, NamedTuple
+
+from . import airmap, barcanvas
+
+Row = dict[str, Any]
+Box = tuple[float, float, float, float]
+
+CHAR_PX = 7.0                       # one letter at scale 1 (the letters are all as wide)
+GRID_LETTERS, GRID_COLUMNS = 84, 10  # a grid of stands is at most this wide
+GRID_ROWS = 14                      # and this high; the rest comes with the mouse wheel
+
+
+def wind_of(text: str | None) -> tuple[float, float] | None:
+    """(from where in true degrees, knots) of "230/15G25"; None without a report, with calm or with variable wind."""
+    direction, _, speed = str(text or "").partition("/")
+    if not direction.isdigit():
+        return None
+    return float(direction), float(speed.partition("G")[0])
+
+
+def heading(name: str, ends: dict[str, Row]) -> float | None:
+    """The true heading of a runway, from its two ends; without the other end from its number."""
+    here, there = ends.get(name), ends.get(airmap.other_end(name))
+    if here and there:
+        north = there["lat"] - here["lat"]
+        east = (there["lon"] - here["lon"]) * math.cos(math.radians(here["lat"]))
+        if north or east:
+            return math.degrees(math.atan2(east, north)) % 360.0
+    number = name.rstrip("LRC")
+    return float(number) * 10.0 if number.isdigit() else None
+
+
+def runway_rows(airport: Row, wind: str | None) -> list[Row]:
+    """All runways; with a wind report the most headwind first and the wind along and across each of them."""
+    ends = {str(r["name"]): r for r in airport.get("runways") or ()}
+    blows = wind_of(wind)
+    rows: list[tuple[int, Row]] = []
+    for name in ends:
+        axis = heading(name, ends)
+        if blows is None or axis is None:
+            rows.append((0, {"name": name}))
+            continue
+        angle = math.radians(blows[0] - axis)
+        along, across = round(blows[1] * math.cos(angle)), abs(round(blows[1] * math.sin(angle)))
+        rows.append((along, {"name": name, "middle": "%s %d kt" % ("tailwind" if along < 0 else "headwind", abs(along)),
+                             "end": "crosswind %d kt" % across if across else ""}))
+    return [row for _along, row in sorted(rows, key=lambda r: -r[0])]       # the same wind: the order of the airport
+
+
+def runway_title(icao: str, wind: str | None) -> str:
+    """The line above the runways: with which wind they are sorted."""
+    return "RWY %s - %s:" % (icao, "wind " + wind.lower() if wind == "CALM" else "wind " + wind if wind else "no wind report")
+
+
+class Grid(NamedTuple):
+    """The stands in rows and columns, and which part of them shows."""
+
+    names: tuple[str, ...]
+    labels: tuple[str, ...]
+    columns: int
+    rows: int                       # that show
+    all_rows: int
+    cell: float                     # the width of one, in pixels
+
+    def first(self, scroll: int) -> int:
+        """The first row that shows, never past the end."""
+        return max(0, min(scroll, self.all_rows - self.rows))
+
+    def size(self, row: float, pad: float) -> tuple[int, int]:
+        """Width and height of the list, with one row for its title."""
+        return int(self.columns * self.cell + 2 * pad + 8), int(row * (1 + self.rows) + 2 * pad)
+
+
+def stand_labels(names: list[str]) -> list[str]:
+    """Only the numbers, as on the map; the whole name where two stands would look the same."""
+    short = [airmap.stand_number(n) for n in names]
+    return [s if short.count(s) == 1 and any(ch.isdigit() for ch in s) else n[:14] for s, n in zip(short, names)]
+
+
+def grid(airport: Row, scale: float, room: int = GRID_ROWS) -> Grid:
+    """All stands of the airport, for a list with letters of this scale and at most room rows."""
+    names = [str(s["name"]) for s in airport.get("stands") or ()]
+    labels = stand_labels(names)
+    letters = max((len(x) for x in labels), default=1) + 2
+    columns = max(1, min(GRID_COLUMNS, GRID_LETTERS // letters, len(names) or 1))
+    all_rows = -(-len(names) // columns)
+    return Grid(tuple(names), tuple(labels), columns, max(1, min(room, GRID_ROWS, all_rows)), all_rows, letters * CHAR_PX * scale)
+
+
+def cell_at(g: Grid, scroll: int, x: float, y: float, row: float, pad: float) -> int | None:
+    """The number of the stand at x, y from the top left corner of the list, or None."""
+    column, line = math.floor((x - pad) / g.cell), math.floor((y - pad) / row) - 1
+    if not (0 <= column < g.columns and 0 <= line < g.rows):
+        return None
+    number = (g.first(scroll) + line) * g.columns + column
+    return number if number < len(g.names) else None
+
+
+def draw_grid(canvas: Any, g: Grid, title: str, now: str, scroll: int, over: int | None, scale: float, row: float, pad: float) -> None:
+    """The stands: the one of now yellow, the one under the mouse lit up, and at the right how far the list is scrolled."""
+    w, h = canvas.get_window_size()
+    canvas.add_rect_filled(0, 0, w, h, barcanvas.NAVY[:3] + (0.97,), 8.0)
+    canvas.add_rect(0, 0, w, h, barcanvas.BLUE, 8.0, 0, 1.5)
+    canvas.set_window_font_scale(scale)
+
+    def text(x: float, y: float, words: str, colour: tuple[float, ...]) -> None:
+        canvas.set_cursor_screen_pos((x, y))
+        canvas.text_colored(words, *colour)
+
+    text(pad + 4, pad + 4, title, barcanvas.GREY)
+    first = g.first(scroll)
+    for number in range(first * g.columns, min(len(g.names), (first + g.rows) * g.columns)):
+        x = pad + (number % g.columns) * g.cell
+        y = pad + row * (number // g.columns - first + 1)
+        if number == over:
+            canvas.add_rect_filled(x, y, x + g.cell, y + row, barcanvas.SLATE, 5.0)
+        text(x + CHAR_PX * scale, y + 4, g.labels[number], barcanvas.YELLOW if g.names[number] == now else barcanvas.INK)
+    if g.all_rows > g.rows:
+        top, high = pad + row, row * g.rows
+        canvas.add_rect_filled(w - 8, top + high * first / g.all_rows, w - 4, top + high * (first + g.rows) / g.all_rows, barcanvas.SLATE, 2.0)
+    canvas.set_window_font_scale(1.0)

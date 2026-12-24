@@ -67,6 +67,10 @@ The taxi bar shows your way from the gate to the runway, and after landing from 
 **What the map shows**
 
 - Your route in blue, your runway in a blue sign, and the names of the taxiways on your way.
+- **Click a blue sign to choose:** the runway sign lists all runways, best wind first; the stand sign lists the stands that suit your aircraft (its size class A to F, and airline or general aviation).
+
+![Choose a runway or a stand in the taxi bar](Screenshots/TarmacSync_Choose_Runway_Stand.png)
+
 - Every holding point of your runway with **two small red stripes** and its name.
 - The stand numbers of your terminal when you zoom in: mouse wheel, or **[+]** and **[-]**.
 - The real weather of the airport at the bottom: QNH, temperature and wind.
@@ -109,7 +113,7 @@ If no real flight matches, TarmacSync falls back to a reverse-direction parity g
 
 ### In X-Plane
 
-**Plugins → TarmacSync → Settings...**: your SimBrief Pilot ID, metric or imperial units, TarmacPilot on or off, real traffic, the taxi bar and the flight bar on or off, their opacity and text size, and the runway, holding point or exit, stand and VIA when you want something else than TarmacSync plans. Drag a bar to move it; its bottom right corner resizes it. At its top left, **x** closes the bar (switch it on again in the settings). Click the TarmacSync icon to make the bar a small square; click the square to open the bar again. Click the aircraft in the taxi bar to open or close the map.
+**Plugins → TarmacSync → Settings...**: your SimBrief Pilot ID, metric or imperial units, TarmacPilot on or off, real traffic, the taxi bar and the flight bar on or off, and their opacity and text size. Click a blue sign in the bars to choose another runway (best wind first), exit or stand. Drag a bar to move it; its bottom right corner resizes it. At its top left, **x** closes the bar (switch it on again in the settings). Click the TarmacSync icon to make the bar a small square; click the square to open the bar again. Click the aircraft in the taxi bar to open or close the map.
 
 ## Updates
 
@@ -133,7 +137,7 @@ Found a bug or have an idea? [Open an issue](https://github.com/vPilotMcWillem/T
 
 ## What changed
 
-- **Plugin 1.2.12:** TarmacSync plans the taxi route itself: taxi bar, map and blue line without TarmacPilot, also at the gate. The runways come from your SimBrief plan. Its route goes with the real taxi traffic (VATSIM or IVAO, else the live traffic map, else LiveTraffic). The bar is always there on the ground and says what is missing. A click on the holding point lists the other holding points. QNH, temperature and wind under the map, metric or imperial units. With TarmacPilot: a CLEARANCE button in the bar.
+- **Plugin 1.2.12:** TarmacSync plans the taxi route itself: taxi bar, map and blue line without TarmacPilot, also at the gate. The runways come from your SimBrief plan. Its route goes with the real taxi traffic (VATSIM or IVAO, else the live traffic map, else LiveTraffic). The bar is always there on the ground and says what is missing. A click on the holding point lists the other holding points. QNH, temperature and wind under the map, metric or imperial units. With TarmacPilot: a CLEARANCE button in the bar. The runway and the stand are blue signs in the bars: a click lists all runways, best wind first, or the stands that suit your aircraft. Departure and Arrival are no longer in the settings.
 - **Plugin 1.2.11:** a warning icon in the taxi bar while you are parked on another stand than your SimBrief plan says. The plan is read at once when you load an airport or an aircraft. No real arrival gate? Then a stand of your own scenery that fits your aircraft and airline.
 - **Plugin 1.2.10:** the text on the map grows along with the taxi bar, its text size setting and zooming in. The aircraft on the map is the one of the bar.
 - **Plugin 1.2.9:** click the aircraft in the taxi bar and the map of the airport unfolds, as wide as the bar, with your route, the names of its taxiways, the runway and the stand numbers. The top row of the bar keeps the letter size of the other rows.

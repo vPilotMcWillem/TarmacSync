@@ -30,7 +30,7 @@ try:
 except ImportError:                                 # outside X-Plane (tests)
     xp = None
 
-from .TarmacSync_lib import airmap, aptdata, barcanvas, glui, ownroute, standalone, settings_ui, units, weather
+from .TarmacSync_lib import airmap, aptdata, barcanvas, choices, glui, ownroute, standalone, settings_ui, units, weather
 from .TarmacSync_lib.route import gearlayout, localtraffic, presence, trafficsource
 from .TarmacSync_lib.route.config import FLOW_FOLLOW_MIN_PIECES
 
@@ -249,6 +249,8 @@ AIRCRAFT_R = 17                     # half its length on the bar (BAR_H = 1:1)
 PLANE = -1                          # the number of the aircraft among the things to click; taxiways count from 0
 CLEARANCE = -2                      # the CLEARANCE button
 SETTINGS = -3                       # the line of the waiting bar that says what is missing: a click opens the settings
+RUNWAY, STAND, EXIT = -4, -5, -6     # the blue signs of the runway, the stand and the exit: a click lists the others
+CHOICE = {RUNWAY: "rwy", STAND: "stand", EXIT: "exit"}
 
 
 def on_bar_grip(mouse, geo):
@@ -358,9 +360,11 @@ def bar_frame(gl, opacity, font, warn=False):
     ipad = (h - isz) / 2.0
     kx, ky, ksz = bar_controls(h)["icon"]           # below the x
     (draw_warning_icon if warn else draw_sync_icon)(dl, c, wx + kx, wy + ky, ksz)
-    by = "by TarmacXP"                              # small, vertical along the right edge, turned clockwise
+    by = "byTarmacXP"                               # vertical along the right edge, turned clockwise, from the top: the yellow stripes stay free
     th = gl.calc_text_size("A")[1] * fs           # one text size for all text in the bars: fs
-    if not dl.text_turned(wx + w - ipad - th / 2.0, wy + h / 2.0, by, c(*BAR_GREY), fs):
+    room = h - 12 * s - BAR_GRIP_PX - 2
+    k = max(0.3, min(1.0, room / max(1.0, width(by))))
+    if not dl.text_turned(wx + w - ipad - th / 2.0, wy + 12 * s + width(by, k) / 2.0, by, c(*BAR_GREY), fs * k):
         text(wx + w - ipad - width(by), wy + h - ipad - th, by, BAR_GREY)     # fallback: flat in the corner
     lx = wx + ipad + isz + 10 * s                   # the room stays symmetric, so the progress bar stays in the middle
     rx = wx + w - ipad - isz - 10 * s
@@ -406,6 +410,22 @@ def bar_tile_geo(geo, bounds):
     return bar_on_screen((l, t, l + BAR_TILE, t - BAR_TILE), bounds)
 
 
+def draw_sign(gl, dl, c, text, x, mid, w, high, s, label, bold=False, can=False, over=False, k=1.0):
+    """A blue sign with yellow letters, x = its left side, mid = halfway its height, w = with its two edges.  One that can be
+    clicked has a light edge, under the mouse it lights up.  Returns its box."""
+    box = (x, mid - high * k / 2.0 - 4 * s, x + w, mid + high * k / 2.0 + 4 * s)
+    dl.add_rect_filled(*box, c(*(BAR_BLUE if can and over else BAR_SIGN_BLUE)), 5.0 * s)
+    if can:
+        dl.add_rect(*box, c(*BAR_BLUE), 5.0 * s, 0, max(1.0, 2.0 * s))
+    gl.bold = bold
+    text(x + SIGN_EDGE * s, mid - high * k / 2.0, label, BAR_YELLOW, k)
+    gl.bold = False
+    return box
+
+
+SIGN_EDGE = 7                       # room beside the letters of a blue sign (BAR_H = 1:1)
+
+
 def flight_fraction(togo_nm, total_nm):
     """Flown part of the flight, 0..1 (1 - togo / total); 0 when the plan has no length."""
     try:
@@ -425,9 +445,10 @@ def _nm_text(v):                                    # as common.js nm
     return "-" if v is None else ("%d nm" % round(v) if v >= 100 else "%.1f nm" % v)
 
 
-def flight_bar_data(plan, live, prog):
+def flight_bar_data(plan, live, prog, arr=None):
     """What the flight bar shows, as the OBS flight page: None without a plan, else origin, destination, the fields
-    (label, value; empty ones left out) and the flown fraction. Built once a second, never in the draw callback."""
+    (label, value; empty ones left out) and the flown fraction. arr = the runway, exit and stand chosen for the arrival, when its
+    airport is known: these are signs to click ("signs").  Built once a second, never in the draw callback."""
     if not plan:
         return None
     gate = lambda g, t: ("T%s - " % t if t else "") + str(g)
@@ -443,7 +464,15 @@ def flight_bar_data(plan, live, prog):
     total = plan.get("total_nm")
     togo = prog["togo_nm"] if prog else total
     fields.append(("TO GO", _nm_text(togo)))
-    return {"origin": plan.get("origin") or "", "destination": plan.get("destination") or "", "fields": fields,
+    signs = {}
+    if arr is not None:
+        fields = [f for f in fields if f[0] != "ARR GATE"]
+        for lab, number, val in (("ARR RWY", RUNWAY, arr.get("rwy") or "-"), ("EXIT", EXIT, arr.get("exit") or "auto"),
+                                 ("STAND", STAND, airmap.stand_number(arr["stand"]) if arr.get("stand") else "-")):
+            if number != EXIT or arr.get("rwy"):
+                fields.append((lab, val))
+                signs[lab] = number
+    return {"signs": signs, "origin": plan.get("origin") or "", "destination": plan.get("destination") or "", "fields": fields,
             "frac": flight_fraction(togo, total) if prog else 0.0}
 
 
@@ -458,7 +487,7 @@ def flight_ahead(d, now, paused):
 def draw_flight_bar(gl, d, opacity=BAR_OPACITY, font=BAR_FONT, over=None, frac=None):
     """The flight bar: the fields in a row, below it the progress bar origin > destination with the aircraft on it.
     d = flight_bar_data() or None (then: No flight plan). Draws from cached data only.
-    Returns the aircraft as (x0, y0, x1, y1, PLANE) from the top left corner, as the taxi bar: a click opens the map;
+    Returns the signs to click and last the aircraft as (x0, y0, x1, y1, number) from the top left corner, as the taxi bar;
     over = what is under the mouse."""
     dl, c, wx, wy, w, h, s, fs, text, width, lx, rx = bar_frame(gl, opacity, font)
     if not d:
@@ -467,8 +496,9 @@ def draw_flight_bar(gl, d, opacity=BAR_OPACITY, font=BAR_FONT, over=None, frac=N
         return []
     top = wy + 10 * s
     fields = list(d["fields"])
-    drop = ("AIRCRAFT", "CALLSIGN", "DEP GATE", "ARR GATE", "GS", "ALT")       # what goes first when the bar is narrow
-    full = lambda fl: sum(width(lab + " ") + width(val + "   ") for lab, val in fl)
+    drop = ("AIRCRAFT", "CALLSIGN", "DEP GATE", "ARR GATE", "GS", "ALT", "EXIT", "TO GO")       # what goes first when the bar is narrow
+    signs, hits, th = d.get("signs") or {}, [], gl.calc_text_size("A")[1] * fs
+    full = lambda fl: sum(width(lab + " ") + width(val + "   ") + (2 * SIGN_EDGE * s if lab in signs else 0) for lab, val in fl)
     for lab in drop:
         if full(fields) <= rx - lx:
             break
@@ -477,11 +507,15 @@ def draw_flight_bar(gl, d, opacity=BAR_OPACITY, font=BAR_FONT, over=None, frac=N
     for lab, val in fields:
         text(xx, top, lab + " ", BAR_GREY)
         xx += width(lab + " ")
+        if lab in signs:
+            box = draw_sign(gl, dl, c, text, xx, top + th / 2.0, width(val) + 2 * SIGN_EDGE * s, th, s, val, lab == "STAND", True, over == signs[lab])
+            hits.append((box[0] - wx, box[1] - wy, box[2] - wx, box[3] - wy, signs[lab]))
+            xx += width(val + "   ") + 2 * SIGN_EDGE * s
+            continue
         text(xx, top, val, BAR_YELLOW if lab == "ARR GATE" else (BAR_BLUE if lab == "CALLSIGN" else BAR_INK))
         xx += width(val + "   ")
     ly = wy + 82 * s
     o, dst = d["origin"], d["destination"]
-    th = gl.calc_text_size("A")[1] * fs
     x0, x1 = lx + width(o) + 14 * s, rx - width(dst) - 14 * s
     if x1 - x0 < 20 * s:
         x0, x1 = lx + 40 * s, rx - 40 * s
@@ -494,7 +528,7 @@ def draw_flight_bar(gl, d, opacity=BAR_OPACITY, font=BAR_FONT, over=None, frac=N
     text(x1 + 14 * s, ly - th / 2.0, dst, BAR_INK)
     r = AIRCRAFT_R * s
     dl.live_plane(x0, x1, ly, r, over == PLANE)
-    return [(px - r - wx, ly - r - wy, px + r - wx, ly + r - wy, PLANE)]
+    return hits + [(px - r - wx, ly - r - wy, px + r - wx, ly + r - wy, PLANE)]
 
 
 def bar_mouse(gl, wid, grab, tile=False, hits=()):
@@ -539,12 +573,14 @@ PICK_TEXT_S, PICK_WAIT_S = 4.0, 30.0                         # a message stays t
 def pick_rows(pick):
     """[(name, how much longer, runways it crosses)] of an open list; no rows while there is only a message."""
     def middle(o):
+        if "middle" in o:                       # a runway: the wind along it
+            return o["middle"]
         if "left" in o:                         # a holding point: the runway left from there
             return units.runway_left(o["left"])
         if "ahead" in o:                        # an exit: how far ahead it is
             return units.distance(o["ahead"])
         return str(units.extra(o.get("extra")) or "")
-    return [(str(o.get("name") or ""), middle(o), "crosses " + " ".join(o["crosses"]) if o.get("crosses") else "")
+    return [(str(o.get("name") or ""), middle(o), o.get("end") or ("crosses " + " ".join(o["crosses"]) if o.get("crosses") else ""))
             for o in pick.get("options") or ()] if pick.get("state") == "list" else []
 
 
@@ -556,10 +592,12 @@ def pick_head(pick):
 
 def pick_geo(pick, bar, hit, bounds):
     """Where the list goes (left, top, right, bottom): at its taxiway, below the bar, or above it when there is no room."""
-    rows = pick_rows(pick)
+    rows, stands = pick_rows(pick), pick.get("grid")
     longest = max([len(pick_head(pick))] + [len(name) + len(extra) + len(cross) + 6 for name, extra, cross in rows])
     w = int(pick.get("width") or longest * 7 * PICK_SCALE + 2 * PICK_PAD + 12)       # measured when it was drawn
     h = int(PICK_ROW * (1 + len(rows)) + 2 * PICK_PAD)
+    if stands:
+        w, h = stands.size(PICK_ROW, PICK_PAD)
     left = int(bar[0] + (hit[0] + hit[2]) / 2.0 - w / 2.0)
     top = bar[3] - 4 if bar[3] - 4 - h >= bounds[3] else bar[1] + 4 + h
     return bar_on_screen((left, top, left + w, top - h), bounds)
@@ -569,6 +607,8 @@ def pick_row_at(pick, mouse, geo):
     """The number of the row under the mouse, or None."""
     if not (geo[0] <= mouse[0] <= geo[2] and geo[3] <= mouse[1] <= geo[1]):
         return None
+    if pick.get("grid"):
+        return choices.cell_at(pick["grid"], pick["scroll"], mouse[0] - geo[0], geo[1] - mouse[1], PICK_ROW, PICK_PAD)
     row = int((geo[1] - mouse[1] - PICK_PAD) // PICK_ROW) - 1
     return row if 0 <= row < len(pick_rows(pick)) else None
 
@@ -597,10 +637,10 @@ def draw_pick(gl, pick, over):
         y += PICK_ROW
         if i == over:
             dl.add_rect_filled(wx + 4, y - 4, wx + w - 4, y - 4 + PICK_ROW, c(*BAR_SLATE), 5.0)
-        text(x, y, name, BAR_INK)
+        text(x, y, name, BAR_YELLOW if name == pick.get("now") else BAR_INK)
         text(x2, y, extra, BAR_GREY)
         if cross:
-            text(x3, y, cross, BAR_YELLOW)
+            text(x3, y, cross, BAR_GREY if cross.startswith("crosswind") else BAR_YELLOW)
     gl.set_window_font_scale(1.0)
 
 
@@ -620,10 +660,10 @@ def taxi_shown(t, extra_m, gs_kt):
     """What the taxi bar writes and colours now (its picture is made again only when this changes), and how far along the
     line the aircraft is (0..1)."""
     if "waiting" in t:
-        return repr([t.get(k) for k in ("waiting", "icao", "stand", "wrong_stand")]), 0.0
+        return repr([t.get(k) for k in ("waiting", "icao", "stand", "rwy", "ask", "kind", "wrong_stand")]), 0.0
     total = float(t["total_m"])
     prog = min(total, float(t.get("progress_m") or 0) + extra_m)
-    said = repr([t.get(k) for k in ("kind", "icao", "start", "end", "wrong_stand", "bare", "times", "clearance", "total_m")])
+    said = repr([t.get(k) for k in ("kind", "icao", "start", "end", "wrong_stand", "bare", "times", "clearance", "total_m", "choose")])
     pieces = tuple((g.get("name"), g["from_m"], g["to_m"], bool(g.get("change")), is_now(t, g, prog), prog >= g["to_m"])
                    for g in t.get("segments") or ())
     far = () if t.get("bare") else (metres(total - prog), metres(prog), gs_kt)
@@ -632,7 +672,8 @@ def taxi_shown(t, extra_m, gs_kt):
 
 def draw_waiting_bar(gl, t, opacity, font, over):
     """The taxi bar while there is no route yet: the same size and place, the airport and stand when known, the aircraft
-    (a click opens the map) and one line that says what is missing (a click opens the settings)."""
+    (a click opens the map) and one line that says what is missing (a click opens the list, or the settings).  The runway to
+    leave from and the stand to go to are signs to click."""
     dl, c, wx, wy, w, h, s, fs, text, width, lx, rx = bar_frame(gl, opacity, font, bool(t.get("wrong_stand")))
     line_h = gl.calc_text_size("A")[1] * fs
     pad = 12 * s
@@ -641,13 +682,24 @@ def draw_waiting_bar(gl, t, opacity, font, over):
     ly = (top + line_h + y0) / 2.0
     head = "TAXI" + (" - " + t["icao"] if t.get("icao") else "")
     wrong = t.get("wrong_stand")
-    stand = "STAND " + (wrong[0] if wrong else t["stand"]) if wrong or t.get("stand") else ""
-    if wrong:
-        stand += " - PLAN " + wrong[1]
-    k = max(0.3, min(1.0, (rx - lx - 24 * s) / max(1.0, width(head) + width(stand))))      # never 0: the window can still be the small square
+    edges, hits = 2 * SIGN_EDGE * s, []
+    stand = airmap.stand_number(wrong[0] if wrong else t["stand"]) if wrong or t.get("stand") else ""
+    rwy = "RWY " + t["rwy"] if t.get("rwy") else ""
+    plan = " PLAN " + wrong[1] if wrong else ""
+    parts = [(rwy, RUNWAY, True), ("  STAND " if stand else "", None, False), (stand, STAND, True), (plan, None, False)]
+    k = max(0.3, min(1.0, (rx - lx - 24 * s - 2 * edges) / max(1.0, width(head + "".join(p[0] for p in parts)))))      # never 0: the window can still be the small square
     text(lx, top, head, BAR_GREY, k)
-    if stand:
-        text(rx - width(stand, k), top, stand, BAR_RED if wrong else BAR_INK, k)
+    xx = rx - sum(width(p[0], k) + (edges if p[1] else 0) for p in parts if p[0])
+    for words, number, can in parts:
+        if words and number:
+            wide = width(words, k) + edges
+            box = draw_sign(gl, dl, c, text, xx, top + line_h * k / 2.0, wide, line_h, s, words, number == STAND, can, over == number, k)
+            if can:
+                hits.append((box[0] - wx, box[1] - wy, box[2] - wx, box[3] - wy, number))
+            xx += wide
+        elif words:
+            text(xx, top, words, BAR_RED if words == plan else BAR_GREY, k)
+            xx += width(words, k)
     mid = (lx + rx) / 2.0
     r = AIRCRAFT_R * s
     dl.add_line(lx, ly, mid - r * 1.6, ly, c(*BAR_EDGE), 7.0 * s)
@@ -659,10 +711,11 @@ def draw_waiting_bar(gl, t, opacity, font, over):
     k = max(0.3, min(1.0, (rx - lx - 16 * s) / max(1.0, width(say))))
     half = width(say, k) / 2.0 + 8 * s
     box = (mid - half, y0, mid + half, y1)
-    dl.add_rect_filled(*box, c(*(BAR_SLATE if over == SETTINGS else BAR_DARK)), 5.0 * s)
+    ask = t.get("ask") or SETTINGS
+    dl.add_rect_filled(*box, c(*(BAR_SLATE if over == ask else BAR_DARK)), 5.0 * s)
     dl.add_rect(*box, c(*BAR_BLUE), 5.0 * s, 0, max(1.0, 2.0 * s))
     text(mid - half + 8 * s, y0 + 4 * s + line_h * (1.0 - k) / 2.0, say, BAR_INK, k)
-    return [(box[0] - wx, box[1] - wy, box[2] - wx, box[3] - wy, SETTINGS),
+    return hits + [(box[0] - wx, box[1] - wy, box[2] - wx, box[3] - wy, ask),
             (mid - r - wx, ly - r - wy, mid + r - wx, ly + r - wy, PLANE)]
 
 
@@ -686,6 +739,9 @@ def draw_taxi_bar(gl, t, gs_kt, extra_m=0.0, opacity=BAR_OPACITY, font=BAR_FONT,
     wrong = t.get("wrong_stand")                    # (the stand the aircraft is on, the stand of the SimBrief plan)
     if wrong:
         st = [wrong[0], "PLAN " + wrong[1]]
+    stands = [bool(e[0]) and not e[0].startswith("RWY ") for e in (st, en)]
+    for e, is_stand in zip((st, en), stands):       # only the number, as on the map
+        e[0] = airmap.stand_number(e[0]) if is_stand else e[0]
     # three rows with the same margin above and below: the data | the progress bar | the taxiway names
     line_h = gl.calc_text_size("A")[1] * fs
     pad = 12 * s
@@ -693,8 +749,8 @@ def draw_taxi_bar(gl, t, gs_kt, extra_m=0.0, opacity=BAR_OPACITY, font=BAR_FONT,
     y0 = y1 - line_h - 8 * s                        # the boxes of the taxiway names
     ly = (top + line_h + y0) / 2.0                  # the progress bar halfway between the two rows of text
     # two margins: lx and rx. The labels of the line stand on them, so does the data row; the line itself stays in the middle
-    edge = 7 * s                                    # of the blue sign round the runway
-    side = max(width(q) + (2 * edge if q.startswith("RWY ") else 0) for q in st + en) + 24 * s
+    edges = 2 * SIGN_EDGE * s                       # of the blue signs round the runway and the stand
+    side = max(width(q) + (edges if i == 0 else 0) for e in (st, en) for i, q in enumerate(e)) + 24 * s
     x0, x1 = lx + side, rx - side
     # the data on one line and in one letter size: left | chrono, time to go, arrival in the middle | right
     bare = t.get("bare")                            # only the clearance: no route, no distances
@@ -762,11 +818,12 @@ def draw_taxi_bar(gl, t, gs_kt, extra_m=0.0, opacity=BAR_OPACITY, font=BAR_FONT,
     dl.add_circle_filled(x0, ly, 9 * s, c(*BAR_YELLOW))
     dl.add_circle_filled(x1, ly, 9 * s, c(*BAR_YELLOW))
     for (lab, sub), right_align in ((st, False), (en, True)):       # on the margins, sub text on the row of the taxiway names
-        runway = lab.startswith("RWY ")                             # a blue sign with yellow letters
-        bx = rx - width(lab) - (2 * edge if runway else 0) if right_align else lx
-        if runway:
-            dl.add_rect_filled(bx, ly - line_h / 2.0 - 4 * s, bx + width(lab) + 2 * edge, ly + line_h / 2.0 + 4 * s, c(*BAR_SIGN_BLUE), 5.0 * s)
-        text(bx + (edge if runway else 0), ly - line_h / 2.0, lab, BAR_YELLOW if runway else BAR_INK)
+        if lab:                                                     # a blue sign: the stands, and the runway to leave from, can be chosen
+            number = STAND if stands[right_align] else RUNWAY
+            wide, can = width(lab) + edges, bool(t.get("choose")) and (number == STAND or right_align)
+            box = draw_sign(gl, dl, c, text, rx - wide if right_align else lx, ly, wide, line_h, s, lab, number == STAND, can, can and over == number)
+            if can:
+                hits.append((box[0] - wx, box[1] - wy, box[2] - wx, box[3] - wy, number))
         text(rx - width(sub) if right_align else lx, y0 + 4 * s, sub, BAR_RED if wrong and not right_align else BAR_GREY)
     r = AIRCRAFT_R * s
     dl.live_plane(x0, x1, ly, r, over == PLANE)
@@ -921,6 +978,7 @@ class PythonInterface:
         self.bar_geo_now = ""
         self.bar_next = 0.0
         self.fbar_win, self.fbar_data, self.fbar_shown, self.fbar_grab = None, None, False, None
+        self.fbar_hits = []                         # the signs in the flight bar
         self.bar_hits, self.pick, self.pick_was, self.pick_n = [], None, None, 0      # the list of other taxiways
         self.pick_win, self.pick_shown = None, False
         self.plane_hit = None                       # where the aircraft is on the taxi bar: a click opens the map
@@ -1026,6 +1084,7 @@ class PythonInterface:
         if here and not flown:
             found = aptdata.stands_here(apt, live["lat"], live["lon"], live.get("hdg") or 0.0)
             stand = self.own.stand or (found[0][1] if found else None)
+        ask = None                                  # what a click on the line lists; None: it opens the settings
         if not icao:
             say = "No flight plan yet"
         elif apt == "loading":
@@ -1035,15 +1094,17 @@ class PythonInterface:
         elif not here:
             say = "Not at %s" % icao if self.state.plan else "No flight plan yet"
         elif not (stand if flown else rwy):
-            say = ("Choose a stand in the settings" if flown else
-                   "Choose a runway in the settings" if self.state.plan else "No flight plan yet")
+            known = self.state.plan or (self.sel.get(side) or {}).get("icao")
+            say = "Choose a stand" if flown else "Choose a runway" if known else "No flight plan yet"
+            ask = (STAND if flown else RUNWAY) if flown or known else None
         elif self.own.key in self.own.done:
             say = "At stand %s" % stand if flown else "At the holding point of RWY %s" % rwy
         elif self.own.failed:
             say = "No taxi route from here"
         else:
             say = "Planning the route..."
-        bar = {"waiting": say, "icao": icao, "stand": stand or "", "kind": mode}
+        bar = {"waiting": say, "icao": icao, "stand": stand or "", "kind": mode, "ask": ask,
+               "rwy": rwy if here and not flown else ""}
         wrong = None if flown else self.stand_check(live)
         if wrong:
             bar["wrong_stand"] = wrong
@@ -1270,6 +1331,9 @@ class PythonInterface:
         if not isinstance(apt, dict):
             return None
         self.on_stand = bool(aptdata.stands_here(apt, live["lat"], live["lon"], live["hdg"]))
+        dep = self.sel.get("dep") or {}
+        if dep.get("gate_chosen"):                  # the pilot chose the gate in the bar
+            return aptdata.wrong_stand(apt, dep.get("gate"), live["lat"], live["lon"], live["hdg"])
         return None if plan.get("dep_picked") else aptdata.wrong_stand(apt, plan.get("dep_gate"), live["lat"], live["lon"], live["hdg"])
 
     # -- the taxi route the bars show
@@ -1337,6 +1401,7 @@ class PythonInterface:
             return t
         if wrong and t.get("kind") == "departure":
             t["wrong_stand"] = wrong
+        t["choose"] = t.get("source") != "tarmacpilot"      # our own route: the sign at its end can be changed
         left = max(0.0, float(t["total_m"]) - float(t.get("progress_m") or 0.0))
         key = (t.get("kind"), t.get("icao"), (t.get("end") or {}).get("label"))
         t["times"] = self.clock.times(key, left, float(live.get("gs_kt") or 0) if live else 0.0, local_s)
@@ -1427,14 +1492,13 @@ class PythonInterface:
         (never do that inside its own draw callback)."""
         win, tile = getattr(self, p + "_win"), bool(self.cfg.get(p + "_min"))
         grab, action = bar_mouse(win, win.windowID, getattr(self, p + "_grab"), tile,
-                                 [self.plane_hit] * bool(self.plane_hit) + self.bar_hits if p == "bar" else [])
+                                 [self.plane_hit] * bool(self.plane_hit) + self.bar_hits if p == "bar" else self.fbar_hits)
         win.clicked = False                         # this press has been seen
         setattr(self, p + "_grab", grab)
         if grab is not None:
-            if p == "bar":
-                self.pick_press()                   # any click on the bar closes the list
-                if self.map_win is not None and not tile:      # the map hangs on the bar while it is dragged or resized
-                    self.map_win.place(self.map_geo())
+            self.pick_press()                       # any click on the bar closes the list
+            if p == "bar" and self.map_win is not None and not tile:      # the map hangs on the bar while it is dragged or resized
+                self.map_win.place(self.map_geo())
         if action == PLANE:
             self.map_toggle()
             return
@@ -1444,10 +1508,13 @@ class PythonInterface:
         if action == SETTINGS:
             self.set_wanted = True                  # the loop opens the window, never inside a draw callback
             return
+        if action in CHOICE:
+            self.choice_open(action, p)
+            return
         if isinstance(action, int):
             self.pick_open(action)
             return
-        if p == "bar" and grab is None:
+        if grab is None:
             self.pick_was = None
         if action == "close":
             self.bar_remember(p)
@@ -1500,7 +1567,7 @@ class PythonInterface:
                 self.bar_tile_draw(win, geo, opacity)
             else:
                 d, font = self.fbar_data, self.cfg.get("fbar_font", BAR_FONT)
-                over, button, hovered = self.bar_under(win, geo, [])
+                over, button, hovered = self.bar_under(win, geo, self.fbar_hits)
                 paused = bool(self.refs.get("paused") and xp.getDatai(self.refs["paused"]))
                 frac = flight_ahead(d, time.time(), paused)
 
@@ -1511,6 +1578,7 @@ class PythonInterface:
                     return hits
                 said = d and (tuple(d["fields"]), d["origin"], d["destination"])
                 win.show(geo, (said, opacity, font, over, button, hovered), build, lambda *a: frac)
+                self.fbar_hits = (win.result or [])[:-1]      # the last one is the aircraft
             self.bar_controls_draw("fbar")
         except Exception as exc:                    # noqa - never break X-Plane over a picture
             self.fbar_grab = None
@@ -1542,7 +1610,8 @@ class PythonInterface:
             plan = self.state.plan
             try:
                 prog = progress(plan, live["lat"], live["lon"]) if plan and live and len(plan.get("points") or ()) > 1 else None
-                self.fbar_data = flight_bar_data(plan, live, prog)
+                to = self.ready_airport("arr") if plan else None
+                self.fbar_data = flight_bar_data(plan, live, prog, aptdata.saved_choice(to, self.sel.get("arr"), "arrival") if to else None)
                 if self.fbar_data:
                     if prog:                        # to carry the aircraft on between two samples
                         self.fbar_data.update(t=live.get("t", 0), gs_kt=live.get("gs_kt") or 0, total_nm=plan.get("total_nm"))
@@ -1712,6 +1781,46 @@ class PythonInterface:
         if self.pick:
             self.pick_was, self.pick = (self.pick["route"], self.pick["box"]), None
 
+    def choice_open(self, what, p):
+        """A click on a blue sign of bar p: the list of the other runways, exits or stands.  A second click closes it."""
+        was, self.pick_was = self.pick_was, None
+        hit = next((h for h in (self.bar_hits if p == "bar" else self.fbar_hits) if h[4] == what), None)
+        if hit is None or was == (None, what):
+            return
+        side = "dep" if p == "bar" and (self.bar_taxi or {}).get("kind") != "arrival" else "arr"
+        self.pick = {"route": None, "box": what, "name": "", "hit": hit, "since": time.time(), "state": "list", "own": True,
+                     "bar": p, "side": side, "scroll": 0}
+        if self.pick_win is not None:
+            self.pick_win.scrolled = 0
+        self.choice_fill()
+
+    def choice_fill(self):
+        """The rows of an open list of runways, exits or stands, with the wind as it is known now."""
+        pick, side = self.pick, self.pick["side"]
+        apt, icao = self.ready_airport(side), self.side_icao(side).strip().upper()
+        if not apt:
+            pick.update(state="no", text="Reading %s..." % icao if icao else "No airport yet")
+            return
+        what, sel = pick["box"], self.sel.get(side) or {}
+        pick["now"] = sel.get("gate" if what == STAND and side == "dep" else CHOICE[what]) or ""
+        if what == RUNWAY:
+            self.map_weather(icao)                  # asks for the report when it is not there yet
+            wind = self.weather.get(icao, (0.0, {}))[1].get("wind")
+            pick.update(title=choices.runway_title(icao, wind), options=choices.runway_rows(apt, wind))
+        elif what == EXIT:
+            pick["now"] = pick["now"] or "auto"
+            pick.update(title="Exit RWY %s:" % sel.get("rwy"),
+                        options=[{"name": n} for n in ["auto"] + list((apt.get("exits") or {}).get(sel.get("rwy")) or ())])
+        else:
+            _left, top, _right, bottom = xp.getScreenBoundsGlobal()
+            kind = next((k for k in (self.state.aircraft, str((self.state.plan or {}).get("aircraft") or "").upper()) if k in aptdata.SIZE), "")
+            fit = {s["name"] for s in aptdata.suited(apt, kind)} | {pick["now"]}      # the chosen one always shows
+            apt = dict(apt, stands=[s for s in apt.get("stands") or () if s["name"] in fit])
+            big = any(not s.get("size") or s["size"] >= aptdata.SIZE.get(kind, "") for s in apt["stands"] if s["name"] != pick["now"])
+            pick.update(title="Stand %s%s:" % (icao, (" for " if big else " - too small for ") + kind if kind else ""), options=[], grid=choices.grid(apt, PICK_SCALE, max(1, (top - bottom) // PICK_ROW - 8)))
+        if not (pick["options"] or pick.get("grid") and pick["grid"].names):
+            pick.update(state="no", text="None in the airport data", grid=None)
+
     def pick_open(self, number):
         """A click on a taxiway: ask TarmacPilot (or our own planner) what can be taken there.  A second click on the same one closes the list."""
         t = self.bar_taxi or {}
@@ -1738,9 +1847,19 @@ class PythonInterface:
     def pick_tick(self):
         """Several times a second while a list is open: the answer of TarmacPilot, the window, closing by itself."""
         pick, now = self.pick, time.time()
-        if pick and (self.bar_taxi is None or self.cfg.get("bar_min") or not self.bar_shown):
+        if pick and pick["box"] in CHOICE:
+            p = pick["bar"]
+            if self.cfg.get(p + "_min") or not getattr(self, p + "_shown") or (p == "bar" and self.bar_taxi is None) or \
+                    not any(h[4] == pick["box"] for h in (self.bar_hits if p == "bar" else self.fbar_hits)) or \
+                    (pick["state"] == "no" and now - pick["since"] > PICK_TEXT_S):
+                pick = self.pick = None
+            else:
+                if pick["state"] == "list":
+                    self.choice_fill()              # the wind can come in while the list is open
+                geo = pick_geo(pick, xp.getWindowGeometry(getattr(self, p + "_win").windowID), pick["hit"], xp.getScreenBoundsGlobal())
+        elif pick and (self.bar_taxi is None or self.cfg.get("bar_min") or not self.bar_shown):
             pick = self.pick = None
-        if pick:
+        if pick and pick["box"] not in CHOICE:
             if pick["state"] in ("ask", "busy"):
                 got = self.own.answer(pick["n"]) if pick.get("own") else read_answer(self.root, pick["n"])
                 if got and got.get("state") != pick["state"]:
@@ -1772,6 +1891,14 @@ class PythonInterface:
     def pick_choose(self, name):
         """A row of the list was clicked."""
         pick = self.pick
+        if pick["box"] in CHOICE:
+            self.pick = None
+            field = "gate" if pick["box"] == STAND and pick["side"] == "dep" else CHOICE[pick["box"]]
+            if field == "gate":
+                self.sel["dep"]["gate_chosen"] = True       # from now on this one is the planned stand, not that of SimBrief
+            self.settings_act("%s.%s" % (pick["side"], field), "" if name == "auto" else name)
+            self.bar_next = self.fbar_next = 0.0    # the bar shows it at once
+            return
         if pick.get("own") and (pick.get("hold") or pick.get("exit")):    # the same as choosing it in the settings
             self.pick = None
             self.settings_act("dep.hp" if pick.get("hold") else "arr.exit", name)
@@ -1786,10 +1913,16 @@ class PythonInterface:
         try:
             geo = tuple(xp.getWindowGeometry(windowID))
             over = pick_row_at(pick, xp.getMouseLocationGlobal(), geo) if win.is_window_hovered() else None
-            win.show(geo, (pick_head(pick), pick_rows(pick), over), lambda canvas: draw_pick(canvas, pick, over))
+            stands = pick.get("grid")
+            if stands:
+                pick["scroll"], win.scrolled = stands.first(pick["scroll"] - 2 * win.scrolled), 0
+                win.show(geo, (stands, pick["title"], pick["now"], pick["scroll"], over),
+                         lambda canvas: choices.draw_grid(canvas, stands, pick["title"], pick["now"], pick["scroll"], over, PICK_SCALE, PICK_ROW, PICK_PAD))
+            else:
+                win.show(geo, (pick_head(pick), pick_rows(pick), pick.get("now"), over), lambda canvas: draw_pick(canvas, pick, over))
             clicked, win.clicked = win.clicked, False
             if over is not None and clicked:
-                name = pick_rows(pick)[over][0]
+                name = stands.names[over] if stands else pick_rows(pick)[over][0]
                 pick.pop("width", None)
                 self.pick_choose(name)
         except Exception as exc:                    # noqa - never break X-Plane over a list
@@ -1910,12 +2043,9 @@ class PythonInterface:
     def settings_look(self):
         """What the settings window shows, to see whether it must be laid out again."""
         v = SettingsView(self)
-        plan, tp = v.plan or {}, v.tp_taxi or {}
-        fields = {k: value for k, value in vars(v).items() if k not in ("pi", "plan", "tp_taxi")}
-        icaos = [(v.sel.get(side) or {}).get("icao") or plan.get(end) for side, end in (("dep", "origin"), ("arr", "destination"))]
-        return repr((fields, [plan.get(k) for k in ("origin", "destination", "callsign")],
-                     [tp.get(k) for k in ("kind", "icao", "start", "end")], [g.get("name") for g in tp.get("segments") or ()],
-                     [id(self.airport(icao, False)) for icao in icaos if icao]))
+        plan = v.plan or {}
+        fields = {k: value for k, value in vars(v).items() if k not in ("pi", "plan")}
+        return repr((fields, [plan.get(k) for k in ("origin", "destination", "callsign")]))
 
     def settings_waiting(self):
         """A typed field that is still to be saved (settings_ui saves it after a short pause)."""
@@ -1999,7 +2129,7 @@ class PythonInterface:
                 if field == "rwy":                  # the holding point / exit belongs to the runway
                     s.pop("hp" if side == "dep" else "exit", None)
                 if field == "icao":
-                    for k in ("gate", "rwy", "hp", "exit", "stand"):
+                    for k in ("gate", "gate_chosen", "rwy", "hp", "exit", "stand"):
                         s.pop(k, None)
                 self.alone.reset()
                 self.own.soon()
@@ -2171,10 +2301,5 @@ class SettingsView:
         self.plan = pi.state.plan
         self.status = pi.state.status
         self.sel = pi.sel
-        t = read_taxi(pi.root) if self.tarmacpilot else None
-        self.tp_taxi = t if t and t.get("total_m") else None
         base = "http://%s:%d" % (pi.host(), pi.port())
         self.obs_urls = (("Flight bar", base + "/flight"), ("Taxi bar", base + "/taxi"))
-
-    def airport(self, icao):
-        return self.pi.airport(icao)

@@ -235,18 +235,6 @@ class FakeImgui:
         return 0
 
 
-def test_settings_window_lists_come_from_apt_dat(tmp_path):
-    p = plugin(tmp_path)
-    p.state.plan = {"origin": "TEST", "destination": "TEST", "callsign": "KL1014", "generated": "1"}
-    wait_airport(p, "TEST")
-    p.sel = {"key": "1", "dep": {"rwy": "36"}, "arr": {"rwy": "36"}, "remarks_done": True}
-    im = FakeImgui()
-    settings_ui.draw(im, TS.SettingsView(p), lambda *a: None)
-    assert "Gate D7" in im.texts and "A3" in im.texts and "36" in im.texts
-    assert any(t.startswith("A1 - ") and t.endswith(" m") for t in im.texts)        # HP with the runway left
-    assert any("TEST - TEST" in t for t in im.texts)
-
-
 def test_units_is_tarmacsyncs_own_row_with_the_bars(tmp_path):
     p = plugin(tmp_path)
     p.cfg["sim_bar"], p.cfg["flight_bar"] = False, True                          # only the flight bar
@@ -332,7 +320,7 @@ def test_a_failing_list_still_pops_what_it_pushed(tmp_path):
             raise RuntimeError("broken")
 
     try:
-        settings_ui._pick(Broken(), "Gate", "dep.gate", ["A1"], None, lambda *a: None)
+        settings_ui._units(Broken(), "metric", lambda *a: None)
     except RuntimeError:
         pass
     assert pushes == [] and ends == [1]
@@ -415,18 +403,21 @@ def test_taxi_bar_rows_and_margins_line_up():
         def calc_text_size(self, s): return 7.0 * len(s) * self.k, 13.0 * self.k
         def set_cursor_screen_pos(self, p): self.p = p
         def text_colored(self, s, *c): self.rows[s.strip()] = (self.p[0], self.p[1], self.p[0] + 7.0 * len(s) * self.k)
-        def add_rect_filled(self, *a): self.box = a          # the last one: the blue sign of the runway
+        def add_rect_filled(self, *a):
+            self.box = a                                    # the last one: the blue sign of the runway
+            self.boxes.append(a)
 
     t = {"icao": "EHAM", "kind": "departure", "start": {"label": "E4", "sub": "STAND"}, "end": {"label": "RWY 24"}, "total_m": 1000.0,
          "segments": [{"name": "A", "from_m": 0.0, "to_m": 1000.0}], "times": {"chrono": "0:00", "ttg": "3:43", "eta": "15:42"}}
     for size, font in (((855.0, 68.0), 122), ((1280.0, 83.0), 130), ((855.0, 68.0), 200), ((480.0, 60.0), 130)):
         im = Im()
-        im.size, im.rows = size, {}
+        im.size, im.rows, im.boxes = size, {}, []
         TS.draw_taxi_bar(im, t, 12, 0.0, 92, font)
         r = im.rows
         right = next(k for k in r if "TO GO" in k and "km" in k or " m" in k)
         assert len({round(r[k][1], 3) for k in ("TAXI OUT - EHAM", "LIVE", "CHRONO", right)}) == 1
-        assert abs(r["E4"][0] - r["TAXI OUT - EHAM"][0]) < 0.01 and abs(r["STAND"][0] - r["E4"][0]) < 0.01
+        assert abs(im.boxes[-2][0] - r["TAXI OUT - EHAM"][0]) < 0.01 and abs(r["STAND"][0] - im.boxes[-2][0]) < 0.01     # the sign of the stand
+        assert im.boxes[-2][0] < r["E4"][0] and r["E4"][2] < im.boxes[-2][2]
         assert abs(im.box[2] - r[right][2]) < 0.01 and im.box[0] < r["RWY 24"][0] and r["RWY 24"][2] < im.box[2]
         assert abs((r["RWY 24"][0] - im.box[0]) - (im.box[2] - r["RWY 24"][2])) < 0.01 and abs(r["STAND"][1] - r["A"][1]) < 0.01
         assert r["LIVE"][2] < r["CHRONO"][0] and r["RWY 24"][2] <= size[0]
@@ -1131,7 +1122,7 @@ def test_the_sign_of_the_holding_point_stands_at_the_runway():
              "segments": [{"name": "A", "from_m": 0.0, "to_m": 500.0}, {"name": "S4", "from_m": 500.0, "to_m": 1000.0}]}
         im.add_rect_filled = lambda *a, **k: boxes.append(a[:4])
         TS.draw_taxi_bar(im, t, 0)
-        return boxes[-2], boxes[-3]                         # the last one is the blue sign of the runway
+        return boxes[-3], boxes[-4]                         # the last two are the blue signs of the stand and the runway
     (x0, _y0, x1, _y1), other = sign("HOLD S4")
     (m0, _y0, m1, _y1), other2 = sign("HOLD S5")
     assert abs((x1 - x0) - (m1 - m0)) < 0.01 and x0 > m0 + 20              # at the end of its piece instead of halfway

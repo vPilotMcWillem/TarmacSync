@@ -3,17 +3,17 @@
 
 draw(gl, ui, act):  `gl` = the controls (glui.Ui, which answers Dear ImGui's calls); `ui` gives the values, `act(name, value)` changes them.  ui has:
   simbrief_id, status, plan (dict or None), tp_available, tarmacpilot, sim_bar, sel {"dep": {...}, "arr": {...}},
-  airport(icao) -> airport dict / "loading" / None, tp_taxi (TarmacPilot's taxi route now, or None), obs_urls.
+  obs_urls.
 act names: real_traffic, vatsim_id, ivao_id, simbrief_id, fetch, tarmacpilot, sim_bar, bar_opacity, bar_opacity_save, bar_font, bar_font_save, bar_reset,
 flight_bar, fbar_opacity, fbar_opacity_save, fbar_font, fbar_font_save, fbar_reset, dep.<field>, arr.<field>, close,
 section (name, open)."""
 import os
 import time
 
-from . import aptdata, barcanvas, units
+from . import barcanvas, units
 
 
-NOTE, WARN, OK = barcanvas.GREY, barcanvas.YELLOW, barcanvas.GREEN
+NOTE, WARN = barcanvas.GREY, barcanvas.YELLOW
 
 WINDOW_W, WINDOW_H = 560, 620
 CONTROL_X = 200                     # every control starts here: one straight column
@@ -43,8 +43,6 @@ def _note(gl, text, colour=NOTE):
 SECTIONS = {
     "flight": ("FLIGHT", "simbrief", 0),
     "simbrief": ("SimBrief", "simbrief", 1),
-    "departure": ("Departure", "departure", 1),
-    "arrival": ("Arrival", "arrival", 1),
     "bars": ("PROGRESS BARS", "bar", 0),
     "taxi_bar": ("Taxi bar", "taxi_bar", 1),
     "flight_bar": ("Flight bar", "flight_bar", 1),
@@ -114,37 +112,6 @@ def _text_field(gl, label, key, saved, act, width=-1, digits=False, hint=""):
     gl.separator()
 
 
-def _pick(gl, label, key, names, current, act, filterable=False, shown_as=None):
-    """A list to choose from (first entry: none).  With filterable: a filter field at the top of the open list."""
-    _row(gl, label)
-    gl.push_item_width(-1)
-    try:
-        combo = gl.begin_combo("##" + key, current or "-")
-        opened = getattr(combo, "opened", bool(combo))
-        if opened:
-            try:
-                shown = names
-                if filterable:
-                    fkey = key + ".filter"
-                    _changed, text = gl.input_text("filter##" + key, _draft.get(fkey, ("", 0))[0], 16,
-                                                      getattr(gl, "INPUT_TEXT_CHARS_UPPERCASE", 0))
-                    _draft[fkey] = (text.upper(), 0)
-                    want = aptdata.norm_stand(text)
-                    shown = [n for n in names if want in aptdata.norm_stand(n)] if want else names
-                if gl.selectable("-##none_" + key, not current)[0]:
-                    act(key, "")
-                for n in shown[:400]:
-                    if gl.selectable("%s##%s" % ((shown_as or {}).get(n, n), key), n == current)[0]:
-                        act(key, n)
-                    if n == current:
-                        gl.set_item_default_focus()
-            finally:
-                gl.end_combo()
-    finally:                                        # always in balance, or ImGui crashes
-        gl.pop_item_width()
-    gl.separator()
-
-
 def _units(gl, current, act):
     _row(gl, "Units (bars and map)")
     gl.push_item_width(200)
@@ -160,11 +127,6 @@ def _units(gl, current, act):
     finally:                                        # always in balance, or ImGui crashes
         gl.pop_item_width()
     gl.separator()
-
-
-def _show(gl, label, value):
-    _row(gl, label)
-    gl.text_disabled(value or "-")
 
 
 # ---------------------------------------------------------------- the window
@@ -206,11 +168,10 @@ def _flight(gl, ui, act):
         gl.same_line()
         gl.text(("%s - %s  %s" % (plan["origin"], plan["destination"], plan.get("callsign") or "")) if plan else "none")
         _note(gl, ui.status or "")
-    tp = ui.tp_taxi if ui.tarmacpilot else None
-    if _section(gl, ui, act, "departure"):
-        _side(gl, ui, act, "dep", plan["origin"] if plan else "", tp if tp and tp.get("kind") == "departure" else None)
-    if _section(gl, ui, act, "arrival"):
-        _side(gl, ui, act, "arr", plan["destination"] if plan else "", tp if tp and tp.get("kind") == "arrival" else None)
+        for side, label in (("dep", "Departure airport"), ("arr", "Arrival airport")):
+            typed = (ui.sel.get(side) or {}).get("icao")
+            if typed or not plan:                   # with a flight plan they come from there; the rest is chosen in the bars
+                _text_field(gl, label, side + ".icao", typed, act, 120)
 
 
 def _bar(gl, act, label: str, switch: str, shown: bool, bar: str, opacity: int, font: int) -> None:
@@ -249,53 +210,3 @@ def _traffic(gl, ui, act):
                         hint="saved" if saved else "not needed with xPilot" if network == "vatsim" else "when you fly on IVAO")
         _note(gl, "Your own route goes with the taxi traffic: online VATSIM or IVAO, else the real traffic of now "
               "(adsb.fi, adsb.lol), else LiveTraffic, else the airport data.")
-
-
-def _side(gl, ui, act, side, plan_icao, tp):
-    sel = ui.sel.get(side) or {}
-    if tp:                                          # TarmacPilot leads: show what it drives, change nothing
-        st, en = tp.get("start") or {}, tp.get("end") or {}
-        _note(gl, "TarmacPilot shows a route: these come from TarmacPilot.", OK)
-        _show(gl, "Airport", tp.get("icao"))
-        _show(gl, "From", ("%s %s" % (st.get("label") or "", st.get("sub") or "")).strip())
-        _show(gl, "Via", " ".join(g.get("name") or "" for g in tp.get("segments") or ()))
-        _show(gl, "To", ("%s %s" % (en.get("label") or "", en.get("sub") or "")).strip())
-        gl.separator()
-        return
-    _text_field(gl, "Airport", side + ".icao", sel.get("icao") or plan_icao, act, 120,
-                hint="from the flight plan" if not sel.get("icao") and plan_icao else "")
-    icao = sel.get("icao") or plan_icao
-    apt = ui.airport(icao) if icao else None
-    if apt == "loading":
-        _note(gl, "Reading %s from apt.dat ..." % icao)
-        gl.separator()
-        return
-    if not apt:
-        _note(gl, ("%s is not in any apt.dat." % icao) if icao else "No airport: fetch a flight plan or type the ICAO.", WARN)
-        gl.separator()
-        return
-    _note(gl, "TarmacSync plans the route. Runway from SimBrief; your choice stays." if side == "dep" else
-          "The route is ready at touchdown. Runway from SimBrief; your choice stays.")
-    stands = [s["name"] for s in apt["stands"]]
-    runways = [r["name"] for r in apt["runways"]]
-    if side == "dep":
-        _pick(gl, "Gate", "dep.gate", stands, sel.get("gate"), act, filterable=True)
-        _pick(gl, "RWY", "dep.rwy", runways, sel.get("rwy"), act)
-        points = apt["holds"].get(sel.get("rwy") or "") or ()
-        holds = [h["name"] for h in points]
-        if sel.get("rwy"):
-            _pick(gl, "HP", "dep.hp", holds, aptdata.saved_choice(apt, sel, "departure").get("hp"), act,
-                  shown_as={h["name"]: "%s - %s" % (h["name"], units.runway_left(h["left"])) for h in points})
-            if not holds:
-                _note(gl, "apt.dat has no holding point that leads onto RWY %s: the bar ends at the threshold." % sel["rwy"])
-        _text_field(gl, "VIA", "dep.via", sel.get("via"), act, hint="")
-    else:
-        _pick(gl, "RWY", "arr.rwy", runways, sel.get("rwy"), act)
-        if sel.get("rwy"):
-            _pick(gl, "Exit", "arr.exit", (apt.get("exits") or {}).get(sel["rwy"]) or [], aptdata.saved_choice(apt, sel, "arrival").get("exit"),
-                  act)
-        _pick(gl, "Stand", "arr.stand", stands, sel.get("stand"), act, filterable=True)
-        _text_field(gl, "VIA", "arr.via", sel.get("via"), act)
-    unknown = [w for w in (sel.get("via") or "").replace(",", " ").upper().split() if w not in set(apt["taxiways"])]
-    if unknown:
-        _note(gl, "Not a taxiway at %s: %s" % (icao, " ".join(unknown)), WARN)

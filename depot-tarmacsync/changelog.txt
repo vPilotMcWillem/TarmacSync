@@ -7,7 +7,7 @@ TarmacSync 1.2.12
 - The taxi bar is always there on the ground when it is switched on; with no route yet it says what is missing, and a click opens the settings
 - Fixed: with TarmacPilot switched off under Connections, TarmacPilot shows its wayfinder (and CLEARANCE) again
 - Another taxiway from ATC can also be clicked on TarmacSync's own route
-- The last box of a departure in the taxi bar is the holding point: a click lists only the other holding points of your runway and direction, with the runway left; choosing one is the same as choosing HP in the settings. Still on the runway after landing, the first box lists the other exits ahead
+- The last box of a departure in the taxi bar is the holding point: a click lists only the other holding points of your runway and direction, with the runway left. Still on the runway after landing, the first box lists the other exits ahead
 - The HP list shows only the holding points of the runway and direction you chose, with the runway left in metres, and the Exit list only the exits of your landing direction
 - Faster: the taxi bar, the route and the map you had last time are there at once; what is worked out is kept per airport
 - Another taxiway can be chosen while you still roll out on the runway
@@ -25,6 +25,7 @@ TarmacSync 1.2.12
 - Settings > Progress bars > Units: metric or imperial
 - With TarmacPilot: a CLEARANCE button in the taxi bar. New dataref tarmacsync/taxi_bar_on for TarmacPilot
 - Faster: the flight bar and the taxi bar are drawn straight in OpenGL and take about a tenth of the time they took
+- The runway and the stand are blue signs in the bars: a click lists all runways (most headwind first, from the METAR) or the stands that suit your aircraft (its size class and airline or general aviation). In the air the runway, exit and stand of the arrival are in the flight bar. Departure and Arrival are gone from the settings
 - The settings window has four groups with icons: Flight, Progress bars, Route and traffic, Connections. All are closed at first; what you open stays open the next time
 - The settings window and the taxiway list are drawn in OpenGL too, in the colours of the bars; 0 and O differ, G reads better
 

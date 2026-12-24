@@ -6,7 +6,7 @@ The taxi bar sits at the bottom of the X-Plane screen: your route as one straigh
 
 **Reading the bar**
 
-- **Left and right:** where you start and where you go. The runway is a blue sign with yellow letters.
+- **Left and right:** where you start and where you go. The runway is a blue sign with yellow letters. The stand is a blue sign too. Click a sign for the list of runways (best wind first) or of the stands that suit your aircraft.
 - **White aircraft:** you. It moves along while you taxi.
 - **Blue line:** still to go. **Yellow dashed line:** what you have taxied.
 - **Yellow sign:** the taxiway you are on now.
@@ -30,7 +30,7 @@ The route is TarmacPilot's while it shows one, else TarmacSync's own, planned fr
 On by default, like the taxi bar. It shows in the air, with route, gates, aircraft, callsign, altitude, speed and distance to go.
 
 ## Install
-1. You need X-Plane 12 with **XPPython3**. **TarmacPilot** is optional: without it TarmacSync plans the route itself (runways from SimBrief; holding point, exit, stand and VIA can be chosen in the settings).
+1. You need X-Plane 12 with **XPPython3**. **TarmacPilot** is optional: without it TarmacSync plans the route itself (runways from SimBrief; another runway, holding point, exit or stand is a click in the bars).
 2. Open the [install page](https://vpilotmcwillem.github.io/TarmacSync/install.html) and use step 4: choose your X-Plane folder (Chrome, Edge, Opera) or unpack the zip there (every browser). By hand: copy `PI_TarmacSync.py` and the `TarmacSync` folder to `X-Plane 12/Resources/plugins/PythonPlugins/`.
 3. Start X-Plane.
 

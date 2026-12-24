@@ -19,7 +19,7 @@ def test_the_flight_bar_takes_every_live_sample(tmp_path, monkeypatch):
     clock, made = [1000.0], []
     monkeypatch.setattr(TS.time, "time", lambda: clock[0])
     monkeypatch.setattr(p, "bar_remember", lambda which: None)
-    monkeypatch.setattr(TS, "flight_bar_data", lambda plan, live, prog: made.append(clock[0]) or {"frac": 0.5})
+    monkeypatch.setattr(TS, "flight_bar_data", lambda plan, live, prog, arr: made.append(clock[0]) or {"frac": 0.5})
     p.cfg["flight_bar"], p.flown, p.fbar_shown, p.in_air, p.state.plan = True, "1", True, True, PLAN
     for _ in range(6):
         p.fbar_tick({"t": clock[0], "lat": 52.44, "lon": 4.91, "gs_kt": 250, "on_ground": False})

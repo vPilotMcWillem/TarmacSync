@@ -528,7 +528,8 @@ def wrong_stand(airport, planned, lat, lon, hdg):
 
 # ICAO wingspan letter of the types that are flown most; a type that is not here gets no stand chosen
 TYPES = {
-    "A": "C152 C172 C182 C206 PA28 SR20 SR22 DA40 DA42 BE58 TBM9 TBM8 PC12 C25A C510 E50P EA50 LJ35",
+    "A": "C152 C172 C182 C206 PA28 SR20 SR22 DA40 DA42 BE58 TBM9 TBM8 PC12 C25A C510 E50P EA50 LJ35 "
+         "C150 C170 C177 C185 C210 C310 P28A P28B P28R P28T PA18 PA34 PA44 PA46 P46T DA20 DV20 DA62 DR40 BE33 BE35 BE36 M20P M20T RV7 RV8 RV10 TBM7 SF50",
     "B": "C208 BE20 B350 BE9L SW4 E110 E120 J328 JS32 JS41 E135 E145 E45X CRJ2 CRJ1 C25B C25C C56X C680 C68A C700 C750 CL30 CL35 CL60 LJ45 LJ60 E55P E545 E550 FA50 FA20 H25B PC24",
     "C": "A318 A319 A320 A321 A19N A20N A21N B731 B732 B733 B734 B735 B736 B737 B738 B739 B37M B38M B39M B3XM B712 B721 B722 BCS1 BCS3 "
          "E170 E175 E75L E75S E190 E195 E290 E295 CRJ7 CRJ9 CRJX MD81 MD82 MD83 MD87 MD88 MD90 DC91 DC93 DC95 F70 F100 F50 RJ70 RJ85 RJ1H B461 B462 B463 "
@@ -540,6 +541,32 @@ TYPES = {
 SIZE = {t: letter for letter, names in TYPES.items() for t in names.split()}
 PROPS = set("C208 BE20 B350 BE9L SW4 E110 E120 JS32 JS41 AT43 AT45 AT46 AT72 AT75 AT76 DH8A DH8B DH8C DH8D SB20 SF34 F50 A748 C130 A400".split())
 
+# small and business aircraft: these stand with general aviation, not at an airline gate
+PRIVATE = set(TYPES["A"].split()) | set("C208 BE20 B350 BE9L C25B C25C C56X C680 C68A C700 C750 CL30 CL35 CL60 LJ45 LJ60 E55P E545 E550 FA50 FA20 "
+                                        "H25B PC24 GLF4 GLF5 GLF6 GLEX GL5T GL7T FA7X FA8X F900 F2TH".split())
+MILITARY = set("C130 A400 C5M".split())
+
+
+def suited(airport: dict | None, ac_type: str | None) -> list[dict]:
+    """The stands that suit this aircraft: big enough, at most one class bigger, and meant for its kind of flying.
+
+    When nothing suits, first the class may be bigger, then the use may differ.  All stands when the type is not known."""
+    kind = str(ac_type or "").strip().upper()
+    stands, size = list((airport or {}).get("stands") or ()), SIZE.get(kind)
+    if not size:
+        return stands
+    wrong = {"airline", "cargo", "military"} if kind in PRIVATE else {"general_aviation"} | (set() if kind in MILITARY else {"military"})
+
+    def fits(s: dict, bigger: int) -> bool:
+        cats, room = set(s.get("cats") or ()), s.get("size") or ""
+        return not (cats and cats <= {"helos", "fighters"}) and (not room or 0 <= ord(room[0]) - ord(size) <= bigger)
+
+    for bigger, any_use in ((1, False), (5, False), (5, True)):
+        found = [s for s in stands if fits(s, bigger) and (any_use or s.get("use") not in wrong)]
+        if found:
+            return found
+    return stands
+
 
 def pick_stand(airport, ac_type, airline=None, seed=None):
     """A real stand of this airport for this aircraft, for a flight without a known gate; None when nothing fits or the type
@@ -547,20 +574,21 @@ def pick_stand(airport, ac_type, airline=None, seed=None):
     open to all; gates before remote stands; no bigger than needed.  Of equally good ones any (the same for the same seed)."""
     size, best = SIZE.get(str(ac_type or "").strip().upper()), {}
     airline = str(airline or "").strip().lower()
-    for s in (airport or {}).get("stands") or ():
+    private = str(ac_type or "").strip().upper() in PRIVATE
+    for s in suited(airport, ac_type) if private else (airport or {}).get("stands") or ():
         if not size or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9 _\-]*", s["name"]) or s.get("kind") == "hangar":
             continue                                # the name has to survive the remarks of SimBrief
-        if s.get("use") not in (None, "", "none", "airline"):
+        if s.get("use") not in (None, "", "none", "general_aviation" if private else "airline"):
             continue
         cats = set(s.get("cats") or ())
         need = {"heavy"} if size in "DEF" else {"turboprops", "jets", "heavy"} if str(ac_type).strip().upper() in PROPS else {"jets", "heavy"}
-        if cats and "all" not in cats and not cats & need:
+        if not private and cats and "all" not in cats and not cats & need:
             continue
         room = s.get("size") or ""
         if room and room < size:
             continue
         own = s.get("airlines") or []
-        rank = (0 if airline and airline in own else 2 if own else 1, 0 if s.get("use") == "airline" else 1,
+        rank = (0 if airline and airline in own else 2 if own else 1, 0 if s.get("use") in ("airline", "general_aviation") else 1,
                 0 if s.get("kind") == "gate" else 1, ord(room) - ord(size) if room else 9)
         best.setdefault(rank, []).append(s["name"])
     return random.Random(seed).choice(sorted(best[min(best)])) if best else None

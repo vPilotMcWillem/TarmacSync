@@ -196,7 +196,7 @@ What you see in the bar:
 - **Blue line:** the part of the route still to go.
 - **Yellow dashed line:** the part you have taxied. It appears behind the aircraft when you start rolling.
 - **Signs under the line:** the taxiways of your route, in order. The **yellow sign** is the taxiway you are on now (A4E in the picture). When you turn onto the next taxiway, that sign turns yellow.
-- **Left and right:** where you start and where you go: here stand C8 and the holding point S4 of runway 24. The runway is a blue sign with yellow letters; the sign of your holding point stands next to it.
+- **Left and right:** where you start and where you go: here stand C8 and the holding point S4 of runway 24. The runway is a blue sign with yellow letters; the sign of your holding point stands next to it. Your stand is a blue sign too. A click on a sign opens a list to choose from (chapter 10).
 - **Top row:** TAXI OUT or TAXI IN and the airport, the time you have been taxiing (CHRONO), the time to go, the arrival time, the distance to go and your ground speed. With enough room it also shows the distance you have taxied.
 
 The plugin also has a flight bar (route, aircraft, callsign, altitude, speed and distance to go). Both bars are on by default; you can switch each of them off in the settings. The flight bar shows in the air, from take-off to touchdown; on the ground the taxi bar shows. They switch by themselves, a bounce on landing does not count. The aircraft on its line moves smoothly from origin to destination.
@@ -254,7 +254,7 @@ The way the traffic drives goes before keeping to the right-hand taxiway. A new 
 
 ### The holding point: click the last sign
 
-On the way out the last sign of the bar is your holding point. Click it: the list shows the other holding points of your runway and direction, with the runway left from each. Pick the one ATC gave you; it is the same as choosing HP in the settings. After landing, while you are still on the runway, the first sign lists the other exits ahead.
+On the way out the last sign of the bar is your holding point. Click it: the list shows the other holding points of your runway and direction, with the runway left from each. Pick the one ATC gave you. After landing, while you are still on the runway, the first sign lists the other exits ahead.
 
 ### Another taxiway from ATC: click it in the taxi bar
 
@@ -284,9 +284,23 @@ TarmacSync works fully on its own. You get the same taxi bar, map and blue route
 
 - **Weather on the map:** at the bottom left the QNH, temperature and wind of that airport, from its real METAR of at most two hours old (nothing when there is none).
 - **Without TarmacPilot:** TarmacSync plans the route itself from the airport data (`apt.dat`). Taxi out: from your stand (behind the pushback) to the holding point of your runway. The bar is there at once, also while you stand at the gate. After the pushback the route is planned again from where you are. Taxi in: from the runway exit to your stand; it is prepared in the air. If you leave the route clearly, a new one is planned.
-- **Your choices:** the runways come from your SimBrief plan and the stands from your dispatcher remarks. In the settings window you can choose another runway, holding point (HP), exit, stand, or the taxiways to follow (VIA). What you choose is never overwritten. The HP list holds only the holding points of your runway and direction, each with the runway left from there, and the Exit list the exits you can take in your landing direction.
+- **Your choices:** the runways come from your SimBrief plan and the stands from your dispatcher remarks. You choose another one in the bars themselves: click a blue sign and pick from the list. **RWY** lists all runways, the one with the most headwind first (the chosen runway is yellow; without a wind report the list says so). The **stand** lists the stands that suit your aircraft: big enough, at most one class bigger, and airline or general aviation to match; scroll with the mouse wheel. In the air the runway, exit and stand of your arrival are blue signs in the flight bar. What you choose is never overwritten. Without a flight plan you type the airports in the settings.
+
+<img src="../Screenshots/TarmacSync_Choose_Runway_Stand.png" alt="Choose a runway or a stand in the taxi bar" width="100%">
+
+  **Which stands suit your aircraft?** X-Plane's airport data gives every stand a size class. TarmacSync shows the stands of the class of your aircraft and one class bigger. Small and business aircraft get general aviation stands, airliners get airline and cargo stands. When nothing suits, the list becomes wider step by step; are all stands too small, the list says so. An aircraft type TarmacSync does not know sees all stands.
+
+  | Class | Wingspan | For example |
+  |---|---|---|
+  | A | up to 15 m | Cessna 172 |
+  | B | 15 to 24 m | CRJ200 |
+  | C | 24 to 36 m | A320, 737 |
+  | D | 36 to 52 m | 767 |
+  | E | 52 to 65 m | 777, A350 |
+  | F | 65 to 80 m | A380 |
+
 - **No route possible** (the airport data has no taxi network there): the simple bar with Gate → VIA → HP → RWY shows once you roll.
-- **The bar is always there on the ground** while it is switched on. With nothing to show yet, it is a calm bar with the airport and your stand, if known, and one line that says what is missing, for example **No flight plan yet** or **Choose a runway in the settings**. Click that line to open the settings; click the aircraft for the map.
+- **The bar is always there on the ground** while it is switched on. With nothing to show yet, it is a calm bar with the airport and your stand, if known, and one line that says what is missing, for example **No flight plan yet** or **Choose a runway**. Click that line to open the settings or the list; click the aircraft for the map.
 - **With TarmacPilot:** TarmacPilot leads while it shows a route; the taxi bar shows that route. When TarmacPilot asks for the runway clearance, a yellow **CLEARANCE** button shows in the top row of the bar (a small square gets a yellow edge). A click is the same as TarmacPilot's clearance command. TarmacSync's own route has no clearance: it does not steer.
 
 While the TarmacSync taxi bar is switched on, TarmacPilot can leave its own wayfinder away. With TarmacPilot switched off under Connections, TarmacPilot keeps its wayfinder.
@@ -326,9 +340,7 @@ The window has four groups. All are closed the first time: click a heading to op
 
 | Group | Part | What you can do |
 |---|---|---|
-| **Flight** | SimBrief | Your SimBrief Pilot ID, and fetch the flight plan |
-| | Departure | Airport, gate, runway (RWY), holding point (HP) and the taxiways to follow (VIA) |
-| | Arrival | Airport, runway (RWY), exit, stand and the taxiways to follow (VIA) |
+| **Flight** | SimBrief | Your SimBrief Pilot ID, and fetch the flight plan. Without a flight plan: the airports. Runway, exit and stand are chosen in the bars (chapter 10) |
 | **Progress bars** | Taxi bar | On or off, opacity, text size, reset of size and place |
 | | Flight bar | On or off, opacity, text size, reset of size and place |
 | | Units | Metric or imperial for the taxi bar and its map (distances, temperature and pressure). Wind is always in knots; the flight bar keeps ft, kt and nm |
@@ -380,7 +392,7 @@ Please include:
 - **Script 2.3:** the SimBrief toolbar, the flight picker and the install page use the Tarmac colours and the TarmacXP icons. New install step for the X-Plane plugin. The search itself is unchanged.
 - **Script 2.2:** no gate in AirLabs? A real gate of that airport is taken from OpenStreetMap and goes into the remarks and into `ARRIVAL_STAND` for openSAM.
 - **Script 2.1:** one-click install page, automatic updates, openSAM support through `ARRIVAL_STAND=<stand>;`, and GitHub issue forms.
-- **Plugin 1.2.12:** TarmacSync plans the taxi route itself: taxi bar, map and blue line without TarmacPilot, also at the gate. The runways come from your SimBrief plan. Its route goes with the real taxi traffic. The bar is always there on the ground and says what is missing. A click on the holding point lists the other holding points. QNH, temperature and wind under the map, metric or imperial units. With TarmacPilot: a CLEARANCE button in the bar. (chapter 10)
+- **Plugin 1.2.12:** TarmacSync plans the taxi route itself: taxi bar, map and blue line without TarmacPilot, also at the gate. The runways come from your SimBrief plan. Its route goes with the real taxi traffic. The bar is always there on the ground and says what is missing. A click on the holding point lists the other holding points. QNH, temperature and wind under the map, metric or imperial units. With TarmacPilot: a CLEARANCE button in the bar. (chapter 10) The runway and the stand are blue signs in the bars: a click lists all runways, best wind first, or the stands that suit your aircraft. Departure and Arrival are no longer in the settings.
 - **Plugin 1.2.11:** a warning icon in the taxi bar while you are parked on another stand than your SimBrief plan says. The plan is read at once when you load an airport or an aircraft. No real arrival gate? Then a stand of your own scenery that fits your aircraft and airline. (chapters 7 and 10)
 - **Plugin 1.2.10:** the text on the map grows along with the taxi bar, its text size setting and zooming in. The aircraft on the map is the one of the bar.
 - **Plugin 1.2.9:** click the aircraft in the taxi bar and the map of the airport unfolds, as wide as the bar, with your route, the names of its taxiways, the runway and the stand numbers. The top row of the bar keeps the letter size of the other rows. (chapter 10)

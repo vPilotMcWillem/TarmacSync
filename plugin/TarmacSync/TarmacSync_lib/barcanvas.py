@@ -25,6 +25,7 @@ DARK, GREEN, RED = rgba("#0A0F1C"), rgba("#23C16B"), rgba("#FF3B30")
 CHAR_W, LINE_H = 7.0, 13.0                          # from one letter to the next, and the height of a line
 LEFT, BASE, CAP, GLYPH_W = 1.5, 10.5, 7.0, 5.0      # inside that cell: left side, base line, height and width of a capital
 STROKE, STROKE_MIN = 1.05, 0.85                     # thickness of the letters at size 1, and at least (in pixels)
+BOLD = 1.35                         # bold letters: the lines this much thicker
 SNAP_FROM = 0.8                                     # letters at least this big (size per pixel) stand on whole pixels
 SMALL_EDGE = 0.7                                    # the soft edge of very small letters, in pixels
 RETRY_S = 5.0                                       # a failed picture is tried again after this long
@@ -157,6 +158,8 @@ class Canvas:
     """One picture of a window w x h: coordinates from its top left corner, y down, as ImGui had them.
     pixel = one screen pixel in these units (the soft edge is that wide)."""
 
+    bold = False                                    # the next letters are drawn thicker
+
     def __init__(self, w=0.0, h=0.0, hovered=False, pixel=1.0):
         self.w, self.h, self.hovered, self.pixel = float(w), float(h), hovered, pixel
         self.items, self.texts = [], []             # items: what paint() draws, in order; texts: what is written
@@ -193,11 +196,11 @@ class Canvas:
         self.texts.append(txt)
         x, y = math.floor(self._cursor[0]), math.floor(self._cursor[1])
         # the same words at the same place (most of them, when a window is laid out again) are a plain copy
-        key = (txt, self._scale, self.pixel, col, x, y)
+        key = (txt, self._scale, self.pixel, col, x, y, self.bold)
         got = _PLACED.get(key)
         if got is None:
             v, c = len(self._v), len(self._c)
-            self._put(*self._text(txt, self._scale), col, float(x), float(y))
+            self._put(*self._text(txt, self._scale, self.bold), col, float(x), float(y))
             if len(_PLACED) >= _PLACED_MAX:
                 _PLACED.clear()
             _PLACED[key] = (self._v[v:], self._c[c:])
@@ -216,14 +219,14 @@ class Canvas:
         self._put(turned, alpha, n, col, 0.0, 0.0)
         return True
 
-    def _text(self, txt, scale):
-        key = (txt, round(scale, 4), round(self.pixel, 4))
+    def _text(self, txt, scale, bold=False):
+        key = (txt, round(scale, 4), round(self.pixel, 4), bold)
         got = _TEXTS.get(key)
         if got is None:
             if len(_TEXTS) >= _TEXTS_MAX:
                 _TEXTS.clear()
             sub = Canvas(pixel=self.pixel)
-            th = max(STROKE_MIN * self.pixel, STROKE * scale)
+            th = max(STROKE_MIN * self.pixel, STROKE * scale) * (BOLD if bold else 1.0)
             x = LEFT * scale
             sharp = scale >= SNAP_FROM * self.pixel     # on screen pixels: sharp; very small letters keep their shape
             snap = lambda v: (math.floor(v / self.pixel + 1e-6) + 0.5) * self.pixel if sharp else v
@@ -510,6 +513,7 @@ class Window:
     def __init__(self, xp, geo, draw, what, visible=0, key=None, decoration=None, layer=None):
         self.xp, self.what = xp, what
         self.down = self.clicked = self.drawn = self.told = False
+        self.scrolled = 0                           # clicks of the wheel since the last look (up is more)
         self.picture, self.key, self.result, self.quick, self.retry = None, None, None, None, 0.0
         self.refs = [xp.findDataRef("sim/graphics/view/" + n) for n in ("modelview_matrix", "projection_matrix", "viewport")]
         self.windowID = xp.createWindowEx(*geo, visible, draw, self.click, key, self.cursor, self.wheel, None,
@@ -533,7 +537,9 @@ class Window:
     def right_click(self, *a):
         return 1
 
-    def wheel(self, *a):
+    def wheel(self, wid, x, y, wheel, clicks, ref):
+        if wheel == 0:
+            self.scrolled += clicks
         return 1
 
     def cursor(self, *a):

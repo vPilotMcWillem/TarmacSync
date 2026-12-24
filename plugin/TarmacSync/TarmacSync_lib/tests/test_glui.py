@@ -147,23 +147,79 @@ def first(tmp_path, monkeypatch):
     units.use("metric")
 
 
+def without_plan(rig):
+    """Then the airports are typed in the settings."""
+    rig.p.state.plan = None
+    rig.draw(1.0)
+
+
+def pick(gl, label, key, names, current, act, filterable=False, shown_as=None):
+    """A list to choose from (first entry: none).  With filterable: a filter field at the top of the open list."""
+    settings_ui._row(gl, label)
+    gl.push_item_width(-1)
+    try:
+        combo = gl.begin_combo("##" + key, current or "-")
+        opened = getattr(combo, "opened", bool(combo))
+        if opened:
+            try:
+                shown = names
+                if filterable:
+                    fkey = key + ".filter"
+                    _changed, text = gl.input_text("filter##" + key, settings_ui._draft.get(fkey, ("", 0))[0], 16,
+                                                      getattr(gl, "INPUT_TEXT_CHARS_UPPERCASE", 0))
+                    settings_ui._draft[fkey] = (text.upper(), 0)
+                    want = TS.aptdata.norm_stand(text)
+                    shown = [n for n in names if want in TS.aptdata.norm_stand(n)] if want else names
+                if gl.selectable("-##none_" + key, not current)[0]:
+                    act(key, "")
+                for n in shown[:400]:
+                    if gl.selectable("%s##%s" % ((shown_as or {}).get(n, n), key), n == current)[0]:
+                        act(key, n)
+                    if n == current:
+                        gl.set_item_default_focus()
+            finally:
+                gl.end_combo()
+    finally:                                        # always in balance, or ImGui crashes
+        gl.pop_item_width()
+    gl.separator()
+
+
+@pytest.fixture
+def gates(rig, monkeypatch):
+    """A long list with a filter below the units: what the controls can do, whatever the settings use of it now."""
+    real = settings_ui._units
+
+    def both(gl, current, act):
+        real(gl, current, act)
+        pick(gl, "Gate", "dep.gate", [s["name"] for s in rig.p.airports["TEST"]["stands"]], rig.p.sel["dep"].get("gate"), act, True)
+    monkeypatch.setattr(settings_ui, "_units", both)
+    rig.win.dirty = True
+    rig.draw(1.0)
+
+
+def test_airports_are_typed_only_without_a_flight_plan(rig):
+    assert "##dep.icao" not in rig.win.ui.hits and not any(h.startswith(("##dep.", "##arr.")) for h in rig.win.ui.hits)
+    without_plan(rig)
+    assert {"##dep.icao", "##arr.icao"} <= set(rig.win.ui.hits)
+
+
 def test_the_first_time_everything_is_closed(first: Rig) -> None:
     assert headings(first) == ["flight", "bars", "route", "connections"]
     first.click("head:flight")
-    assert headings(first) == ["flight", "simbrief", "departure", "arrival", "bars", "route", "connections"]
+    assert headings(first) == ["flight", "simbrief", "bars", "route", "connections"]
     assert "##simbrief_id" not in first.win.ui.hits
 
 
 def test_open_sections_are_kept_for_the_next_time(first: Rig) -> None:
-    for name in ("bars", "units", "flight", "arrival", "bars"):
+    for name in ("bars", "units", "flight", "simbrief", "bars"):
         first.click("head:" + name)
-    assert "sections flight:1 arrival:1 bars:0 units:1" in first.prf()
+    assert "sections flight:1 simbrief:1 bars:0 units:1" in first.prf()
     first.p.close_settings()
     first.p.load_cfg()
     first.p.open_settings()
     first.win = first.p.set_win
     first.draw()
-    assert "##arr.via" in first.win.ui.hits and "##units" not in first.win.ui.hits
+    assert "##simbrief_id" in first.win.ui.hits and "##units" not in first.win.ui.hits
     first.click("head:bars")
     assert "##units" in first.win.ui.hits
 
@@ -174,7 +230,7 @@ def test_the_word_saved_is_yellow(rig: Rig, monkeypatch: pytest.MonkeyPatch) -> 
     monkeypatch.setattr(glui.Ui, "text_colored", lambda ui, text, *col: (seen.__setitem__(text, col), real(ui, text, *col))[1])
     rig.p.cfg["simbrief_id"] = "123456"
     rig.draw(1.0)
-    assert seen["saved"] == settings_ui.WARN and seen["from the flight plan"] == settings_ui.NOTE
+    assert seen["saved"] == settings_ui.WARN and seen["not needed with xPilot"] == settings_ui.NOTE
 
 
 @pytest.mark.parametrize("text, kept", [("", {}), ("bars:1 obs:0", {"bars": True, "obs": False}), ("nonsense bars:x old:1", {})])
@@ -204,20 +260,22 @@ def test_the_keyboard_is_x_planes_until_a_field_is_active(rig):
 
 
 def test_digits_and_capitals_enter_saves_and_gives_the_keyboard_back(rig):
+    without_plan(rig)
     rig.click("##vatsim_id")
     rig.type("12a3 45")
     assert rig.win.ui.field.text == "12345"
     rig.key(rig.x.VK_RETURN)
     assert rig.x.focus is None and rig.p.cfg["vatsim_id"] == "12345" and "vatsim_id 12345" in rig.prf()
-    rig.click("##dep.via")
+    rig.click("##dep.icao")
     rig.type("a b")
     assert rig.win.ui.field.text == "A B"
     rig.key(rig.x.VK_ENTER)
-    assert rig.x.focus is None and rig.p.sel["dep"]["via"] == "A B"
+    assert rig.x.focus is None and rig.p.sel["dep"]["icao"] == "A B"
 
 
 def test_caret_delete_selection_copy_paste_and_undo(rig):
-    rig.click("##dep.via")
+    without_plan(rig)
+    rig.click("##dep.icao")
     f, x = rig.win.ui.field, rig.x
     rig.type("ABCDE")
     rig.key(x.VK_HOME)
@@ -267,17 +325,18 @@ def test_tab_goes_to_the_next_field_and_a_double_click_takes_all(rig):
 
 
 def test_escape_takes_the_typing_back_also_after_it_was_saved(rig):
-    rig.click("##dep.via")
+    without_plan(rig)
+    rig.click("##dep.icao")
     rig.type("A")
     rig.key(rig.x.VK_ESCAPE)
-    assert rig.x.focus is None and not rig.p.sel["dep"].get("via")
-    rig.click("##dep.via")
+    assert rig.x.focus is None and not rig.p.sel["dep"].get("icao")
+    rig.click("##dep.icao")
     rig.type("B")
     rig.draw(2.0)                                                     # a pause: saved while typing
-    assert rig.p.sel["dep"]["via"] == "B" and rig.x.focus == 5
+    assert rig.p.sel["dep"]["icao"] == "B" and rig.x.focus == 5
     rig.key(rig.x.VK_ESCAPE)
     rig.draw(2.0)
-    assert not rig.p.sel["dep"].get("via") and rig.x.focus is None
+    assert not rig.p.sel["dep"].get("icao") and rig.x.focus is None
 
 
 def test_leaving_the_field_any_way_saves_it_and_gives_the_keyboard_back(rig):
@@ -352,10 +411,10 @@ def test_checkbox_button_and_header(rig):
     rig.p.cfg["bar_geo"] = "1 200 300 100"
     rig.click("Reset##bar_reset")
     assert rig.p.cfg["bar_geo"] == ""
-    rig.click("head:departure")
-    assert "##dep.via" not in rig.win.ui.hits
-    rig.click("head:departure")
-    assert "##dep.via" in rig.win.ui.hits
+    rig.click("head:simbrief")
+    assert "##simbrief_id" not in rig.win.ui.hits
+    rig.click("head:simbrief")
+    assert "##simbrief_id" in rig.win.ui.hits
     pos = rig.centre("##sim_bar")
     rig.mouse(rig.x.MouseDown, *pos)                                  # released elsewhere: nothing happens
     rig.draw()
@@ -383,7 +442,7 @@ def test_a_slider_applies_while_dragged_and_saves_when_released(rig):
     assert "bar_opacity 100" in rig.prf()
 
 
-def test_drop_down_lists_one_open_inside_the_window_and_closed_by_a_click_elsewhere(rig):
+def test_drop_down_lists_one_open_inside_the_window_and_closed_by_a_click_elsewhere(rig, gates):
     rig.click("##units")
     ui = rig.win.ui
     assert ui.combo == "##units" and [r.label for r in ui.rows] == ["Metric", "Imperial"]
@@ -392,7 +451,7 @@ def test_drop_down_lists_one_open_inside_the_window_and_closed_by_a_click_elsewh
     rig.click("##units")
     rig.click_at(500, 8)                                              # elsewhere: closes, and does nothing else
     assert ui.combo is None and rig.p.cfg["units"] == "imperial"
-    for ident in ("##dep.gate", "##dep.rwy", "##arr.stand"):
+    for ident in ("##dep.gate",):
         rig.click(ident)
         assert ui.combo == ident
         box = rig.win.list_box
@@ -406,7 +465,7 @@ def test_drop_down_lists_one_open_inside_the_window_and_closed_by_a_click_elsewh
     assert ui.combo is None
 
 
-def test_a_long_list_scrolls_with_the_wheel_and_filters(rig):
+def test_a_long_list_scrolls_with_the_wheel_and_filters(rig, gates):
     rig.click("##dep.gate")
     ui, win = rig.win.ui, rig.win
     assert len(ui.rows) == 42                                        # filter, none, 40 stands
@@ -449,7 +508,7 @@ def test_scrolling_with_wheel_and_scrollbar_and_a_resized_window(rig):
     assert win.size == (800, 2000) and win.scroll == 0 and win.thumb("main") is None
     rig.x.geo = (0, 300, 400, 0)
     rig.draw()
-    assert win.thumb("main") and ui.hits["##dep.via"].rect[2] <= 400
+    assert win.thumb("main") and ui.hits["##simbrief_id"].rect[2] <= 400
 
 
 def test_laid_out_only_when_something_changed(rig, monkeypatch):

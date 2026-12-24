@@ -58,19 +58,6 @@ def _simbrief(p: Pen) -> None:                      # sync_real_flight_data.svg
     p.line([(13, 18), (16.5, 21.5), (22.5, 14.5)], BLUE, 2.6)
 
 
-def _departure(p: Pen) -> None:                     # pilot_stops_before_runway.svg
-    p.plane(12, 6.5, 6.5)
-    p.line([(2, 16), (22, 16)], YELLOW, 1.8)
-    for x in (2.5, 10, 17.5):
-        p.line([(x, 21), (x + 4, 21)], YELLOW, 1.8)
-
-
-def _arrival(p: Pen) -> None:                       # pilot_to_your_stand.svg
-    p.box(5, 1.5, 19, 5.5, round_=1.0)
-    p.line([(7, 9), (17, 9)], YELLOW, 1.8)
-    p.plane(12, 17, 6)
-
-
 def _bar(p: Pen) -> None:                           # sync_taxi_bar.svg, without the yellow
     p.box(1, 5, 23, 19, round_=4)
     p.line([(5.5, 12), (12, 12)], BLUE, 2.6)
@@ -125,7 +112,7 @@ def _camera(p: Pen) -> None:                        # sync_obs.svg: a video came
     p.dot(5.8, 10.3, 2.1, YELLOW)
 
 
-ICONS = {"simbrief": _simbrief, "departure": _departure, "arrival": _arrival, "bar": _bar, "taxi_bar": _taxi_bar,
+ICONS = {"simbrief": _simbrief, "bar": _bar, "taxi_bar": _taxi_bar,
          "flight_bar": _flight_bar, "units": _units, "map": _map, "traffic": _traffic, "connections": _connections,
          "tarmacpilot": _tarmacpilot, "camera": _camera}
 

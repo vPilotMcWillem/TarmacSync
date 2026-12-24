@@ -284,14 +284,14 @@ def ready(p, live=GATE):
 def test_the_bar_is_always_there_on_the_ground_and_says_what_is_missing(tmp_path, monkeypatch):
     p = bar_plugin(tmp_path, monkeypatch, "none")
     p.state.plan = None
-    assert ready(p) == {"waiting": "No flight plan yet", "icao": "", "stand": "", "kind": "departure"}
+    assert ready(p) == {"waiting": "No flight plan yet", "icao": "", "stand": "", "kind": "departure", "ask": None, "rwy": ""}
     assert p.state.taxi is None                                         # nothing made up for OBS
     p.sel["dep"] = {"icao": "EHAM"}
     p.state.plan = TS.parse_ofp("<OFP><params><time_generated>7</time_generated></params><origin><icao_code>EHAM</icao_code>"
                                 "<pos_lat>52</pos_lat><pos_long>4</pos_long></origin><destination><icao_code>EKCH</icao_code>"
                                 "<pos_lat>55</pos_lat><pos_long>12</pos_long></destination></OFP>")
     t = ready(p)
-    assert (t["waiting"], t["icao"], t["stand"]) == ("Choose a runway in the settings", "EHAM", "C8")
+    assert (t["waiting"], t["icao"], t["stand"]) == ("Choose a runway", "EHAM", "C8") and t["ask"] == TS.RUNWAY
     p.settings_act("dep.rwy", "24")
     assert ready(p)["segments"]                                         # the route: the normal bar
     tick(p, at(52.0200, 3.9990, 3.0, hdg=90.0))
@@ -311,8 +311,8 @@ def test_the_waiting_bar_draws_one_line_the_aircraft_and_two_things_to_click():
     im = Paint()
     im.texts = []
     hits = TS.draw_taxi_bar(im, {"waiting": "No flight plan yet", "icao": "EHAM", "stand": "C8"}, 0)
-    assert [h[4] for h in hits] == [TS.SETTINGS, TS.PLANE]
-    assert [t for t in im.texts if t != "by TarmacXP"] == ["TAXI - EHAM", "STAND C8", "No flight plan yet"]
+    assert [h[4] for h in hits] == [TS.STAND, TS.SETTINGS, TS.PLANE]
+    assert [t for t in im.texts if t != "byTarmacXP"] == ["TAXI - EHAM", "  STAND ", "C8", "No flight plan yet"]
 
 
 def test_a_click_on_the_line_opens_the_settings_and_on_the_aircraft_the_map(tmp_path, monkeypatch):
