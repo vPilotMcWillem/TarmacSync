@@ -280,7 +280,7 @@ def on_bar_button(mouse, geo):
 
 
 def draw_bar_buttons(gl, over):
-    """The x at the top left of a bar; the x or the icon (click = minimise) lights up under the mouse (over = which)."""
+    """The x at the top left of a bar; only the x lights up under the mouse (over = which). The icon gets no border."""
     dl, c = gl.get_window_draw_list(), gl.get_color_u32_rgba
     wx, wy = gl.get_window_position()
     boxes = bar_controls(gl.get_window_size()[1])
@@ -292,9 +292,6 @@ def draw_bar_buttons(gl, over):
     col, th, m = c(*(BAR_INK if hot else BAR_GREY)), max(1.5, size * 0.1), size * 0.3
     dl.add_line(x0 + m, y0 + m, x1 - m, y1 - m, col, th)
     dl.add_line(x0 + m, y1 - m, x1 - m, y0 + m, col, th)
-    if over == "icon":
-        ix, iy, size = boxes["icon"]
-        dl.add_rect(wx + ix, wy + iy, wx + ix + size, wy + iy + size, c(*BAR_BLUE), size * 0.2, 0, 1.5)
 
 
 def draw_bar_tile(gl, opacity=BAR_OPACITY, warn=False, ask=False):
@@ -824,6 +821,8 @@ def draw_taxi_bar(gl, t, gs_kt, extra_m=0.0, opacity=BAR_OPACITY, font=BAR_FONT,
         text(m - tw / 2, y0 + 4 * s, name, BAR_DARK if cur else (BAR_INK if done else BAR_GREY))
     dl.add_circle_filled(x0, ly, 9 * s, c(*BAR_YELLOW))
     dl.add_circle_filled(x1, ly, 9 * s, c(*BAR_YELLOW))
+    if hold and en[1] == "HOLD " + hold:            # the sign of the holding point says it already
+        en[1] = ""
     for (lab, sub), right_align in ((st, False), (en, True)):       # on the margins, sub text on the row of the taxiway names
         if lab:                                                     # a blue sign: the stands, and the runway to leave from, can be chosen
             number = STAND if stands[right_align] else RUNWAY

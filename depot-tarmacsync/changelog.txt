@@ -15,7 +15,7 @@ TarmacSync 1.2.12
 - Another holding point (S6 instead of S7): the route now really goes over that taxiway, also when its last piece has no name
 - A holding point whose last piece to the runway has another name is found by its place
 - Map: stand numbers only of the terminal the aircraft is at
-- Taxi bar: the sign of the holding point stands at the runway end of the line
+- Taxi bar: the sign of the holding point stands at the runway end of the line; the grey HOLD text under the runway sign is left out when that sign has the same name
 - The runway is a blue sign with yellow letters, in the taxi bar and on the map, where it stays in view
 - Map: the holding points of your runway have two small red stripes, with their name there, near the runway
 - Map: the QNH, temperature and wind of the airport from its real METAR at the bottom left, the scale at the bottom right

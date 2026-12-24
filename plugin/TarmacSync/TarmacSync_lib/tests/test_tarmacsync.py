@@ -619,6 +619,21 @@ def test_bar_icon_drags_without_minimising(tmp_path, monkeypatch):
         assert x.geo == (geo[0] - 50, geo[1] + 20, geo[2] - 50, geo[3] + 20) and not p.cfg.get(which + "_min")
 
 
+def test_the_icon_gets_no_border_under_the_mouse_and_still_minimises(tmp_path, monkeypatch) -> None:
+    def borders(over: str | None) -> list[tuple]:
+        drawn: list[tuple] = []
+        im = FakeImgui()
+        im.add_rect = lambda *a, **k: drawn.append(a)
+        TS.draw_bar_buttons(im, over)
+        return drawn
+
+    assert len(borders("icon")) == len(borders(None)) == 1      # only that of the x
+    p, _x, frame, at = bar_rig(tmp_path, monkeypatch, "bar", (1399, 157, 2487, 41))
+    frame(at("icon"), True)
+    frame(at("icon"), False)
+    assert p.cfg["bar_min"] is True
+
+
 def test_bar_buttons_fit_at_every_size():
     for h in (TS.BAR_MIN_H, 40, 54, 83, 118, 300):
         q = TS.bar_controls(float(h))
@@ -1142,6 +1157,23 @@ def test_a_short_last_piece_keeps_its_holding_point_sign_to_click() -> None:
     assert s4[2] - s4[0] > 10 and b[2] <= s4[0]             # its own sign, and the one before it stays clear of it
     middle = ((s4[0] + s4[2]) / 2, (s4[1] + s4[3]) / 2)
     assert next(h[4] for h in hits if h[0] <= middle[0] <= h[2] and h[1] <= middle[1] <= h[3]) == 2
+
+
+def test_the_hold_text_under_the_runway_goes_when_the_last_sign_says_the_same() -> None:
+    def draw(kind: str, sign: str) -> tuple[list[str], list[int]]:
+        im = FakeImgui()
+        t = {"kind": kind, "icao": "TEST", "total_m": 1000.0, "progress_m": 0.0, "start": {"label": "C8", "sub": "STAND"},
+             "end": {"label": "RWY 24", "sub": "HOLD S7"},
+             "segments": [{"name": "A", "from_m": 0.0, "to_m": 990.0}, {"name": sign, "from_m": 990.0, "to_m": 1000.0, "change": True}]}
+        hits = TS.draw_taxi_bar(im, t, 0)
+        assert t["end"]["sub"] == "HOLD S7"                 # the data stays, the map needs it
+        return im.texts, [h[4] for h in hits]
+
+    texts, hits = draw("departure", "S7")
+    assert "HOLD S7" not in texts and "S7" in texts and 1 in hits
+    texts, hits = draw("departure", "S")
+    assert "HOLD S7" in texts and "S" in texts and 1 in hits
+    assert "HOLD S7" in draw("arrival", "S7")[0]
 
 
 def test_a_click_beside_the_signs_never_eats_the_next_click_on_a_sign(tmp_path, monkeypatch) -> None:

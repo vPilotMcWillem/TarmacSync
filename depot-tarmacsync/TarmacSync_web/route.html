@@ -65,12 +65,14 @@
     o += `<line x1="${x0}" x2="${x1}" y1="${ly}" y2="${ly}" stroke="${EDGE}" stroke-width="${7 * sc}"/>` +
          `<line x1="${px}" x2="${x1}" y1="${ly}" y2="${ly}" stroke="${BLUE}" stroke-width="${7 * sc}"/>` +
          `<line x1="${x0}" x2="${px}" y1="${ly}" y2="${ly}" stroke="${YELLOW}" stroke-width="${4 * sc}" stroke-dasharray="${14 * sc} ${10 * sc}"/>`;
+    let endSub = en.sub || '';
     (t.segments || []).forEach((g, i) => {                  // a tick between two taxiways, the name in a box below
       const ga = x(g.from_m), gb = x(g.to_m);
       const cur = t.here ? g.name === t.here : (prog >= g.from_m && prog < g.to_m), done = prog >= g.to_m;
       if (i) o += `<line x1="${ga}" x2="${ga}" y1="${ly - 12 * sc}" y2="${ly + 12 * sc}" stroke="${GREY}" stroke-width="${Math.max(1, 2 * sc)}"/>`;
       const name = String(g.name || ''), tw = width(name, 1.3);
       if (!name || gb - ga < Math.max(40 * sc, tw + 16 * sc)) return;
+      if (t.kind === 'departure' && i === t.segments.length - 1 && endSub === 'HOLD ' + name) endSub = '';   // its sign says it already
       const atHold = i === t.segments.length - 1 && !done && en.sub === 'HOLD ' + name;   // the holding point: its sign stands at the runway
       const m = atHold ? gb - tw / 2 - 8 * sc : (ga + gb) / 2, th = px13(1.3), y0 = ly + 18 * sc;
       o += `<rect x="${m - tw / 2 - 8 * sc}" y="${y0}" width="${tw + 16 * sc}" height="${th + 8 * sc}" rx="${5 * sc}" fill="${cur ? YELLOW : DARK}"` +
@@ -83,7 +85,7 @@
       if (e) o += `<rect x="${bx}" y="${ly - 17 * sc}" width="${wl}" height="${px13(1.6) + 6 * sc}" rx="${5 * sc}" fill="${SIGN_BLUE}"/>`;
       o += text(bx + e, ly - 14 * sc, l || '', e ? YELLOW : INK, 1.6);
     });
-    o += text(lx, ly + 14 * sc, st.sub || '', GREY) + text(rx, ly + 14 * sc, en.sub || '', GREY, 1, 'end');
+    o += text(lx, ly + 14 * sc, st.sub || '', GREY) + text(rx, ly + 14 * sc, endSub, GREY, 1, 'end');
     o += `<path transform="translate(${px} ${ly}) rotate(90) scale(${17 * sc / 62})" fill="${INK}" d="${AIRCRAFT}"/>`;   // the aircraft
     if (o !== lastSvg) { lastSvg = o; const svg = document.getElementById('svg'); svg.setAttribute('viewBox', `0 0 ${w} ${h}`); svg.innerHTML = o; }
     bar.classList.add('show');
