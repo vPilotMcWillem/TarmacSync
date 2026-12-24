@@ -135,6 +135,7 @@ Found a bug or have an idea? [Open an issue](https://github.com/vPilotMcWillem/T
 
 ## What changed
 
+- **Plugin 1.2.15:** the pictures and the guide show the new map. The plugin works the same as 1.2.14.
 - **Plugin 1.2.14:** a clearer map with white edged runways, and the yellow lines of X-Plane's own airport when a scenery add-on has none; a departure route always stops before the runway, the right stand when its number is twice in the airport data, and the right airport when two are close together.
 - **Plugin 1.2.13:** the bar and the map always show the airport where your aircraft is in X-Plane, also without a SimBrief plan, with the runway in use now; an airport is read much faster on a Mac.
 - **Plugin 1.2.12:** TarmacSync plans the taxi route itself: taxi bar, map and blue line without TarmacPilot, also at the gate. The runways come from your SimBrief plan. Its route goes with the real taxi traffic (VATSIM or IVAO, else the live traffic map, else LiveTraffic). The bar is always there on the ground and says what is missing. A click on the holding point lists the other holding points. QNH, temperature and wind under the map, metric or imperial units. With TarmacPilot: a CLEARANCE button in the bar. The runway and the stand are blue signs in the bars: a click lists all runways, best wind first, or the stands that suit your aircraft. Departure and Arrival are no longer in the settings.

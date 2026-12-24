@@ -1,3 +1,6 @@
+TarmacSync 1.2.15
+- The pictures and the guide show the new map. The plugin works the same as 1.2.14.
+
 TarmacSync 1.2.14
 - A departure route never goes onto the runway to taxi along it: the line stops before the runway, at airports where that happened (Kuala Lumpur 15, Longyearbyen 10, Tahiti 22)
 - After landing the route goes to the right stand when a stand number is twice in the airport data (Sydney 11)

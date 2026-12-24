@@ -35,7 +35,7 @@ from .TarmacSync_lib import airmap, aptdata, barcanvas, choices, glui, ownroute,
 from .TarmacSync_lib.route import gearlayout, localtraffic, presence, trafficsource
 from .TarmacSync_lib.route.config import FLOW_FOLLOW_MIN_PIECES
 
-VERSION = "1.2.14"
+VERSION = "1.2.15"
 NAME = "TarmacSync"
 HOST = "127.0.0.1"
 PORT = 8737
