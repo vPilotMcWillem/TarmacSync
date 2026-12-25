@@ -31,7 +31,7 @@ On by default, like the taxi bar. It shows from the holding point of your depart
 
 ## OBS and tablet
 
-`http://127.0.0.1:8737/bar` shows the taxi bar with the map under it and changes to the flight bar by itself. For a tablet in the cockpit use AviTab with the free add-on [avitab-browser](https://github.com/rswilem/avitab-browser). Not on a Mac: open the address in Safari there. In OBS the same address shows only the bar (`?map=1` adds the map). More in chapter 20 of the guide.
+`http://127.0.0.1:8737/bar` shows the taxi bar with the map under it and changes to the flight bar by itself. For a tablet in the cockpit use AviTab with the free add-on [avitab-browser](https://forums.x-plane.org/files/file/93812-avitab-browser-a-web-browser-addon-for-the-avitab-plugin/). Not on a Mac: open the address in Safari there. In OBS the same address shows only the bar (`?map=1` adds the map). More in chapter 20 of the guide.
 
 ## Install
 1. You need X-Plane 12 with **XPPython3**. **TarmacPilot** is optional: without it TarmacSync plans the route itself (runways from SimBrief; another runway, holding point, exit or stand is a click in the bars).

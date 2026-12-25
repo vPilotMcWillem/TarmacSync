@@ -20,6 +20,7 @@
   "docs": [
     "README.md",
     "Documentation/TarmacSync_MANUAL.md",
+    "Documentation/TarmacSync_INSTALL.md",
     "Documentation/infographic.html"
   ],
   "suite_docs": [
@@ -44,14 +45,6 @@
       "text": "Script {script}"
     },
     {
-      "file": "Documentation/TarmacSync_MANUAL.md",
-      "text": "Plugin {release}"
-    },
-    {
-      "file": "Documentation/TarmacSync_MANUAL.md",
-      "text": "Script {script}"
-    },
-    {
       "file": "plugin/TarmacSync/changelog.txt",
       "text": "TarmacSync {release}",
       "head": 40
@@ -62,6 +55,11 @@
     },
     {
       "file": "Documentation/TarmacSync_Guide.pdf",
+      "text": "Script {script} · X-Plane plugin {release}",
+      "head": 200
+    },
+    {
+      "file": "Documentation/TarmacSync_Install_Guide.pdf",
       "text": "Script {script} · X-Plane plugin {release}",
       "head": 200
     }

@@ -89,7 +89,7 @@ The taxi bar shows your way from the gate to the runway, and after landing from 
 
 ## Works with the TarmacXP Suite
 
-TarmacSync works on its own, and together with the other Tarmac products. With **TarmacPilot** the taxi bar shows TarmacPilot's route, and the stand in your SimBrief plan (`ARRIVAL_STAND=`) is the stand TarmacPilot taxis to. **TarmacView** has no direct link. More in chapter 18 of the guide.
+TarmacSync works on its own, and together with the other Tarmac products. With **TarmacPilot** the taxi bar shows TarmacPilot's route, and the stand in your SimBrief plan (`ARRIVAL_STAND=`) is the stand TarmacPilot taxis to. **TarmacView** has no direct link. More in the [user guide](Documentation/TarmacSync_Guide.pdf).
 
 ## Settings
 
@@ -121,7 +121,7 @@ The plugin: the **[SkunkCrafts Updater](https://updater.skunkcrafts.com)** keeps
 
 ## Troubleshooting and debug log
 
-Something does not work? See chapter 13 of the [user guide](Documentation/TarmacSync_Guide.pdf). The **Debug** button in the toolbar downloads `debug.txt` with a full log of the run.
+Something does not work? See *Problems and solutions* in the [user guide](Documentation/TarmacSync_Guide.pdf). The **Debug** button in the toolbar downloads `debug.txt` with a full log of the run.
 
 - **10-hour window:** in *Schedules* mode AirLabs only looks about 10 hours into the future (and never into the past). Planning further ahead triggers the fallback logic, or use *Routes* mode.
 - **Overwrite warning:** the Flight Number and Remarks fields are replaced without confirmation.
@@ -135,6 +135,7 @@ Found a bug or have an idea? [Open an issue](https://github.com/vPilotMcWillem/T
 
 ## What changed
 
+- **Plugin 1.2.16:** a new, simpler user guide, with a separate install guide, and the new logo "Live taxi routes". The settings window shows the version and the license at the bottom. The taxi bar and the map work the same as 1.2.15.
 - **Plugin 1.2.15:** the pictures and the guide show the new map. The plugin works the same as 1.2.14.
 - **Plugin 1.2.14:** a clearer map with white edged runways, and the yellow lines of X-Plane's own airport when a scenery add-on has none; a departure route always stops before the runway, the right stand when its number is twice in the airport data, and the right airport when two are close together.
 - **Plugin 1.2.13:** the bar and the map always show the airport where your aircraft is in X-Plane, also without a SimBrief plan, with the runway in use now; an airport is read much faster on a Mac.
@@ -156,7 +157,7 @@ All versions: [CHANGELOG.md](CHANGELOG.md) (SimBrief script) and [changelog.txt]
 
 ## Documentation
 
-- [User guide (PDF)](Documentation/TarmacSync_Guide.pdf): install, API key, usage, taxi bar, troubleshooting, compatibility
+- [User guide (PDF)](Documentation/TarmacSync_Guide.pdf): your first flight, the taxi bar and the map, another route from ATC, problems and solutions
 - [TarmacXP install page](https://vpilotmcwillem.github.io/TarmacXP/install/) and the [infographic](Screenshots/TarmacSync_Infographic_Map.png)
 - [Changelog](CHANGELOG.md)
 - The latest release contains the complete package as a zip: [Releases](../../releases/latest)
@@ -167,14 +168,14 @@ TarmacSync is licensed under the [Mozilla Public License, version 2.0](LICENSE).
 
 ## OBS and tablet
 
-The plugin serves one web page: `http://127.0.0.1:8737/bar`. It shows the taxi bar with the airport map open under it, the flight bar once you are past the holding point, and the taxi bar again after the landing.
+The plugin has two addresses: `http://127.0.0.1:8737/bar` for the bar, also in avitab-browser, and `http://127.0.0.1:8737/` for the start page with a link and the status. The bar page shows the taxi bar with the airport map open under it, the flight bar once you are past the holding point, and the taxi bar again after the landing.
 
-- **Tablet in the cockpit:** in AviTab with the free add-on [avitab-browser](https://github.com/rswilem/avitab-browser), type the address in the address bar. Not on a Mac: open the address in Safari there. Zoom with **[+]** and **[-]** or the mouse wheel.
+- **Tablet in the cockpit:** in AviTab with the free add-on [avitab-browser](https://forums.x-plane.org/files/file/93812-avitab-browser-a-web-browser-addon-for-the-avitab-plugin/), type the address in the address bar. Not on a Mac: open the address in Safari there. Zoom with **[+]** and **[-]** or the mouse wheel.
 - **OBS:** add a **Browser** source with the same address (1920 x 1080). It shows only the bar, on a transparent background; `?map=1` adds the map, `?pos=bottom` puts the bar at the bottom.
 
 ![The /bar page: the taxi bar with the map under it](Screenshots/TarmacSync_Web_Bar.png)
 
-The address works on the X-Plane computer only, unless you set `host` (chapter 20 of the guide). The [Streaming folder](https://github.com/vPilotMcWillem/TarmacSync/tree/main/Streaming) also has a stream frame (`Streaming/TarmacSync_stream_frame_1080p.png` and `_4K.png`), a start screen (`Streaming/TarmacSync_start_screen.png`), more scenes and the animated overlay `Streaming/overlay.html?p=sync`.
+The address works on the X-Plane computer only, unless you set `host` (see *On another device* in the guide). The [Streaming folder](https://github.com/vPilotMcWillem/TarmacSync/tree/main/Streaming) also has a stream frame (`Streaming/TarmacSync_stream_frame_1080p.png` and `_4K.png`), a start screen (`Streaming/TarmacSync_start_screen.png`), more scenes and the animated overlay `Streaming/overlay.html?p=sync`.
 
 ## Support the project
 

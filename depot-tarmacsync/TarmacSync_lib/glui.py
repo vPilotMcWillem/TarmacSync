@@ -16,6 +16,7 @@ GROUP_H, PART_H, INDENT = 30, 25, 14               # a heading of a group, of a 
 BAR_W, GRAB_W, ROUND = 14, 10, 4                    # scrollbar, slider grab, corners
 WHEEL_PX, ROW_H, ROWS = 65, FONT_H + GAP_Y, 8       # one notch of the wheel; a row of a list; rows a list shows
 BLINK_S, VIEW_S, DOUBLE_S = 0.5, 0.25, 0.3
+FOOT_SIZE = 0.8                                     # the small letters at the bottom of the window
 
 BACK = bc.NAVY[:3] + (1.0,)
 FIELD, HEAD = bc.rgba("#1E314B"), bc.rgba("#233A5A")
@@ -144,6 +145,7 @@ class Ui:
         self.combo, self.field = None, None         # the open list; the active text field
         self.click, self.ended, self.slid = None, {}, None     # what happened, for the next run
         self.canvas, self.hits, self.rows, self.row_focus = None, {}, [], None
+        self.room = 0.0                              # the height of the window
 
     # -- one run
     def begin(self, width, pixel):
@@ -273,6 +275,19 @@ class Ui:
         self._text(left + 34 + size, cy - FONT_H / 2.0, title, bc.INK)
         self._hit(ident, "press", rect)
         return self._clicked(ident)
+
+    def footer(self, *lines: str) -> None:
+        """Small grey lines in the middle: at the bottom of the window, or below everything when that is higher."""
+        size = min(FOOT_SIZE, (self._right() - PAD) / (max(map(len, lines)) * FONT_W))      # a narrow window: still on one line
+        step = FONT_H * size + 2
+        self.y = max(self.y + 2 * GAP_Y, self.room - PAD - step * len(lines) - GAP_Y)
+        self.canvas.add_rect_filled(PAD, self.y, self._right(), self.y + 1, bc.EDGE)
+        self.y += GAP_Y + 1
+        self.canvas.set_window_font_scale(size)
+        for line in lines:
+            self._text((self.width - len(line) * FONT_W * size) / 2.0, self.y, line, bc.GREY)
+            self.y += step
+        self.canvas.set_window_font_scale(1.0)
 
     def end_sections(self):
         """What follows belongs to the window again, not to the last section."""
@@ -451,6 +466,7 @@ class Window(bc.Window):
         """settings_ui.draw, once for everything that happened, then once more to show the result."""
         events, self.events = self.events, []
         ui = self.ui
+        ui.room = self.size[1]
         for kind, what in events + [(None, None)]:
             bar = BAR_W if ui.canvas is not None and ui.height > self.size[1] else 0
             ui.begin(width - bar, pixel)

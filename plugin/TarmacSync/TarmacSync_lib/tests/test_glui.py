@@ -511,6 +511,21 @@ def test_scrolling_with_wheel_and_scrollbar_and_a_resized_window(rig):
     assert win.thumb("main") and ui.hits["##simbrief_id"].rect[2] <= 400
 
 
+def test_the_footer_is_small_and_at_the_bottom_of_the_window(first: Rig, monkeypatch: pytest.MonkeyPatch) -> None:
+    win, ui = first.win, first.win.ui
+    texts = ui.canvas.texts
+    assert texts[-2].startswith("TarmacSync v%s " % TS.VERSION) and "vPilotMcWillem" in texts[-2] and "MPL 2.0" in texts[-1]
+    assert win.thumb("main") is None and win.size[1] - 2 * glui.PAD < ui.height <= win.size[1]      # at the bottom, no scrollbar for it
+    assert all(ch in letters._FULL or ch.isspace() for ch in texts[-2] + texts[-1])
+    placed, real = [], ui._text
+    monkeypatch.setattr(ui, "_text", lambda x, y, text, col: placed.append((x, len(text) * glui.FONT_W * ui.canvas._scale, text)) or real(x, y, text, col))
+    first.x.geo = (0, 150, 300, 0)                                    # small: below everything, still inside
+    first.draw()
+    assert ui.hits["Close"].rect[3] < ui.height - 2 * glui.FONT_H * 0.5
+    small = [(x, w) for x, w, text in placed if "TarmacXP" in text or "MPL" in text][-2:]      # the last layout: beside the scrollbar
+    assert len(small) == 2 and all(x >= 0 and x + w <= 300 - glui.BAR_W for x, w in small)
+
+
 def test_laid_out_only_when_something_changed(rig, monkeypatch):
     runs, real = [], settings_ui.draw
     monkeypatch.setattr(settings_ui, "draw", lambda *a: runs.append(1) or real(*a))

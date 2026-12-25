@@ -25,6 +25,6 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ github.ref_name }}
         run: |
-          gh release create "$TAG" TarmacSync.user.js install.html "TarmacSync_XPlane_${TAG#v}.zip" Documentation/TarmacSync_Guide.pdf \
+          gh release create "$TAG" TarmacSync.user.js install.html "TarmacSync_XPlane_${TAG#v}.zip" Documentation/TarmacSync_Guide.pdf Documentation/TarmacSync_Install_Guide.pdf \
             --title "TarmacSync $TAG" \
             --notes-file ".github/release-notes/$TAG.md"

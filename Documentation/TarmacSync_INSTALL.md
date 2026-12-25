@@ -1,0 +1,85 @@
+# Install TarmacSync
+
+You do this once. After that TarmacSync is ready every time you fly.
+
+TarmacSync has two parts. Install both, or only the one you want:
+
+- **Real flights in SimBrief:** steps 1 to 3.
+- **The taxi bar and the map in X-Plane 12:** step 4.
+
+Open the **[TarmacXP install page](https://vpilotmcwillem.github.io/TarmacXP/install/)** and choose **TarmacSync**. The page takes you through the same four steps.
+
+> **On a Mac with Safari?** Do steps 1 and 2 as shown under *Safari on a Mac*, and then go on with step 3.
+
+## Step 1. Get Tampermonkey
+
+Tampermonkey is a free browser extension that lets TarmacSync work inside SimBrief. Install it from the install page.
+
+Do you already use another one, such as Violentmonkey? That works too.
+
+## Step 2. Install TarmacSync
+
+1. Click **Install TarmacSync** on the install page.
+2. Click **Install** in the window that opens.
+
+**Did you use RFD (RealFlight Dispatcher), the old version?** Remove it first: click the Tampermonkey icon, then **Dashboard**, then the bin next to *RFD - RealFlight Dispatcher*. Your key and settings stay.
+
+## Step 3. Add your AirLabs key
+
+AirLabs gives TarmacSync the real flights. A free account is enough.
+
+1. Log in to SimBrief.
+2. Sign up at [airlabs.co](https://airlabs.co) and copy your API key.
+3. Paste the key on the install page and click **Save key and open SimBrief**.
+
+You now see the TarmacSync toolbar at the bottom right in SimBrief:
+
+<img class="shot" style="width:auto;max-width:100%" src="../Screenshots/TarmacSync_Toolbar.png" alt="The TarmacSync toolbar on SimBrief: the TarmacSync icon, Real Flights, Debug, Mode: Schedules and the airline field with KL">
+
+**Do you see Load key in the toolbar?** Then the key is not saved yet. Click it, paste your key and click **Save key**. Use another browser or computer? Paste the key there once too.
+
+## Step 4. Install the taxi bar in X-Plane 12
+
+You need X-Plane 12 with the free [XPPython3](https://xppython3.readthedocs.io/) plugin. It works with the most common aircraft.
+
+1. Close X-Plane.
+2. **In Chrome, Edge or Opera:** click **Choose X-Plane folder** on the install page, choose your X-Plane 12 folder and click **Install TarmacSync** in step 4.
+   **In another browser:** download the zip in step 4 and unpack it in your X-Plane 12 folder.
+3. Start X-Plane and load your aircraft at a gate. The taxi bar appears at the top of the screen.
+4. Open **Plugins → TarmacSync → Settings... → Flight → SimBrief** and type your SimBrief Pilot ID.
+
+**On a Mac with an Apple chip:** also install the free Python (3.10 or newer) from [python.org](https://www.python.org/downloads/). TarmacSync then reads airports much faster.
+
+**That is all. Have a good flight!** How everything works is in the [TarmacSync Guide](TarmacSync_Guide.pdf).
+
+## Safari on a Mac
+
+1. Get the free app **Userscripts** in the [Mac App Store](https://apps.apple.com/app/userscripts/id1463298887) and open it once.
+2. Does it say **Safari Extension Disabled**? Click **Open Safari Settings** and tick **Userscripts**.
+
+<img class="shot" style="width:75%" src="../Screenshots/TarmacSync_Mac_Userscripts.png" alt="Left: Userscripts in the Mac App Store. Right: the app with the red dot, Safari Extension Disabled, and the button Open Safari Settings">
+
+3. In the same window click **Edit Websites...** and set `vpilotmcwillem.github.io` and `dispatch.simbrief.com` to **Allow**. Is a website not in the list? Safari asks you when you open it.
+
+<img class="shot" style="width:55%" src="../Screenshots/TarmacSync_Mac_Safari_Extensions.png" alt="Safari settings, Extensions: Userscripts is ticked; the button on the left under the permissions opens the list of websites">
+
+4. On the install page click **Install TarmacSync**. Click the Userscripts icon **&lt;/&gt;** next to the address bar, and then the **yellow bar**.
+5. **Scroll down** in that window and click **Install**.
+
+<img class="shot" style="width:85%" src="../Screenshots/TarmacSync_Mac_Safari_Install.png" alt="1: allow this website. 2: click the yellow bar, Userscript Detected, Click to install. 3: scroll down and click Install">
+
+**A small warning triangle on the icon?** Click the icon and choose **Always Allow on This Website**. Then reload the page.
+
+## Updates
+
+- **In SimBrief:** TarmacSync updates itself.
+- **In X-Plane:** use the free [SkunkCrafts Updater](https://updater.skunkcrafts.com). It keeps your settings.
+
+## Remove TarmacSync
+
+- **From SimBrief:** delete TarmacSync in the dashboard of your browser extension.
+- **From X-Plane:** close X-Plane. In `X-Plane 12/Resources/plugins/PythonPlugins`, delete the folder `TarmacSync` and the file `PI_TarmacSync.py`.
+
+## Need help?
+
+Look at *Problems and solutions* in the [TarmacSync Guide](TarmacSync_Guide.pdf), or [ask us on GitHub](https://github.com/vPilotMcWillem/TarmacSync/issues/new/choose). **Never share your AirLabs key.**

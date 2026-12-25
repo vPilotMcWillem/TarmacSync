@@ -3,7 +3,7 @@
 
 draw(gl, ui, act):  `gl` = the controls (glui.Ui, which answers Dear ImGui's calls); `ui` gives the values, `act(name, value)` changes them.  ui has:
   simbrief_id, status, plan (dict or None), tp_available, tarmacpilot, sim_bar, sel {"dep": {...}, "arr": {...}},
-  obs_urls.
+  obs_urls, version.
 act names: real_traffic, vatsim_id, ivao_id, simbrief_id, fetch, tarmacpilot, sim_bar, bar_opacity, bar_opacity_save, bar_font, bar_font_save, bar_reset,
 flight_bar, fbar_opacity, fbar_opacity_save, fbar_font, fbar_font_save, fbar_reset, dep.<field>, arr.<field>, close,
 section (name, open)."""
@@ -19,6 +19,8 @@ WINDOW_W, WINDOW_H = 560, 620
 CONTROL_X = 200                     # every control starts here: one straight column
 BUTTON_W = 110
 ID_PAUSE_S = 1.5                    # typing paused this long = the field is complete
+FOOTER = ("TarmacSync v%s   (c) 2026 vPilotMcWillem, creator of TarmacXP",
+          "Open-source software under the Mozilla Public License 2.0 (MPL 2.0)")
 _draft = {}                         # field -> (text being typed, time of the last key)
 
 
@@ -155,6 +157,7 @@ def _window(gl, ui, act):
     gl.spacing()
     if gl.button("Close", BUTTON_W, 0):
         act("close", None)
+    gl.footer(*(line % ui.version if "%s" in line else line for line in FOOTER))
 
 
 def _flight(gl, ui, act):

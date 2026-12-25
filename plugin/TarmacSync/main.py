@@ -35,7 +35,7 @@ from .TarmacSync_lib import airmap, aptdata, barcanvas, choices, glui, ownroute,
 from .TarmacSync_lib.route import gearlayout, localtraffic, presence, trafficsource
 from .TarmacSync_lib.route.config import FLOW_FOLLOW_MIN_PIECES
 
-VERSION = "1.2.15"
+VERSION = "1.2.16"
 NAME = "TarmacSync"
 HOST = "127.0.0.1"
 PORT = 8737
@@ -2569,7 +2569,7 @@ class SettingsView:
     """What the settings window shows (settings_ui.draw reads these names)."""
 
     def __init__(self, pi):
-        self.pi = pi
+        self.pi, self.version = pi, VERSION
         self.simbrief_id = pi.cfg.get("simbrief_id", "")
         self.tp_available = os.path.isfile(TP_PLUGIN)
         self.tp_simbrief_id = pi.tp_simbrief_id() if pi.cfg.get("tarmacpilot") and not self.simbrief_id else ""

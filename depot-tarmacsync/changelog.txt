@@ -1,3 +1,8 @@
+TarmacSync 1.2.16
+- A new, simpler user guide: how to use TarmacSync and what to do when something is wrong. Installing has its own guide
+- The logo and the pictures say what TarmacSync does: live taxi routes
+- The settings window shows the version, the copyright and the licence at the bottom, in small letters
+
 TarmacSync 1.2.15
 - The pictures and the guide show the new map. The plugin works the same as 1.2.14.
 

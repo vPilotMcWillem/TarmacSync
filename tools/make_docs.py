@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
 # This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0.
 # If a copy of the MPL was not distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
-"""Make Screenshots/TarmacSync_Infographic_Map.png, Screenshots/TarmacSync_Taxi_Bar_Explained.png, the small donate button docs/TarmacSync_donate.png and Documentation/TarmacSync_Guide.pdf.
+"""Make Screenshots/TarmacSync_Infographic_Map.png, Screenshots/TarmacSync_Taxi_Bar_Explained.png, the small donate button docs/TarmacSync_donate.png, Documentation/TarmacSync_Guide.pdf and Documentation/TarmacSync_Install_Guide.pdf.
 
 Usage:  python3 tools/make_docs.py [TarmacXP folder]          (default: ../TarmacXP next to this project)
 Needs:  Google Chrome (or set CHROME to a Chrome/Chromium program), an internet connection (the Inter font) and  pip install markdown
 
-Sources: Documentation/infographic.html, Documentation/taxibar.html, Documentation/TarmacSync_MANUAL.md and the brand project TarmacXP.
+Sources: Documentation/infographic.html, Documentation/taxibar.html, Documentation/TarmacSync_MANUAL.md, Documentation/TarmacSync_INSTALL.md and the brand project TarmacXP.
 The version numbers on the cover come from TarmacSync.user.js (script) and plugin/TarmacSync/main.py (plugin)."""
 import base64
 import os
@@ -83,14 +83,14 @@ def chrome(content, *args):
 
 
 CSS = """@page{size:A4;margin:18mm 16mm;@bottom-right{content:counter(page);font:600 9.5pt Inter,sans-serif;color:#4A5568}} @page full{margin:0;@bottom-right{content:none}}
-*{box-sizing:border-box} body{font:10.5pt/1.5 Inter,sans-serif;color:#16243F;margin:0;-webkit-print-color-adjust:exact}
+*{box-sizing:border-box} body{font:10.5pt/1.5 Inter,sans-serif;font-variant-ligatures:none;color:#16243F;margin:0;-webkit-print-color-adjust:exact}
 .cover{page:full;break-after:page;width:210mm;height:296.5mm;background:linear-gradient(#16243F,#0A0F1C);display:flex;align-items:center;justify-content:center;overflow:hidden}
-.cover{flex-direction:column;gap:14mm;color:#EDFAFF;text-align:center} .cover .photo{width:170mm;border-radius:4mm} .cover h2{border:0;color:#FFB323;letter-spacing:.35em;font-size:13pt;margin:0;padding:0;text-transform:uppercase} .cover p{color:#B3BCBD;margin:0}
+.cover{flex-direction:column;gap:14mm;color:#EDFAFF;text-align:center} .cover .photo{width:125mm;border-radius:4mm;box-shadow:0 0 0 .4mm #2C4170} .cover h2{border:0;color:#FFB323;letter-spacing:.35em;font-size:13pt;margin:0;padding:0;text-transform:uppercase} .cover p{color:#B3BCBD;margin:0}
 h1{font-size:23pt;font-weight:800;font-style:italic;border-bottom:3px solid #FFB323;padding-bottom:8px} h2{font-size:15pt;border-left:5px solid #1E8CFF;padding-left:9px;margin:22px 0 10px;break-after:avoid}
 h3{break-after:avoid}
 td code{white-space:nowrap} code{font-size:9pt;background:#E9EFF5;border-radius:4px;padding:1px 4px;overflow-wrap:anywhere} pre{background:#16243F;color:#EDFAFF;border-radius:8px;padding:10px 14px;break-inside:avoid} pre code{background:none;color:inherit}
 table{width:100%;border-collapse:collapse;margin:10px 0} th{background:#16243F;color:#EDFAFF;text-align:left} th,td{padding:6px 8px;border-bottom:1px solid #D6DEE6;vertical-align:top} tr{break-inside:avoid}
-a{color:#0F5FD6} blockquote{margin:12px 0;padding:8px 14px;border-left:4px solid #FFB323;background:#E9EFF5} hr{border:0;border-top:1px solid #D6DEE6} footer{margin-top:26px;border-top:1px solid #D6DEE6;padding-top:8px;font-size:9pt;color:#4A5568}
+a{color:#0F5FD6} blockquote{margin:12px 0;padding:8px 14px;border-left:4px solid #FFB323;background:#E9EFF5} blockquote p{margin:0} hr{border:0;border-top:1px solid #D6DEE6} footer{margin-top:26px;border-top:1px solid #D6DEE6;padding-top:8px;font-size:9pt;color:#4A5568}
 .contents{break-after:page} .contents-title{margin-top:0} .contents .toc ul{list-style:none;margin:0;padding:0} .contents .toc ul ul{margin:2px 0 6px 22px}
 .contents .toc li{margin:3px 0} .contents .toc>ul>li>a{font-weight:700;font-size:11.5pt} .contents .toc a{text-decoration:none;color:#0F5FD6;display:flex} .contents .toc a[data-page]::after{content:attr(data-page);margin-left:auto;padding-left:6mm}
 img.shot{width:100%;border-radius:6px;border:1px solid #D6DEE6;margin:6px 0}"""
@@ -134,20 +134,32 @@ def main(brand):
         page = page.replace("{{wordmark}}", uri(os.path.join(brand, WORDMARK)))
         chrome(page, "--window-size=" + size, "--force-device-scale-factor=2", "--screenshot=" + os.path.join(SHOT, picture))
 
-    with open(os.path.join(DOC, "TarmacSync_MANUAL.md"), encoding="utf-8") as fh:
+    guides(brand)
+
+
+def guides(brand):
+    """The two PDFs: the user guide (with contents) and the short install guide."""
+    make_guide(brand, "TarmacSync_MANUAL.md", "TarmacSync_Guide.pdf", "User guide", True)
+    make_guide(brand, "TarmacSync_INSTALL.md", "TarmacSync_Install_Guide.pdf", "Install guide", False)
+
+
+def make_guide(brand, source, target, title, with_contents):
+    """One PDF: the cover, the contents if wanted, and the text of a Markdown file from Documentation."""
+    with open(os.path.join(DOC, source), encoding="utf-8") as fh:
         md = markdown.Markdown(extensions=["tables", "fenced_code", "toc", "sane_lists"], extension_configs={"toc": {"toc_depth": "2-3"}}, tab_length=3)
         body = md.convert(prepare(fh.read()))
-    contents = '<div class="contents"><h2 class="contents-title">Contents</h2>' + md.toc + "</div>"
-    cover = ('<div class="cover"><img class="photo" src="%s"><h2>User manual</h2><p>Script %s · X-Plane plugin %s</p></div>'
-             % ((uri(os.path.join(brand, "TarmacSync", "banner", "TarmacSync_thumbnail.jpg")),) + version()))
-    guide = os.path.join(DOC, "TarmacSync_Guide.pdf")
-    page = ('<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>TarmacSync for SimBrief — User Manual</title>'
+    contents = '<div class="contents"><h2 class="contents-title">Contents</h2>' + md.toc + "</div>" if with_contents else ""
+    cover = ('<div class="cover"><img class="photo" src="%s"><h2>%s</h2><p>Script %s · X-Plane plugin %s</p></div>'
+             % ((uri(os.path.join(brand, "TarmacSync", "banner", "TarmacSync_thumbnail.jpg")), title) + version()))
+    guide = os.path.join(DOC, target)
+    page = ('<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>TarmacSync: ' + title + '</title>'
            '<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:ital,wght@0,400;0,600;0,700;0,800;1,400;1,800&display=block"><style>' + CSS + "</style></head><body>"
            + cover + contents + body + "</body></html>")
     options = ("--no-pdf-header-footer", "--generate-pdf-document-outline", "--print-to-pdf=" + guide)
     chrome(page, *options)                          # once to see on which page every chapter lands, then with those numbers
-    chrome(page.replace(contents, numbered(contents, guide)), *options)
-    print("infographic and guide made")
+    if with_contents:
+        chrome(page.replace(contents, numbered(contents, guide)), *options)
+    print(target + " made")
 
 
 if __name__ == "__main__":

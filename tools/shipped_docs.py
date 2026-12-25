@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""The guide and the manual as they go into every download and the updater.
+"""The guide, the install guide and the manual as they go into every download and the updater.
 
-Usage:  python3 tools/shipped_docs.py <folder>      writes both files into that folder
+Usage:  python3 tools/shipped_docs.py <folder>      writes the files into that folder
 
-The guide goes as it is. In the manual, relative links to pictures and files only work inside the
+The guides (PDF) go as they are. In the manual, relative links to pictures and files only work inside the
 repository, so the copy gets their full GitHub addresses (LF, UTF-8). make_install_zip.py,
 make_depot.py and the release workflow all use this, so they ship the same bytes."""
 import posixpath
@@ -13,6 +13,7 @@ from pathlib import Path
 
 DOCS = Path(__file__).resolve().parent.parent / "Documentation"
 GUIDE = "TarmacSync_Guide.pdf"
+INSTALL = "TarmacSync_Install_Guide.pdf"
 MANUAL = "TarmacSync_MANUAL.md"
 RAW = "https://raw.githubusercontent.com/vPilotMcWillem/TarmacSync/main/"
 BLOB = "https://github.com/vPilotMcWillem/TarmacSync/blob/main/"
@@ -30,13 +31,13 @@ def _absolute(match: "re.Match[str]") -> str:
 
 
 def shipped_docs() -> dict[str, bytes]:
-    """File name -> contents of the two documents, ready to ship."""
+    """File name -> contents of the documents, ready to ship."""
     text = (DOCS / MANUAL).read_bytes().decode("utf-8").replace("\r\n", "\n")
-    return {GUIDE: (DOCS / GUIDE).read_bytes(), MANUAL: LINK.sub(_absolute, text).encode("utf-8")}
+    return {GUIDE: (DOCS / GUIDE).read_bytes(), INSTALL: (DOCS / INSTALL).read_bytes(), MANUAL: LINK.sub(_absolute, text).encode("utf-8")}
 
 
 def main(folder: str) -> None:
-    """Write both documents into the folder, which is made if needed."""
+    """Write the documents into the folder, which is made if needed."""
     out = Path(folder)
     out.mkdir(parents=True, exist_ok=True)
     for name, data in shipped_docs().items():
