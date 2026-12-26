@@ -15,4 +15,4 @@ Segment: TarmacSync / Taxibalk
 **Test:** de falende test slaagt en de andere tests van de taxibalk blijven goed.
 **Let op:** dit verandert Sync zelf, dus alleen na akkoord.
 
-**Let op:** besluit 25-12: "Van TarmacSync afblijven. Alles wat gebouwd wordt is een aanvulling OP Sync, niet IN Sync." Verandert dit plan TarmacSync zelf, dan alleen na uitdrukkelijk ja.
+**Let op:** dit plan verandert TarmacSync zelf: alleen na akkoord van de eigenaar.

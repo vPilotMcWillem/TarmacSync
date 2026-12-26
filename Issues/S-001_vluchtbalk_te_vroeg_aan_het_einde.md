@@ -15,4 +15,4 @@ Segment: TarmacSync / Vluchtbalk
 **Test:** de falende test krijgt een vliegveld met aanvliegroute en slaagt dan, de test van de reparatie slaagt, en daarna zelf vliegen met een STAR langs het veld.
 **Let op:** dit verandert Sync zelf, dus alleen na akkoord.
 
-**Let op:** besluit 25-12: "Van TarmacSync afblijven. Alles wat gebouwd wordt is een aanvulling OP Sync, niet IN Sync." Verandert dit plan TarmacSync zelf, dan alleen na uitdrukkelijk ja.
+**Let op:** dit plan verandert TarmacSync zelf: alleen na akkoord van de eigenaar.

@@ -8,7 +8,7 @@ from types import SimpleNamespace
 import pytest
 
 sys.dont_write_bytecode = True
-ROOT = os.environ["SPEC_SYNC"]
+ROOT = os.environ.setdefault("SPEC_SYNC", os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..")))
 PLUGIN = os.path.join(ROOT, "plugin")
 TESTS = os.path.join(PLUGIN, "TarmacSync", "TarmacSync_lib", "tests")
 for path in (os.path.dirname(os.path.abspath(__file__)), PLUGIN, TESTS):

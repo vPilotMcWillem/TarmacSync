@@ -22,4 +22,4 @@ Segment: TarmacSync / Andere route kiezen
 
 **Nog te beslissen (3):** Klaar op de baan de vertrekbaan nog kiezen; Keuze terwijl TarmacPilot op een ander vliegveld staat; TarmacPilot kan de keuze niet rijden.
 
-**Let op:** besluit 25-12: "Van TarmacSync afblijven. Alles wat gebouwd wordt is een aanvulling OP Sync, niet IN Sync." Verandert dit plan TarmacSync zelf, dan alleen na uitdrukkelijk ja.
+**Let op:** dit plan verandert TarmacSync zelf: alleen na akkoord van de eigenaar.

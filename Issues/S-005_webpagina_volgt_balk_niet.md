@@ -21,4 +21,4 @@ Segment: TarmacSync / Tablet en OBS
 
 **Nog te beslissen (3):** Zonder route een wachtregel en CLEARANCE op de webpagina; Doorzichtigheid op de webpagina volgens je instellingen; Gekozen aankomststand op de vluchtbalk van de webpagina.
 
-**Let op:** besluit 25-12: "Van TarmacSync afblijven. Alles wat gebouwd wordt is een aanvulling OP Sync, niet IN Sync." Verandert dit plan TarmacSync zelf, dan alleen na uitdrukkelijk ja.
+**Let op:** dit plan verandert TarmacSync zelf: alleen na akkoord van de eigenaar.
