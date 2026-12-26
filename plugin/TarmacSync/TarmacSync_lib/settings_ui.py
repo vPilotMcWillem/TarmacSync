@@ -5,7 +5,7 @@ draw(gl, ui, act):  `gl` = the controls (glui.Ui, which answers Dear ImGui's cal
   simbrief_id, status, plan (dict or None), tp_available, tarmacpilot, sim_bar, sel {"dep": {...}, "arr": {...}},
   obs_urls, version.
 act names: real_traffic, vatsim_id, ivao_id, simbrief_id, fetch, tarmacpilot, sim_bar, bar_opacity, bar_opacity_save, bar_font, bar_font_save, bar_reset,
-flight_bar, fbar_opacity, fbar_opacity_save, fbar_font, fbar_font_save, fbar_reset, dep.<field>, arr.<field>, close,
+callouts, flight_bar, fbar_opacity, fbar_opacity_save, fbar_font, fbar_font_save, fbar_reset, dep.<field>, arr.<field>, close,
 section (name, open)."""
 import os
 import time
@@ -139,6 +139,7 @@ def _window(gl, ui, act):
     if _section(gl, ui, act, "bars"):
         if _section(gl, ui, act, "taxi_bar"):
             _bar(gl, act, "Taxi bar in X-Plane", "sim_bar", ui.sim_bar, "bar", ui.bar_opacity, ui.bar_font)
+            _check(gl, "Spoken call-outs", ui.callouts, "callouts", act, after="each once per flight")
         if _section(gl, ui, act, "flight_bar"):
             _bar(gl, act, "Flight bar in X-Plane", "flight_bar", ui.flight_bar, "fbar", ui.fbar_opacity, ui.fbar_font)
         if _section(gl, ui, act, "units"):

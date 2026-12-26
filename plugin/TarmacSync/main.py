@@ -31,7 +31,7 @@ try:
 except ImportError:                                 # outside X-Plane (tests)
     xp = None
 
-from .TarmacSync_lib import airmap, aptdata, barcanvas, choices, glui, ownroute, standalone, settings_ui, units, weather, webmap
+from .TarmacSync_lib import airmap, aptdata, barcanvas, callouts, choices, glui, ownroute, standalone, settings_ui, units, weather, webmap
 from .TarmacSync_lib.route import gearlayout, localtraffic, presence, trafficsource
 from .TarmacSync_lib.route.config import FLOW_FOLLOW_MIN_PIECES
 
@@ -55,7 +55,7 @@ CLEARANCE_CMD = "tarmacpilot/clearance"             # TarmacPilot's own command;
 TP_PLUGIN = next((p for p in (os.path.join(os.path.dirname(HERE), *d, "PI_TarmacPilot.py") for d in ((), ("PythonPlugins",))) if os.path.isfile(p)),
                  os.path.join(os.path.dirname(HERE), "PI_TarmacPilot.py"))     # next to this folder, or in PythonPlugins
 OWN_KEYS = ("simbrief_id", "port", "host", "sim_bar", "tarmacpilot", "real_traffic", "vatsim_id", "ivao_id", "bar_opacity", "bar_geo", "bar_font",
-            "flight_bar", "fbar_opacity", "fbar_geo", "fbar_font", "bar_min", "fbar_min", "map_open", "map_zoom", "units", "sections")
+            "flight_bar", "fbar_opacity", "fbar_geo", "fbar_font", "bar_min", "fbar_min", "map_open", "map_zoom", "units", "sections", "callouts")
 
 
 # ---------------------------------------------------------------- flight plan (SimBrief OFP)
@@ -606,12 +606,12 @@ def pick_row_at(pick, mouse, geo):
     return row if 0 <= row < len(pick_rows(pick)) else None
 
 
-def draw_pick(gl, pick, over):
+def draw_pick(gl, pick, over, opacity=BAR_OPACITY):
     """The list itself: a panel in the style of the bar; the row under the mouse lights up."""
     dl, c = gl.get_window_draw_list(), gl.get_color_u32_rgba
     wx, wy = gl.get_window_position()
     w, h = gl.get_window_size()
-    dl.add_rect_filled(wx, wy, wx + w, wy + h, c(*(BAR_NAVY[:3] + (0.97,))), 8.0)
+    dl.add_rect_filled(wx, wy, wx + w, wy + h, c(*(BAR_NAVY[:3] + (max(0.0, min(1.0, opacity / 100.0)),))), 8.0)
     dl.add_rect(wx, wy, wx + w, wy + h, c(*BAR_BLUE), 8.0, 0, 1.5)
 
     def text(x, y, txt, col):
@@ -1028,6 +1028,8 @@ class PythonInterface:
         self.enabled, self.on_ref = False, None
         self.set_win = None
         self.set_closing = False
+        self.once = self.voice = None               # the spoken call-outs, made at the first one
+        self.voice_err = False
 
     # -- files
     def prf_path(self, name):
@@ -1045,7 +1047,7 @@ class PythonInterface:
                     "fbar_font": _int(own.get("fbar_font"), BAR_FONT, BAR_FONT_MIN, BAR_FONT_MAX),
                     "bar_min": own.get("bar_min", "0") == "1", "fbar_min": own.get("fbar_min", "0") == "1",
                     "map_open": own.get("map_open", "0") == "1", "map_zoom": _int(own.get("map_zoom"), 0, 0, int(airmap.MAX_M)),
-                    "units": units.use(own.get("units")),
+                    "units": units.use(own.get("units")), "callouts": own.get("callouts", "1") != "0",
                     "real_traffic": own.get("real_traffic", "1") != "0",        # on, as in TarmacPilot
                     "vatsim_id": own.get("vatsim_id", ""), "ivao_id": own.get("ivao_id", ""),
                     "sections": settings_ui.read_sections(own.get("sections", ""))}
@@ -2186,12 +2188,13 @@ class PythonInterface:
             geo = tuple(xp.getWindowGeometry(windowID))
             over = pick_row_at(pick, xp.getMouseLocationGlobal(), geo) if win.is_window_hovered() else None
             stands = pick.get("grid")
+            opacity = self.cfg.get(pick.get("bar", "bar") + "_opacity", BAR_OPACITY)      # always that of its own bar
             if stands:
                 pick["scroll"], win.scrolled = stands.first(pick["scroll"] - 2 * win.scrolled), 0
-                win.show(geo, (stands, pick["title"], pick["now"], pick["scroll"], over),
-                         lambda canvas: choices.draw_grid(canvas, stands, pick["title"], pick["now"], pick["scroll"], over, PICK_SCALE, PICK_ROW, PICK_PAD))
+                win.show(geo, (stands, pick["title"], pick["now"], pick["scroll"], over, opacity),
+                         lambda canvas: choices.draw_grid(canvas, stands, pick["title"], pick["now"], pick["scroll"], over, PICK_SCALE, PICK_ROW, PICK_PAD, opacity))
             else:
-                win.show(geo, (pick_head(pick), pick_rows(pick), pick.get("now"), over), lambda canvas: draw_pick(canvas, pick, over))
+                win.show(geo, (pick_head(pick), pick_rows(pick), pick.get("now"), over, opacity), lambda canvas: draw_pick(canvas, pick, over, opacity))
             clicked, win.clicked = win.clicked, False
             if over is not None and clicked:
                 name = stands.names[over] if stands else pick_rows(pick)[over][0]
@@ -2219,6 +2222,29 @@ class PythonInterface:
             if value != seen.get(key):
                 seen[key] = value
                 self.cfg[key] = value != "0"
+
+    def call_out(self, taxi, live):
+        """Say what matters now, once per flight (TarmacSync_lib/callouts.py); silent while TarmacPilot is there."""
+        if not self.cfg.get("callouts", True) or not live:
+            return
+        try:
+            togo = None
+            plan = self.state.plan
+            if self.in_air and plan and len(plan.get("points") or ()) > 1:
+                togo = progress(plan, live["lat"], live["lon"])["togo_nm"]
+            words = callouts.wanted(taxi, self.sel.get("arr") or {}, self.in_air, togo)
+            if not words or (os.path.isfile(TP_PLUGIN) and xp.findCommand(CLEARANCE_CMD)):
+                return
+            if self.once is None:
+                self.once = callouts.Once(os.path.join(self.root, "Output", "TarmacSync", "said.json"))
+                self.voice = callouts.Voice(lambda words: xp.speakString(words))
+            for name, text in words:
+                if self.once.new(self.sel.get("key"), name):
+                    self.voice.say(text)
+        except Exception as exc:                    # noqa - the bars go on without a voice
+            if not self.voice_err:
+                self.voice_err = True
+                print("TarmacSync: call-outs:", repr(exc))
 
     def bar_tick(self, live):
         """Once a second: the taxi route now (TarmacPilot's or our own), for OBS and the bar in X-Plane."""
@@ -2250,6 +2276,7 @@ class PythonInterface:
             t = None
         with self.state.lock:
             self.state.taxi = t
+        self.call_out(t, live)
         gone = self.in_air or (self.lined_up and bool(self.cfg.get("flight_bar", False)))   # never no bar at all
         self.bar_taxi = t if t and self.bar_wanted() and not gone else None     # the taxi bar: on the ground
         if not t and live and self.bar_wanted() and not gone:       # switched on: always there on the ground
@@ -2364,6 +2391,9 @@ class PythonInterface:
             self.cfg["sim_bar"] = bool(value)
             self.save_cfg(sim_bar="1" if value else "0")
             self.bar_next = 0.0
+        elif name == "callouts":
+            self.cfg["callouts"] = bool(value)
+            self.save_cfg(callouts="1" if value else "0")
         elif name == "units":
             self.cfg["units"] = units.use(value)
             self.save_cfg(units=self.cfg["units"])
@@ -2439,6 +2469,9 @@ class PythonInterface:
     def XPluginDisable(self):
         self.enabled = False
         self.stop_worker()                          # the separate planner process ends with us
+        if self.voice is not None:
+            self.voice.stop()
+            self.once = self.voice = None
         xp.unregisterFlightLoopCallback(self.loop, None)
         self.close_settings()
         if self.bar_win is not None:
@@ -2580,6 +2613,7 @@ class SettingsView:
         self.sections = dict(pi.cfg.get("sections") or {})
         self.sim_bar = pi.bar_wanted()
         self.units = pi.cfg.get("units", "metric")
+        self.callouts = bool(pi.cfg.get("callouts", True))
         self.bar_opacity = pi.cfg.get("bar_opacity", BAR_OPACITY)
         self.bar_font = pi.cfg.get("bar_font", BAR_FONT)
         self.flight_bar = bool(pi.cfg.get("flight_bar", False))

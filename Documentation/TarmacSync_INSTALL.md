@@ -50,7 +50,7 @@ You need X-Plane 12 with the free [XPPython3](https://xppython3.readthedocs.io/)
 
 **On a Mac with an Apple chip:** also install the free Python (3.10 or newer) from [python.org](https://www.python.org/downloads/). TarmacSync then reads airports much faster.
 
-**That is all. Have a good flight!** How everything works is in the [TarmacSync Guide](TarmacSync_Guide.pdf).
+**That is all. Have a good flight!** How everything works is in the [TarmacSync Guide](https://github.com/vPilotMcWillem/TarmacSync/releases/latest/download/TarmacSync_Guide.pdf).
 
 ## Safari on a Mac
 
@@ -82,4 +82,4 @@ You need X-Plane 12 with the free [XPPython3](https://xppython3.readthedocs.io/)
 
 ## Need help?
 
-Look at *Problems and solutions* in the [TarmacSync Guide](TarmacSync_Guide.pdf), or [ask us on GitHub](https://github.com/vPilotMcWillem/TarmacSync/issues/new/choose). **Never share your AirLabs key.**
+Look at *Problems and solutions* in the [TarmacSync Guide](https://github.com/vPilotMcWillem/TarmacSync/releases/latest/download/TarmacSync_Guide.pdf), or [ask us on GitHub](https://github.com/vPilotMcWillem/TarmacSync/issues/new/choose). **Never share your AirLabs key.**

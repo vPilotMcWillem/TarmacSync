@@ -25,7 +25,7 @@ Less searching, less adjusting by hand, and more time for what makes flight simu
 
 You can use both parts together, or just one of them.
 
-**Not installed yet?** Follow the separate [TarmacSync Install Guide](TarmacSync_Install_Guide.pdf). You do it once.
+**Not installed yet?** Follow the separate [TarmacSync Install Guide](https://github.com/vPilotMcWillem/TarmacSync/releases/latest/download/TarmacSync_Install_Guide.pdf). You do it once.
 
 ## 2. Your first flight
 
@@ -81,6 +81,8 @@ No gate known? TarmacSync chooses one. Keep X-Plane running while you click **Re
 
 The taxi bar shows your whole route as one straight line. It is there as soon as you are on the ground.
 
+With TarmacPilot's TaxiBot (engines off) a small square appears right of the taxi bar: click **START** after the pushback; while the tug pulls it says **TaxiBot Active**, with **RELEASE** to let it go.
+
 ### Make it fit your screen
 
 - **Move:** drag the bar.
@@ -100,7 +102,7 @@ A warning triangle means that you are parked on another stand than the one in yo
 
 In the air you see your flight from departure to destination, with your altitude, your speed and the distance to go. The two bars change over by themselves.
 
-<img class="shot" style="width:96%" src="../Screenshots/TarmacSync_Taxi_Bar_Explained.png" alt="The taxi bar and the map explained, with numbers in the picture">
+<img class="shot" style="width:91%" src="../Screenshots/TarmacSync_Taxi_Bar_Explained.png" alt="The taxi bar and the map explained, with numbers in the picture">
 
 ## 5. The airport map
 
@@ -155,10 +157,25 @@ In X-Plane, open **Plugins → TarmacSync → Settings...** and click a heading 
 | Use your SimBrief flight plan | **Flight → SimBrief** |
 | Switch the taxi bar on or off, or change its text size | **Progress bars → Taxi bar** |
 | Switch the flight bar on or off, or change its text size | **Progress bars → Flight bar** |
+| Hear the call-outs, or not | **Progress bars → Taxi bar → Spoken call-outs** |
 | Choose metric or imperial | **Progress bars → Units** |
 | Follow other traffic, or not | **Route and traffic → Real traffic** |
 | Use the route of TarmacPilot | **Connections → TarmacPilot** |
 | Find the address for a tablet or OBS | **Connections → OBS** |
+
+### What you hear
+
+TarmacSync speaks only when it matters, and says everything once per flight:
+
+- **"Taxi route ready, runway two four"** when your route is there;
+- **"Holding point Sierra seven ahead"** just before you have to stop;
+- **"Arrival runway two six left, stand one five five"** in the air, near your destination.
+
+With **TarmacPilot** installed, TarmacPilot does the talking and TarmacSync is silent, so you never hear it twice.
+
+### Other add-ons with call-outs
+
+Other add-ons, and some aircraft, have their own spoken call-outs too. You may then hear the same thing twice, or two voices at the same moment. In that case, choose which one you want to hear and switch the call-outs off in the other. In TarmacSync you do that in **Settings → Progress bars → Taxi bar → Spoken call-outs**.
 
 ## 9. On a tablet or in your stream
 
@@ -235,6 +252,6 @@ The address works on the computer that runs X-Plane. Want to use a real tablet o
 
 ## 11. Good to know
 
-- **Works on its own, better together.** TarmacSync is part of the TarmacXP Suite. With **TarmacPilot** your aircraft taxis the route by itself and the taxi bar shows it. When TarmacPilot waits for a runway, you click **CLEARANCE** in the bar. **TarmacView** turns your view into the corner. You never need another product to use TarmacSync.
+- **Works on its own, better together.** TarmacSync is part of the TarmacXP Suite. With **TarmacPilot** your aircraft taxis the route by itself and the taxi bar shows it. When TarmacPilot waits for a runway, you click **CLEARANCE** in the small square that appears left of the bar. **TarmacView** turns your view into the corner. You never need another product to use TarmacSync.
 - **Free.** Do you like TarmacSync? You can support it with a [donation through PayPal](https://paypal.me/WillemvandenBerg). It is voluntary.
 - **Open source**, under the [Mozilla Public License 2.0](https://www.mozilla.org/MPL/2.0/). Gates from OpenStreetMap: © OpenStreetMap contributors, ODbL 1.0. Flight data comes from AirLabs.

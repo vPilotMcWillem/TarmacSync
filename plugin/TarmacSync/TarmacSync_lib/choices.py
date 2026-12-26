@@ -148,10 +148,11 @@ def cell_at(g: Grid, scroll: int, x: float, y: float, row: float, pad: float) ->
     return number if number < len(g.names) else None
 
 
-def draw_grid(canvas: Any, g: Grid, title: str, now: str, scroll: int, over: int | None, scale: float, row: float, pad: float) -> None:
+def draw_grid(canvas: Any, g: Grid, title: str, now: str, scroll: int, over: int | None, scale: float, row: float, pad: float,
+              opacity: float = 92) -> None:
     """The stands: the one of now yellow, the one under the mouse lit up, and at the right how far the list is scrolled."""
     w, h = canvas.get_window_size()
-    canvas.add_rect_filled(0, 0, w, h, barcanvas.NAVY[:3] + (0.97,), 8.0)
+    canvas.add_rect_filled(0, 0, w, h, barcanvas.NAVY[:3] + (max(0.0, min(1.0, opacity / 100.0)),), 8.0)
     canvas.add_rect(0, 0, w, h, barcanvas.BLUE, 8.0, 0, 1.5)
     canvas.set_window_font_scale(scale)
 
