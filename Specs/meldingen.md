@@ -1,0 +1,53 @@
+# Gesproken meldingen
+
+**Bedoeling:** je hoort wat belangrijk is, zodat je naar buiten kunt blijven kijken.
+
+Onderdelen: meldingen
+
+## Verhalen
+
+- P1: Als vlieger wil ik horen wanneer de route klaar is en wanneer ik moet stoppen.
+- P2: Als vlieger wil ik niets dubbel horen.
+- P3: Als vlieger wil ik de stem uit kunnen zetten.
+
+## Situaties
+
+### 1. Eén keer horen (P1)
+- Situatie: je vlucht van gate tot aankomst.
+- Actie: je taxiet en vliegt.
+- Resultaat: je hoort dat de route klaar is, dat het holding point komt en je aankomstbaan en stand, elk één keer, ook na herladen.
+- Eisen: E1
+- Status: voorlopig
+- Bron: handleiding §8, What you hear
+- Controles: S-MELDINGEN-01, S-MELDINGEN-02, S-MELDINGEN-03, S-MELDINGEN-06
+- Nagekeken: #01942f
+
+### 2. Met TarmacPilot (P2)
+- Situatie: TarmacPilot is er ook.
+- Actie: je taxiet.
+- Resultaat: TarmacSync zwijgt.
+- Eisen: E2
+- Status: voorlopig
+- Bron: handleiding §8
+- Controles: S-MELDINGEN-05
+- Nagekeken: #293cbc
+
+### 3. Uitzetten (P3)
+- Situatie: je wilt geen stem.
+- Actie: je zet Spoken call-outs uit.
+- Resultaat: je hoort niets meer.
+- Eisen: E3
+- Status: voorlopig
+- Bron: handleiding §8
+- Controles: S-MELDINGEN-04
+- Nagekeken: #7c1509
+
+## Eisen
+
+- E1: Elke melding klinkt één keer per vlucht.
+- E2: Nooit twee stemmen van TarmacSync en TarmacPilot.
+- E3: De meldingen zijn uit te zetten.
+
+## Klaar als
+
+- Elke melding klinkt precies één keer per vlucht.

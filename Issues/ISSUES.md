@@ -1,0 +1,27 @@
+# Issues TarmacSync
+
+Alles wat niet aan de spec voldoet of nog beslist moet worden, staat hier. Eén bestand per issue.
+
+**Een issue is een melding, geen toestemming.** Er verandert pas iets na akkoord van de eigenaar op het plan.
+
+| Status | Betekent |
+|---|---|
+| nieuw | Gemeld, nog niet uitgezocht |
+| plan klaar | Oorzaak aangetoond, plan wacht op akkoord |
+| akkoord | De eigenaar heeft ja gezegd, wordt gemaakt |
+| opgelost | Voldoet aan de spec en is getest |
+
+## Overzicht
+
+| Issue | Segment | Kort | Status |
+|---|---|---|---|
+| [S-001](S-001_vluchtbalk_te_vroeg_aan_het_einde.md) | Vluchtbalk | Vliegtuigje staat vóór de STAR al aan het einde | plan klaar |
+| [S-002](S-002_taxibalk_stand_en_baan_op_slot.md) | Taxibalk | Stand en baan op slot als TarmacPilot een route naar de balk stuurt | plan klaar |
+| [S-004](S-004_kiezen_in_bijzondere_gevallen.md) | Andere route kiezen | Kiezen in drie bijzondere gevallen is nog niet beslist | plan klaar |
+| [S-005](S-005_webpagina_volgt_balk_niet.md) | Tablet en OBS | De webpagina volgt de balken in X-Plane niet helemaal | plan klaar |
+| [S-006](S-006_kaart_elk_vliegveld_gelijk.md) | Kaart | Niets test dat de kaart op elk vliegveld hetzelfde is | nieuw |
+| [S-020](S-020_testen_in_xplane.md) | nog bepalen | Instellingen, taxien, andere afrit, meldingen, lijsten | nieuw |
+| [S-021](S-021_kruisje_zet_balk_blijvend_uit.md) | Taxibalk | Voorstel: alleen voor nu sluiten | plan klaar |
+| [S-022](S-022_lijn_stopt_voor_de_stand.md) | Taxibalk | 105 tot 303 m te kort op 7 velden | nieuw |
+| [S-023](S-023_nakijken_op_de_mac.md) | nog bepalen | Versie, routeplanner, snelheid, rand om het logo | nieuw |
+| [S-024](S-024_volgende_release.md) | nog bepalen | Werk van 26-12 staat op develop, niet uitgebracht | nieuw |
