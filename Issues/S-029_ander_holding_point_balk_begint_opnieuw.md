@@ -1,15 +1,15 @@
 # S-029 Ander holding point: de balk begint opnieuw
 
 **Segment:** Taxibalk
-**Status:** nieuw
+**Status:** akkoord van de eigenaar 27-12-2026, in reparatie
 **Gemeld:** 27-12-2026 door de eigenaar
 
 **Wat er gebeurt:** verandert het holding point tijdens het taxien, dan begint de route in de balk weer bij het begin. Alles wat al gereden is, verdwijnt.
 **Hoe het hoort:** de balk begint niet opnieuw. Het gereden deel, het vliegtuigje en de gekruiste banen blijven staan; alleen het stuk naar het nieuwe holding point verandert.
 **Gemeten:** EHAM, B24 naar 36L, van V4 naar V3 op taxibaan V. Daarvoor was de route 8077 m; daarna 920 m, met 89 m gereden. Aan het begin staat nog steeds B24, terwijl het toestel daar allang weg is. Het bordje xRWY 18C/36C verdween ook.
 **Ook te zien:** de taxibanen staan daarna dubbel: V, V4, V, V4.
-**Oorzaak:** nog niet aangetoond.
-**Plan:** nog te maken; eerst akkoord van de eigenaar.
+**Oorzaak:** bij een ander holding point wordt de oude route gewist, met de voortgang erbij; de nieuwe route begint op de plek waar het toestel dan is en telt weer vanaf 0.
+**Plan:** het gereden deel bewaren en de nieuwe route daarachter zetten. Alleen de voortgang in de taxibalk; de berekening van de route blijft gelijk.
 **Test:** van holding point wisselen halverwege de route: de totale lengte en het gereden deel blijven kloppen, en het bordje xRWY blijft staan.
 
 **Ook gezien, 27-12-2026 23:25:** het toestel stond bij holding point V4 voor 36L, voorbij V3. De balk zette het vliegtuigje toen bijna aan het begin: 238 m van 5145 m, met B24 als begin. De nieuwe route ging via V4 over de baan terug naar V3 en daarna nog een rondje; de gele streep was weg.
