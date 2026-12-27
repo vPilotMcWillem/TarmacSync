@@ -11,3 +11,6 @@
 **Oorzaak:** nog niet aangetoond.
 **Plan:** nog te maken; eerst akkoord van de eigenaar.
 **Test:** van holding point wisselen halverwege de route: de totale lengte en het gereden deel blijven kloppen, en het bordje xRWY blijft staan.
+
+**Ook gezien, 27-12-2026 23:25:** het toestel stond bij holding point V4 voor 36L, voorbij V3. De balk zette het vliegtuigje toen bijna aan het begin: 238 m van 5145 m, met B24 als begin. De nieuwe route ging via V4 over de baan terug naar V3 en daarna nog een rondje; de gele streep was weg.
+**Hoort zo:** het vliegtuigje staat in de balk waar het toestel echt is, hier bijna aan het eind. De route gaat nooit over de vertrekbaan terug naar een holding point dat je al voorbij bent.
