@@ -15,7 +15,7 @@ Alles wat niet aan de spec voldoet of nog beslist moet worden, staat hier. Eén 
 
 | Issue | Segment | Kort | Status |
 |---|---|---|---|
-| [S-001](S-001_vluchtbalk_te_vroeg_aan_het_einde.md) | Vluchtbalk | Vliegtuigje staat vóór de STAR al aan het einde | plan klaar |
+| [S-001](S-001_vluchtbalk_te_vroeg_aan_het_einde.md) | Vluchtbalk | Vliegtuigje staat vóór de STAR al aan het einde | reparatie ligt klaar, niet geinstalleerd; wacht op ja |
 | [S-002](S-002_taxibalk_stand_en_baan_op_slot.md) | Taxibalk | Stand en baan op slot als TarmacPilot een route naar de balk stuurt | plan klaar |
 | [S-004](S-004_kiezen_in_bijzondere_gevallen.md) | Andere route kiezen | Kiezen in drie bijzondere gevallen is nog niet beslist | plan klaar |
 | [S-005](S-005_webpagina_volgt_balk_niet.md) | Tablet en OBS | De webpagina volgt de balken in X-Plane niet helemaal | plan klaar |
@@ -26,4 +26,5 @@ Alles wat niet aan de spec voldoet of nog beslist moet worden, staat hier. Eén 
 | [S-023](S-023_nakijken_op_de_mac.md) | nog bepalen | Versie, routeplanner, snelheid, rand om het logo | nieuw |
 | [S-024](S-024_volgende_release.md) | nog bepalen | Werk van 26-12 staat op develop, niet uitgebracht | nieuw |
 | [S-026](S-026_product_wijkt_af_van_spec.md) | Meerdere | Afwijkingen gevonden bij het nalopen van de code | nieuw |
-| [S-027](S-027_simbrief_id_een_keer.md) | Instellingen | SimBrief-ID een keer invullen voor alle producten | akkoord |
+| [S-027](S-027_simbrief_id_een_keer.md) | Instellingen | SimBrief-ID een keer invullen voor alle producten | gebouwd en getest, nog niet uitgebracht |
+| [S-028](S-028_holding_points_en_xrwy.md) | Taxibalk en kaart | Holding point direct voor een baan geel, gekruiste baan als xRWY | akkoord, in reparatie |

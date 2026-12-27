@@ -1,6 +1,6 @@
 # S-027 SimBrief-ID een keer invullen voor alle Tarmac-producten
 
-**Status:** akkoord
+**Status:** gebouwd en getest, nog niet uitgebracht
 **Gemeld:** 27-12-2026 door de eigenaar
 
 **Wat er gebeurt:** een ID dat je in TarmacPilot invult werkt ook in TarmacSync, maar andersom niet. Twee verschillende ID's blijven naast elkaar bestaan.

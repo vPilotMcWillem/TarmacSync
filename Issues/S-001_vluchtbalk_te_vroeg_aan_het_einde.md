@@ -1,7 +1,7 @@
 # S-001 Vluchtbalk staat te vroeg aan het einde
 
 - **Product en segment:** TarmacSync, vluchtbalk
-- **Status:** plan klaar
+- **Status:** reparatie ligt klaar, niet geinstalleerd; wacht op ja
 - **Gemeld door:** de eigenaar, 25-12-2026
 
 Segment: TarmacSync / Vluchtbalk
