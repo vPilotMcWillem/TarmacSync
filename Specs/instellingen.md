@@ -18,12 +18,12 @@ Tekenen: alles wat dit onderdeel in X-Plane op het scherm zet, is getekend met O
 ### 1. Zelf instellen (P1)
 - Situatie: je wilt het anders zien.
 - Actie: je opent de instellingen en verandert balk, tekstgrootte of eenheid.
-- Resultaat: het verandert meteen en blijft bewaard.
-- Eisen: E1
+- Resultaat: het verandert meteen en blijft na herstarten bewaard (schuifbalken bij het loslaten, getypte velden na 1,5 s stilte of bij het verlaten).
+- Eisen: E1, E3, E4, E5, E6
 - Status: voorlopig
-- Bron: handleiding §8
+- Bron: product en code, versie 1.2.16, nagekeken 27-12-2026
 - Controles: S-INSTELLINGEN-02, S-INSTELLINGEN-03, S-INSTELLINGEN-04
-- Nagekeken: #b56187
+- Nagekeken:
 
 ### 2. Een andere computer (P2)
 - Situatie: de gebruiker heeft TarmacSync op zijn eigen pc.
@@ -39,6 +39,27 @@ Tekenen: alles wat dit onderdeel in X-Plane op het scherm zet, is getekend met O
 
 - E1: Balken, tekstgrootte en eenheden zijn in te stellen en blijven bewaard.
 - E2: Werkt niet alleen op de pc van de eigenaar.
+- E3: Het venster ‘TarmacSync settings’ (560 bij 620) opent via Plugins > TarmacSync > Settings... of het commando `tarmacsync/settings`, midden bovenaan; het commando `tarmacsync/fetch` haalt het plan op.
+- E4: Groepen, de eerste keer alle dicht: FLIGHT (SimBrief), PROGRESS BARS (Taxi bar, Flight bar, Units), ROUTE AND TRAFFIC (Real traffic), CONNECTIONS (TarmacPilot, OBS); wat open staat blijft onthouden.
+- E5: Standaard aan: beide balken en Real traffic; dekking 92% (10 tot 100), tekst 130% (50 tot 200), Metric. Reset zet een balk op zijn eerste plek en maat.
+- E6: SimBrief Pilot ID alleen cijfers (hooguit 9), met ‘saved’, ‘from TarmacPilot’ of ‘not set’; Fetch met het plan of ‘none’ en een statusregel. Vliegvelden typ je alleen zonder plan; VATSIM en IVAO pilot ID alleen met Real traffic aan.
+
+## Uiterlijk
+
+- Titel ‘TarmacSync settings’, donkerblauw vlak; koppen als balken met een driehoekje en een pictogram, onderdelen ingesprongen.
+- Vinkjes met blauwe haak, knoppen met blauwe rand, velden donker met grijze rand (blauw als je typt), schuifbalken met blauwe greep, gele ‘saved’.
+- Onder de inhoud de knop Close; helemaal onderaan klein de versie, copyright en licentie in `grey`.
+- Past niet alles, dan een schuifbalk rechts; een lijst toont hooguit 8 regels.
+
+## Techniek
+
+- Bestanden: `TarmacSync_lib/settings_ui.py`, `glui.py` (`Ui`, `Window`), `icons.py`; `main.py` (`open_settings`, `settings_act`, `load_cfg`, `write_prefs`).
+- Tekenen: eigen OpenGL-knoppen en eigen letters in een zwevend venster van X-Plane (verplaatsen, vergroten, uit het scherm halen).
+- Het toetsenbord is alleen van het venster zolang je in een veld typt: Enter, Escape (draait terug), Tab, Ctrl+A/C/X/V/Z.
+- Sluiten gebeurt in de vluchtlus, nooit tijdens het tekenen.
+- Alles staat in `Output/preferences/TarmacSync.prf`; `host` en `port` zet je daar met de hand. Andere regels in dat bestand blijven staan.
+- Fouten: een tekenfout geeft het toetsenbord terug en wordt na 5 s opnieuw geprobeerd.
+- Verschil: alleen op Windows plak en kopieer je van en naar andere programma’s en sluit een klik buiten het venster het veld; op de Mac niet. Python: op Windows die van XPPython3, op de Mac een geïnstalleerde van 3.10 of nieuwer.
 
 ## Klaar als
 

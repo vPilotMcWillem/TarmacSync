@@ -25,3 +25,4 @@ Alles wat niet aan de spec voldoet of nog beslist moet worden, staat hier. Eén 
 | [S-022](S-022_lijn_stopt_voor_de_stand.md) | Taxibalk | 105 tot 303 m te kort op 7 velden | nieuw |
 | [S-023](S-023_nakijken_op_de_mac.md) | nog bepalen | Versie, routeplanner, snelheid, rand om het logo | nieuw |
 | [S-024](S-024_volgende_release.md) | nog bepalen | Werk van 26-12 staat op develop, niet uitgebracht | nieuw |
+| [S-026](S-026_product_wijkt_af_van_spec.md) | Meerdere | Afwijkingen gevonden bij het nalopen van de code | nieuw |

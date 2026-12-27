@@ -39,32 +39,32 @@ Tekenen: alles wat dit onderdeel in X-Plane op het scherm zet, is getekend met O
 ### 3. Je route op de grond (P2)
 - Situatie: je staat of rijdt op de grond, voor vertrek of na de landing.
 - Actie: je zet de taxibalk aan.
-- Resultaat: je ziet je hele route van stand tot baan, en na de landing van baan tot stand.
-- Eisen: E3
+- Resultaat: je ziet de hele route van stand tot holding point en na de landing van baan tot stand, met afstanden, snelheid en tijden; is er nog geen route, dan staat dezelfde balk er met één regel die zegt wat ontbreekt.
+- Eisen: E3, E6, E7, E8
 - Status: voorlopig
-- Bron: handleiding §2 en §4
+- Bron: product en code, versie 1.2.16, nagekeken 27-12-2026
 - Controles: S-TAXIBALK-01, S-TAXIBALK-02, S-TAXIBALK-27
-- Nagekeken: #a045e9
+- Nagekeken:
 
 ### 4. Verkeerde stand (P2)
 - Situatie: je staat op een andere stand dan in je SimBrief-plan.
 - Actie: je wacht voor het wegrijden.
-- Resultaat: de balk waarschuwt je, tot je gaat taxiën.
-- Eisen: E4
+- Resultaat: sta je stil (onder 1 kt) op een andere stand dan gepland, dan wordt het pictogram een rood waarschuwingsteken en staat in rood ‘PLAN <stand>’ erbij, ook als de balk klein is; het verdwijnt als je gaat taxiën.
+- Eisen: E4, E9
 - Status: voorlopig
-- Bron: handleiding §4, Are you on the right stand
+- Bron: product en code, versie 1.2.16, nagekeken 27-12-2026
 - Controles: S-TAXIBALK-08, S-TAXIBALK-37
-- Nagekeken: #f06e19
+- Nagekeken:
 
 ### 5. De balk op je scherm (P3)
 - Situatie: de balk staat in de weg of is te klein.
 - Actie: je versleept hem, maakt hem groter, klapt hem in of sluit hem.
-- Resultaat: de balk doet dat en is weer terug te halen.
-- Eisen: E5
+- Resultaat: versleep je hem, dan gaat hij mee; de gele strepen rechtsonder vergroten hem (minstens 100 pixels breed), het pictogram maakt er een vierkantje van 60 pixels van, het kruisje zet hem uit; plek, maat en ingeklapt blijven bewaard.
+- Eisen: E5, E10
 - Status: voorlopig
-- Bron: handleiding §4, Make it fit your screen
+- Bron: product en code, versie 1.2.16, nagekeken 27-12-2026
 - Controles: S-TAXIBALK-20, S-TAXIBALK-21, S-TAXIBALK-22, S-TAXIBALK-23
-- Nagekeken: #9eca21
+- Nagekeken:
 
 ## Eisen
 
@@ -73,6 +73,34 @@ Tekenen: alles wat dit onderdeel in X-Plane op het scherm zet, is getekend met O
 - E3: De balk toont de route van begin tot eind, voor vertrek en na de landing.
 - E4: Een verkeerde stand wordt gemeld voordat je wegrijdt.
 - E5: De balk is te verslepen, te vergroten, in te klappen en te sluiten.
+- E6: Vertrek: TAXI OUT en het vliegveld, LIVE, CHRONO, TO GO en ARRIVAL in het midden, rechts TAXIED, TO GO en de snelheid in kt; na de landing TAXI IN. Is er te weinig plek, dan valt eerst TAXIED weg en daarna de tijden.
+- E7: Wachtregel zonder route: ‘Waiting for X-Plane...’, ‘Reading <vliegveld>...’, ‘<vliegveld> is not in any apt.dat’, ‘No airport here’, ‘Choose a runway’, ‘Choose a stand’, ‘Planning the route...’, ‘No taxi route from here’, ‘At the holding point of RWY <baan>’ of ‘At stand <stand>’. Een klik op ‘Choose ...’ opent die lijst, op een andere regel de instellingen.
+- E8: De vertrekroute is klaar binnen 30 m van het holding point, de aankomstroute als je stilstaat bij de stand.
+- E9: De waarschuwing geldt alleen voor de vertrekstand, met een SimBrief-plan, en niet voor een gate die het SimBrief-script zelf koos.
+- E10: Bij de eerste start staat de balk aan, bovenaan in het midden, 36 pixels van de rand, half zo breed als het scherm; valt hij buiten het scherm of verandert de schermmaat, dan komt hij weer op zijn plek.
+
+## Uiterlijk
+
+- Plaats: bovenaan in het midden (eerste keer), daarna waar je hem zet. Zelf getekend, zonder venster van X-Plane.
+- Vlak: afgeronde hoeken, donkerblauw (`navy_top`), standaard 92% dekkend, rand in `edge`.
+- Links boven een kruisje (licht op onder de muis), daaronder het TarmacSync-pictogram. Rechts gedraaid ‘byTarmacXP’ in `grey`. Rechtsonder drie gele strepen.
+- Bovenste regel: titel in `grey`, LIVE in `live_green`, waarden van de tijden in `ink`.
+- Midden: een dikke lijn met een gele stip aan beide einden; wat nog komt is blauw (`route_b`), wat gereden is geel gestreept; een wit vliegtuigje (neus naar rechts) schuift vloeiend mee.
+- Taxibanen: een streepje tussen de stukken en de naam in een vakje eronder; de taxibaan van nu donker op geel, gereden namen wit, komende grijs; een taxibaan die je kunt wijzigen heeft een blauwe rand en licht op onder de muis. Past een naam niet, dan staat hij er niet. Het holding point staat tegen de baan aan.
+- Aan de einden: borden met gele letters op blauw (`name_blue_dark`): links de stand of de baan, rechts de baan of de stand; het standbord vet, met alleen het nummer. Een aanklikbaar bord heeft een lichtblauwe rand en wordt lichter onder de muis. Eronder ‘STAND’, ‘START’ of het holding point.
+- Wachtbalk: ‘TAXI - <vliegveld>’, rechts de borden van baan en stand, het vliegtuigje midden op een grijze lijn, eronder de wachtregel in een vakje met blauwe rand.
+- Ingeklapt: alleen het pictogram, zonder rand.
+- Alles schaalt mee met de balk; de letters ook met Text size (standaard 130%).
+
+## Techniek
+
+- Bestanden: `main.py` (`draw_taxi_bar`, `draw_waiting_bar`, `bar_frame`, `bar_tick`, `taxi_now`, `waiting_bar`, `stand_check`, `bar_mouse`), `TarmacSync_lib/barcanvas.py` (`Canvas`, `Window`, `paint`), `letters.py`, `standalone.py`, `ownroute.py`.
+- Tekenen: OpenGL in een venster van X-Plane zonder kader; hoeken worden bewaard en alleen opnieuw gemaakt als iets verandert; lijn en vliegtuigje bewegen elk beeld.
+- Vluchtlus: elke 0,5 s (0,1 s bij een open lijst of rekenwerk); de balkgegevens eens per seconde; lezen van vliegvelden en routes in een apart programma.
+- Leest datarefs voor plaats, koers, snelheid, op de grond, lokale tijd, type en onderstel. Geeft zelf `tarmacsync/taxi_bar_on`.
+- Bewaart in `Output/preferences/TarmacSync.prf`: `sim_bar`, `bar_opacity`, `bar_font`, `bar_geo`, `bar_min`. Dat bestand wordt elke seconde nagelezen op `sim_bar`.
+- Fouten: een tekenfout komt één keer in het logboek en na 5 s wordt opnieuw getekend; een fout bij de route geeft de wachtbalk.
+- Mac en Windows: hetzelfde.
 
 ## Klaar als
 

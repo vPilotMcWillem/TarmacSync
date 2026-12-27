@@ -19,42 +19,42 @@ Tekenen: alles wat dit onderdeel in X-Plane op het scherm zet, is getekend met O
 ### 1. De kaart openen (P1)
 - Situatie: de taxibalk staat er.
 - Actie: je klikt op het vliegtuigje.
-- Resultaat: de kaart van het vliegveld gaat open; nog een klik sluit hem.
-- Eisen: E1
+- Resultaat: de kaart klapt onder de balk uit, even breed (erboven als daar meer ruimte is); nog een klik sluit hem; open blijft open bij de volgende start.
+- Eisen: E1, E6
 - Status: voorlopig
-- Bron: handleiding §5
+- Bron: product en code, versie 1.2.16, nagekeken 27-12-2026
 - Controles: S-KAART-01
-- Nagekeken: #3e61d3
+- Nagekeken:
 
 ### 2. Je route volgen (P1)
 - Situatie: de kaart is open en je rijdt.
 - Actie: je kijkt op de kaart.
-- Resultaat: je ziet je route en de holding points, en de kaart draait mee met je neus.
-- Eisen: E2
+- Resultaat: je ziet je route als blauwe lijn, de holding points met twee rode streepjes en naam, het einde van de route als geel kruis (als daar geen holding point is), en de kaart draait mee met je neus.
+- Eisen: E2, E7
 - Status: voorlopig
-- Bron: handleiding §5
+- Bron: product en code, versie 1.2.16, nagekeken 27-12-2026
 - Controles: S-KAART-12, S-KAART-17, S-KAART-21
-- Nagekeken: #ac41f4
+- Nagekeken:
 
 ### 3. Rondkijken (P2)
 - Situatie: de kaart is open.
 - Actie: je zoomt of versleept de kaart en klikt daarna.
-- Resultaat: de kaart zoomt en schuift; na de klik staat je vliegtuig weer in het midden.
+- Resultaat: zoomen gaat met [+], [-] of het muiswiel van 20 m tot 12 km (halve korte zijde); zonder eigen keuze past de hele route in beeld; een klik zonder slepen zet je toestel weer in het midden; de zoom blijft bewaard.
 - Eisen: E3
 - Status: voorlopig
-- Bron: handleiding §5
+- Bron: product en code, versie 1.2.16, nagekeken 27-12-2026
 - Controles: S-KAART-03, S-KAART-05
-- Nagekeken: #6c8dba
+- Nagekeken:
 
 ### 4. Het weer (P2)
 - Situatie: de kaart is open.
 - Actie: je kijkt onderaan.
-- Resultaat: je ziet het weer van het vliegveld.
-- Eisen: E4
+- Resultaat: onderaan links staan wind, temperatuur en QNH (korter als er weinig plek is), rechts de schaal; het weer wordt eens per minuut nagekeken.
+- Eisen: E4, E8
 - Status: voorlopig
-- Bron: handleiding §5
+- Bron: product en code, versie 1.2.16, nagekeken 27-12-2026
 - Controles: S-KAART-07
-- Nagekeken: #4f0596
+- Nagekeken:
 ### 5. Elk vliegveld hetzelfde (P3)
 - Situatie: je vliegt van het ene vliegveld naar het andere.
 - Actie: je opent de kaart.
@@ -72,6 +72,27 @@ Tekenen: alles wat dit onderdeel in X-Plane op het scherm zet, is getekend met O
 - E3: Zoomen en rondkijken kan, en je komt met een klik terug.
 - E4: Het weer van het vliegveld staat op de kaart.
 - E5: De kaart heeft één vaste standaard, op elk vliegveld gelijk.
+- E6: Boven links staat de ICAO-code, rechts [+] en [-]; zolang er geen kaart is staat er ‘Reading the airport...’ of ‘No map of this airport’. De balk inklappen sluit de kaart.
+- E7: Namen alleen van je baan, je route en de zijwegen; de taxibaan van nu donker op geel; standnummers alleen van de terminal waar je bent en pas als je ver genoeg ingezoomd bent; namen bedekken elkaar en het toestel niet.
+- E8: Zonder weerbericht van hooguit 2 uur oud blijft het weer leeg.
+
+## Uiterlijk
+
+- Vlak in `navy_top`, even dekkend als de taxibalk, zonder kader.
+- Verharding grijs, onverhard donkerder; banen op ware breedte (minstens 5 pixels) met witte rand en witte strepen; gele taxilijnen.
+- Route: blauw (`route_a`) met donkere rand, bovenop de lijnen. Ingezoomd (tot 1500 m) grijze stippen op de standen.
+- Borden: baan geel op blauw, taxibaan geel op donkergrijs, taxibaan van nu donker op geel; het baanbord schuift langs de baan zodat het in beeld blijft.
+- Je toestel: het witte vliegtuigje van de balk, neus omhoog. Kop en voet in eigen lijnletters, die meegroeien met de balk en de tekstgrootte.
+
+## Techniek
+
+- Bestanden: `TarmacSync_lib/airmap.py` (`MapWindow`, `build`, `place_names`), `weather.py`, `units.py`, `main.py` (`map_tick`, `map_weather`, `map_inputs`).
+- Tekenen: OpenGL in een venster van X-Plane zonder kader; wat vast ligt wordt één keer in meters gemaakt, per beeld alleen verschoven en gedraaid.
+- De kaart zelf wordt buiten de vluchtlus gemaakt uit apt.dat (eigen vliegveld van X-Plane plus add-on) en bewaard in `Output/TarmacSync/cache`.
+- Weer: het bericht van X-Plane, anders de bestanden in `Output/real weather`.
+- Bewaart `map_open` en `map_zoom` (bij het sluiten) in de prf.
+- Fouten: een tekenfout zet de kaart uit tot hij opnieuw geopend wordt; de balk blijft.
+- Mac en Windows: hetzelfde.
 
 ## Klaar als
 
