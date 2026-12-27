@@ -28,4 +28,4 @@ Alles wat niet aan de spec voldoet of nog beslist moet worden, staat hier. Eén 
 | [S-026](S-026_product_wijkt_af_van_spec.md) | Meerdere | Afwijkingen gevonden bij het nalopen van de code | nieuw |
 | [S-027](S-027_simbrief_id_een_keer.md) | Instellingen | SimBrief-ID een keer invullen voor alle producten | gebouwd en getest, nog niet uitgebracht |
 | [S-028](S-028_holding_points_en_xrwy.md) | Taxibalk en kaart | Holding point direct voor een baan geel, gekruiste baan als xRWY | taxibalk goedgekeurd door de eigenaar 27-12; controle op andere vliegvelden niet geslaagd; herstel wacht op ja |
-| [S-029](S-029_ander_holding_point_balk_begint_opnieuw.md) | Taxibalk | Ander holding point tijdens het taxien: de balk begint opnieuw | akkoord 27-12, in reparatie |
+| [S-029](S-029_ander_holding_point_balk_begint_opnieuw.md) | Taxibalk | Ander holding point tijdens het taxien: de balk begint opnieuw | in X-Plane op de test-Mac sinds 27-12 23:40; aparte controle loopt; eigenaar moet het nog zien |

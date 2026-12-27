@@ -420,6 +420,25 @@ def own_terminal(stands, at):
 HOLD_OWN_M = 400.0                      # a name of a holding point is not written again on its taxiway nearer than this
 STRIPE_PX, STRIPE_APART_PX = 7.0, 2.5   # the two red stripes of a holding point: half their length, half the space between
 STRIPES = _hex("#FF3B30") + (1.0,)
+HARD_STRIPES = YELLOW + (1.0,)          # a holding point where one stops: the same two stripes, thin and yellow
+HARD_NEAR_M = 15.0                      # a red one this close is the same holding point: only the yellow one
+
+
+def hard_marks(data, hard):
+    """[(point, unit vector along the taxiway)] in metres; hard = ((lat, lon, lat, lon of a point farther along), ...)."""
+    out = []
+    for lat, lon, lat2, lon2 in hard:
+        a, b = data["proj"](lat, lon), data["proj"](lat2, lon2)
+        d = math.dist(a, b)
+        if d > 0.1:
+            out.append((a, ((b[0] - a[0]) / d, (b[1] - a[1]) / d)))
+    return out
+
+
+def all_stripes(red, hard):
+    """[(point, unit, colour, line width)]: the red stripes of the holding points, and the yellow ones in their place."""
+    out = [(p, u, STRIPES, 2.0) for p, u in red if all(math.dist(p, q) > HARD_NEAR_M for q, _u in hard)]
+    return out + [(p, u, HARD_STRIPES, 1.5) for p, u in hard]
 
 
 def across(edges, name, p):
@@ -527,13 +546,16 @@ def along_runway(view, p, q):
     return p
 
 
-def place_names(view, names, stands, width, aircraft, high=LETTER_PX, beside=()):
+def place_names(view, names, stands, width, aircraft, high=LETTER_PX, beside=(), keep=()):
     """[(text, x, y, half width, kind, the point on the ground)] that fit in the view without covering each other or the aircraft; high = of a capital.
-    beside = the points with something to see (the stripes of a holding point): the name stands next to it, not on it."""
+    beside = the points with something to see (the stripes of a holding point): the name stands next to it, not on it.
+    keep = points no name may cover (the stripes of a hard holding point)."""
     tall = sign_half(high)
     r = aircraft[2] if len(aircraft) > 2 else 20.0
     out, boxes, at = [], [(aircraft[0] - r, aircraft[1] - r, aircraft[0] + r, aircraft[1] + r)], {}
     b = view.bounds
+    kept = [view.point(p) for p in keep]
+    boxes += [(x - STRIPE_PX, y - STRIPE_PX, x + STRIPE_PX, y + STRIPE_PX) for x, y in kept]
 
     def put(text, x, y, kind):
         w = width(text) / 2.0 + 0.5 * high
@@ -550,7 +572,7 @@ def place_names(view, names, stands, width, aircraft, high=LETTER_PX, beside=())
         x, y, spot = *view.point(p), p
         if view.inside((x, y)) and all(math.hypot(x - i, y - j) > NAME_APART_PX for i, j in at.get(text, ())):
             dx, dy = width(text) / 2.0 + 0.5 * high + STRIPE_PX + 4, tall + STRIPE_PX + 4
-            ways = ((dx, 0), (-dx, 0), (0, dy), (0, -dy)) if p in beside else ((0, 0),)
+            ways = ((dx, 0), (-dx, 0), (0, dy), (0, -dy)) if p in beside or any(abs(x - i) < dx and abs(y - j) < dy for i, j in kept) else ((0, 0),)
             if not any(put(text, x + i, y + j, kind) for i, j in ways) and math.hypot(x - aircraft[0], y - aircraft[1]) < 2.0 * r:
                 put(text, aircraft[0] + r + width(text) / 2.0 + 0.5 * high + 2, y, kind)       # beside the aircraft that stands on it
     if view.scale >= STAND_FROM:
@@ -748,6 +770,7 @@ class MapWindow:
         self.data, self.text = None, "Reading the airport..."
         self.weather, self.foot = (), (None, None)      # the weather lines, longest first; the footer as laid out
         self.route, self.route_lines, self.route_end, self.holds, self.stripes = None, [], None, {}, []
+        self.hard, self.hard_at = (), []            # hard holding points as given, and in metres
         self.moved, self.drag, self.now = (0.0, 0.0), None, (1.0, 0.0)
         self.key, self.ready, self.failed = None, None, False
         self.names, self.current = [], ""
@@ -773,11 +796,12 @@ class MapWindow:
             self.current, self.key = current.upper(), None
         if data is not self.data:
             self.data, self.key, self.route, self.packed = data, None, None, {}
-        mark = (id(line), id(data), tuple(names), runway, tuple(options), tuple(holds), hold)
+        mark = (id(line), id(data), tuple(names), runway, tuple(options), tuple(holds), hold, self.hard)
         if data is not None and mark != self.route:
             again = self.route is not None and self.route[:2] == mark[:2]
             self.route, self.key = mark, None
             pts, self.route_end, self.holds, self.stripes, self.names = route_view(data, line, names, runway, options, holds, hold)
+            self.hard_at = hard_marks(data, self.hard)
             self.route_lines = Lines(pts)
             flat = self.route_lines.pieces(0.0)
             self.route_flat = _packed(joined.from_iterable(flat)) if flat else None
@@ -824,7 +848,8 @@ class MapWindow:
         signs = [(n, along_runway(view, p, ends[other_end(n)]), kind) if kind == "runway" and other_end(n) in ends else (n, p, kind)
                  for n, p, kind in self.signs()]
         found = place_names(view, signs, self.stands_here() if view.scale >= STAND_FROM else (),
-                            lambda t: letters.width(t, high), aircraft, high, set(self.holds.values()))
+                            lambda t: letters.width(t, high), aircraft, high, set(self.holds.values()),
+                            [p for p, _u in self.hard_at])
         tall, out = sign_half(high), []
         for text, x, y, w, kind, p in found:
             px, py = view.point(p)
@@ -993,13 +1018,13 @@ class MapWindow:
 
     def paint_names(self, GL, view, names, high, tall):
         """The end of the route, the signs and the names: upright, in screen units."""
-        for p, (ux, uy) in self.stripes:
+        for p, (ux, uy), colour, wide in all_stripes(self.stripes, self.hard_at):
             (x, y), (i, j) = view.point(p), view.point((p[0] + 100.0 * ux, p[1] + 100.0 * uy))
             if view.inside((x, y), 6):
                 k = 1.0 / max(1e-6, math.hypot(i - x, j - y))
                 i, j = (i - x) * k, (j - y) * k                 # along the taxiway on the screen; the stripes lie across it
-                GL.glColor4f(*STRIPES)
-                GL.glLineWidth(2.0)
+                GL.glColor4f(*colour)
+                GL.glLineWidth(wide)
                 _draw(GL, GL.GL_LINES, _packed([(x + s * STRIPE_APART_PX * i + e * STRIPE_PX * -j, y + s * STRIPE_APART_PX * j + e * STRIPE_PX * i)
                                                 for s in (-1, 1) for e in (-1, 1)]))
         if self.route_end is not None and self.route_end not in self.holds.values():

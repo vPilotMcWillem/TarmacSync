@@ -175,6 +175,109 @@ def _gate_cut(net, pts, rwy):
     return cut(pts, 0.0, total - length_of(tail) + ahead)
 
 
+END_GATE_M = (20.0, 40.0)                 # the holding position of the departure: so far before / after the end of our line
+
+
+def marks(net, chain, s0, total, kind, rwy, path=()):
+    """{"xrwy": [[runway, metres along the bar]] of the runways our own route crosses, "hard": [metres] of the holding
+    position before each of them and before the departure runway, "hard_map": the same points for the map}; only the keys
+    with something in them.  From our own route and our own airport data; a holding position it has not is not invented."""
+    try:
+        return _marks(net, chain, s0, total, kind, rwy, path)
+    except Exception:                       # never at the cost of the bar
+        return {}
+
+
+def _marks(net, chain, s0, total, kind, rwy, path):
+    starts = [0.0]
+    for a, b in zip(chain, chain[1:]):
+        starts.append(starts[-1] + _metres(a, b))
+    crossed = []                            # (metres along the chain, runway)
+    for x1, y1, x2, y2, length, half, _hdg, name in (r[:8] for r in net.runways):
+        axis = _metres((x1, y1), (x2, y2))
+        if axis <= 1.0:
+            continue
+        ux, uy = (x2 - x1) / axis, (y2 - y1) / axis
+        side = lambda p: (p[1] - y1) * ux - (p[0] - x1) * uy
+        left = not (kind == "arrival" and rwy in name.split("/"))   # the landing runway counts once we are off it
+        last = None
+        for k, p in enumerate(chain):
+            d = side(p)
+            if abs(d) <= 1.5:
+                continue                    # on the centre line: not yet on either side
+            if last is not None and side(chain[last]) * d < 0 and left:
+                for j in range(last, k):    # the piece where the other side is reached
+                    da, db = side(chain[j]), side(chain[j + 1])
+                    if da != db and (da * db <= 0):
+                        f = da / (da - db)
+                        cx = chain[j][0] + f * (chain[j + 1][0] - chain[j][0])
+                        cy = chain[j][1] + f * (chain[j + 1][1] - chain[j][1])
+                        if -5.0 <= (cx - x1) * ux + (cy - y1) * uy <= axis + 5.0:
+                            crossed.append((starts[j] + f * (starts[j + 1] - starts[j]), name))
+                        break
+            left = left or abs(d) > half
+            last = k
+    found = {}                              # runway -> [(metres, point, direction)] of the holding positions on our route
+    for j, (a, b) in enumerate(zip(chain, chain[1:])):
+        length = starts[j + 1] - starts[j]
+        if length < 0.05:
+            continue
+        ux, uy = (b[0] - a[0]) / length, (b[1] - a[1]) / length
+        for g in getattr(net, "hold_gates", None) or ():
+            if ux * g.ix + uy * g.iy < holding.INWARD_COS:
+                continue
+            f = holding._cross(a[0], a[1], b[0], b[1], *g.ends())
+            if f is not None:
+                hit = (starts[j] + f * length, (a[0] + f * (b[0] - a[0]), a[1] + f * (b[1] - a[1])), (ux, uy))
+                for end in str(g.runway).split("/"):
+                    found.setdefault(end, []).append(hit)
+    end = s0 + total
+    crossed = sorted(c for c in crossed if s0 < c[0] <= end)
+    holds, before = [], {}
+    for at, name in crossed:
+        ahead = [h for n in name.split("/") for h in found.get(n, ())
+                 if max(s0, before.get(name, 0.0), at - holding.MAX_WALK_M) <= h[0] < at]
+        if not ahead:                       # no holding position: where our line enters the 1204 zone of that runway
+            ahead = _zone_start(net, chain, starts, path, name, max(s0, before.get(name, 0.0)), at)
+        if ahead:
+            holds.append(max(ahead))
+        before[name] = at
+    if kind == "departure":
+        ahead = [h for h in found.get(rwy, ()) if max(s0, end - END_GATE_M[0]) <= h[0] <= end + END_GATE_M[1]]
+        if ahead:
+            holds.append(min(ahead, key=lambda h: abs(h[0] - end)))
+    holds.sort()
+    bar = lambda s: round(min(total, s - s0), 1)
+    geo = lambda x, y: (net.lat0 + y / net.ky, net.lon0 + x / net.kx)
+    out = {}
+    if crossed:
+        out["xrwy"] = [[name, bar(at)] for at, name in crossed]
+    if holds:
+        out["hard"] = [bar(h[0]) for h in holds]
+        out["hard_map"] = [(*geo(*p), *geo(p[0] + 10.0 * ux, p[1] + 10.0 * uy)) for _s, p, (ux, uy) in holds]
+    return out
+
+
+def _zone_start(net, chain, starts, path, name, lo, at):
+    """[(metres, point, direction)] where our line goes into the hold short zone (apt.dat row 1204) of this runway, in
+    the last run of such pieces before the crossing; [] when the data has none there."""
+    hot = getattr(net, "hot_edges", None) or {}
+    out, inside = [], False
+    for j, tr in enumerate(path[:len(chain) - 1]):
+        if starts[j] >= at:
+            break
+        zone = tr[0] in hot and bool(holding._zone_runways(hot[tr[0]], name))
+        if zone and not inside:
+            a, b = chain[j], chain[j + 1]
+            length = starts[j + 1] - starts[j]
+            if length >= 0.05:
+                out = [(starts[j], a, ((b[0] - a[0]) / length, (b[1] - a[1]) / length))]
+            else:
+                zone = False
+        inside = zone
+    return [h for h in out if lo <= h[0] < at and at - h[0] <= holding.MAX_WALK_M]
+
+
 def build_line(net, path, nose, wheelbase, at_stand_push):
     """(SmoothPath, points from where the aircraft joins it) on the yellow line, or (None, None)."""
     smooth = centerline.green_centerline_path(net, path, wheelbase, True)[0] \
@@ -398,7 +501,35 @@ def assemble(net, kind, rwy, path, pts, start, push, stand_xy, on_runway, from_e
     line["lines"] = [[tuple(p) for p in part] for part in line["lines"]]
     return {"net": net, "kind": kind, "path": path, "points": pts, "line": line, "route_id": route_id,
             "chain": chain, "s0": s0, "total": total, "cum": [max(0.0, min(total, c - s0)) for c in cum],
-            "on_runway": on_runway, "from_push": bool(push), "origin": at, "joined": False, "s": s0}
+            "marks": marks(net, chain, s0, total, kind, rwy, path), "on_runway": on_runway, "from_push": bool(push), "origin": at, "joined": False, "s": s0}
+
+
+def keep_driven(old, new):
+    """After another holding point while taxiing out: the new plan with the part already driven of the old one in front of
+    it, so the bar goes on."""
+    ahead = cut(new["chain"], new["s0"], float("inf"))
+    d, at = nearest_on(old["chain"], ahead[0], old["s"] - 100.0, old["s"] + 600.0)
+    margin = 0.5
+    if d > ON_PIECE_M:                  # it starts away from the old route: left where the aircraft was last on it
+        at, margin = old.get("on", old["s"]), ON_PIECE_M
+    behind = cut(old["chain"], 0.0, at)
+    s0 = old["s0"]
+    left = at - s0                                              # metres of the bar driven on the old route
+    driven = left + _metres(behind[-1], ahead[0])               # ... and those rolled since, up to the new route
+    total = driven + new["total"]
+    n = max(1, sum(c < left - margin for c in old["cum"]))      # nothing of the old route beyond where it was left
+    was, now = old.get("marks") or {}, new.get("marks") or {}
+    after = lambda m: round(m + driven, 1)
+    xrwy = [[r, m] for r, m in was.get("xrwy", ()) if m < left] + [[r, after(m)] for r, m in now.get("xrwy", ())]
+    hard = [(m, p) for m, p in zip(was.get("hard", ()), was.get("hard_map", ())) if m < left]
+    hard += [(after(m), p) for m, p in zip(now.get("hard", ()), now.get("hard_map", ()))]
+    marked = dict({"xrwy": xrwy} if xrwy else {}, **({"hard": [m for m, _p in hard], "hard_map": [p for _m, p in hard]} if hard else {}))
+    new["net"].pieces = {**old["net"].pieces, **new["net"].pieces}
+    path, cum = old["path"][:n] + new["path"], old["cum"][:n] + [c + driven for c in new["cum"]]
+    route_id = taxiexport.route_id(path)
+    at = min(old["s"], s0 + driven)
+    return dict(new, path=path, chain=behind + ahead, s0=s0, s=at, on=at, total=total, cum=cum, marks=marked,
+                ahead=(new["path"], new["s0"], driven), route_id=route_id, line=dict(new["line"], route_id=route_id))
 
 
 # ---------------------------------------------------------------- the work, in the separate process
@@ -628,6 +759,8 @@ class Planner:
     def reset(self):
         """A new flight plan: everything of the last one is forgotten (the airports are kept)."""
         self.key, self.plan, self.done = None, None, set()
+        self.keep = None                    # the plan being driven, while a new one is planned behind what was driven
+        self.hp_changed = False             # another holding point chosen on this taxi out
         self.stand, self.pushed, self.push = None, False, pushback.PushWatch()
         self.choice, self.failed, self.next_at = None, None, 0.0
         self.prepared, self.question, self.answered = None, None, None
@@ -676,6 +809,7 @@ class Planner:
             self.poll()
             if self.plan and self.plan["kind"] == "departure":
                 self.plan = None
+            self.keep, self.hp_changed = None, False
             if flown:
                 self._prepare(lat, lon, self._side(sel, "arrival"), arr_apt)
             return None
@@ -684,7 +818,7 @@ class Planner:
         side = aptdata.saved_choice(apt, self._side(sel, mode), mode)
         wanted = side.get("stand") if flown else side.get("rwy")
         if not apt or not wanted or not standalone.Standalone._at(apt, lat, lon):
-            self.key, self.plan = None, None
+            self.key, self.plan, self.keep, self.hp_changed = None, None, None, False
             if apt and not flown and standalone.Standalone._at(apt, lat, lon):
                 self.poll()                         # no runway yet: the real take-offs tell which one is in use
                 self._traffic(apt.get("icao"), now, False)
@@ -701,6 +835,11 @@ class Planner:
         key = (mode, apt.get("icao"), stand, side.get("rwy"), side.get("hp"), tuple(standalone.via_list(side.get("via"))),
                side.get("exit"))
         if key != self.key:
+            old = self.plan or self.keep            # keep: changed again before the new plan was there
+            only_hp = self.key and key[:4] + key[5:] == self.key[:4] + self.key[5:]
+            self.keep = old if (only_hp and mode == "departure" and old and old["s"] > old["s0"]
+                                and not self.push.busy) else None
+            self.hp_changed = self.keep is not None
             self.key, self.plan, self.choice, self.failed, self.next_at = key, None, None, None, 0.0
         if key in self.done:
             return HIDE
@@ -721,6 +860,8 @@ class Planner:
             plan["joined"] = plan["joined"] or off < 25.0
             if off > OFF_ROUTE_M and (plan["joined"] or _metres((x, y), plan["origin"]) > OFF_ROUTE_M):
                 again = True
+                if self.hp_changed:
+                    self.keep = plan            # off the route after that: the driven part stays too
             if plan["on_runway"] and not net.runway_at(x, y, None, 0.0):
                 again = True
             if event == "done":
@@ -804,19 +945,25 @@ class Planner:
                 self.backend.say("no route %s: the simple bar" % what, ("none", key))
                 return
             if still and not fresh and self.live and float(self.live.get("gs_kt") or 0.0) >= STILL_KT:
+                self.keep = None
                 return                      # rolling meanwhile: the route we are on stays
             self.failed = None
             if not early and apt.get("signature"):
                 save_route(self.root, apt, key, live, plan)
             self._take(dict(plan, net=View(plan["net"])))
+            if not early:
+                self.keep = None            # the new route is complete: later plans are as always
             self.backend.say("route %s %s in %.1f s" % (what, "found, line follows" if early else "ready",
                                                        time.monotonic() - began), (early, key))
         self.backend.send(self.request("plan", key, live), got)
 
     def _take(self, plan):
+        if self.keep:
+            plan = keep_driven(self.keep, plan)
         old = self.plan
         if old and old["path"] == plan["path"]:                  # the same route, now with its line: keep the place
             plan["s"], plan["joined"] = old["s"], old["joined"]
+            plan["on"] = old.get("on", old["s"])
         self.plan = plan
 
     def _prepare(self, lat, lon, side, apt):
@@ -843,6 +990,8 @@ class Planner:
             d, s = nearest_on(plan["chain"], (x, y))
         if d <= OFF_ROUTE_M:
             plan["s"] = s
+        if d <= ON_PIECE_M:
+            plan["on"] = s                      # the last place really on the route
         return max(0.0, min(plan["total"], plan["s"] - plan["s0"]))
 
     def _model(self, plan, side, live, x, y):
@@ -874,6 +1023,7 @@ class Planner:
         elif boxes and plan["on_runway"] and net.runway_at(x, y, None, 0.0):
             boxes[0]["change"] = bool(boxes[0]["name"])
             plan["lists"][boxes[0]["from_m"]] = "exit"
+        data.update(plan.get("marks") or {})
         data["source"] = "tarmacsync"
         return data
 
@@ -901,11 +1051,13 @@ class Planner:
                     reply, new = message.get("early") or message.get("answer") or ({"state": "no", "text": "Not possible here"}, None)
                     if key == self.key:
                         if new:
+                            self.keep, self.hp_changed = None, False        # another taxiway: a route of its own, as always
                             self.choice = new["path"]
                             self._take(dict(new, net=View(new["net"])))
                         else:               # also after a rough line that did not work out: the old route stays
                             self.plan, self.choice = before
                     self.answered = dict(reply, n=n)
-                self.backend.send(dict(self.request("choose", key, self.live), path=plan["path"], box=box, pick=pick,
-                                       s=plan["s"], s0=plan["s0"], list=plan.get("lists", {}).get(box)), got)
+                path, s0, driven = plan.get("ahead") or (plan["path"], plan["s0"], 0.0)     # without what was driven
+                self.backend.send(dict(self.request("choose", key, self.live), path=path, box=box - driven, pick=pick,
+                                       s=plan["s"] - plan["s0"] - driven + s0, s0=s0, list=plan.get("lists", {}).get(box)), got)
         return self.answered if self.answered and self.answered.get("n") == n else None

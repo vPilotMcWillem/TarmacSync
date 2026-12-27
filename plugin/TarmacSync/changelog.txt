@@ -1,3 +1,9 @@
+next version
+- The taxi bar shows every runway your route crosses, as xRWY with its name
+- Taxi bar and map: the holding point on your route right before a runway, where you need a clearance, is a thin double yellow line. All others stay red on the map
+- Another holding point chosen while you taxi: the aircraft in the taxi bar goes on where it was, the bar no longer starts over
+- Your SimBrief Pilot ID is typed once: typed in TarmacSync or TarmacPilot, the other one has it at once
+
 TarmacSync 1.2.16
 - A new, simpler user guide: how to use TarmacSync and what to do when something is wrong. Installing has its own guide
 - The logo and the pictures say what TarmacSync does: live taxi routes

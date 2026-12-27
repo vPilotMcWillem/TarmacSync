@@ -178,6 +178,9 @@ TAXI_FILE = os.path.join("Output", "TarmacPilot", "taxi_route.json")     # writt
 TAXI_FRESH_S = 5.0
 
 
+MARK_ON_LINE_M = 30.0      # a crossed runway of the route file counts when our line passes this close to it
+
+
 def read_taxi(root):
     """TarmacPilot's current taxi route, or None when TarmacPilot shows no route (file missing or older than 5 s)."""
     try:
@@ -657,7 +660,7 @@ def taxi_shown(t, extra_m, gs_kt):
         return repr([t.get(k) for k in ("waiting", "icao", "stand", "rwy", "ask", "kind", "wrong_stand")]), 0.0
     total = float(t["total_m"])
     prog = min(total, float(t.get("progress_m") or 0) + extra_m)
-    said = repr([t.get(k) for k in ("kind", "icao", "start", "end", "wrong_stand", "bare", "times", "clearance", "total_m", "choose")])
+    said = repr([t.get(k) for k in ("kind", "icao", "start", "end", "wrong_stand", "bare", "times", "clearance", "total_m", "choose", "xrwy", "hard")])
     pieces = tuple((g.get("name"), g["from_m"], g["to_m"], bool(g.get("change")), is_now(t, g, prog), prog >= g["to_m"])
                    for g in t.get("segments") or ())
     far = () if t.get("bare") else (metres(total - prog), metres(prog), gs_kt)
@@ -790,6 +793,12 @@ def draw_taxi_bar(gl, t, gs_kt, extra_m=0.0, opacity=BAR_OPACITY, font=BAR_FONT,
     dl.add_line(x0, ly, x1, ly, c(*BAR_EDGE), 7.0 * s)
     dl.live_line(x0, x1, ly, s, True)     # still to go: solid blue (house style); already taxied: the dashed yellow taxi line
     pieces = t.get("segments") or []
+    signs = []                                      # one blue sign per crossed runway, at its place on the line
+    for rwy, at in t.get("xrwy") or ():
+        lab = "xRWY " + rwy
+        wide = width(lab) + edges
+        sx = min(max(x(at) - wide / 2.0, signs[-1][0] + signs[-1][1] + 4 * s if signs else x0), x1 - wide)
+        signs.append((sx, wide, lab))
     hold = str(pieces[-1].get("name") or "") if pieces and t.get("kind") == "departure" else ""
     sign_x = min(x(pieces[-1]["from_m"]), x1 - max(40 * s, width(hold) + 16 * s)) if hold else x1
     for i, g in enumerate(pieces):
@@ -816,6 +825,17 @@ def draw_taxi_bar(gl, t, gs_kt, extra_m=0.0, opacity=BAR_OPACITY, font=BAR_FONT,
         text(m - tw / 2, y0 + 4 * s, name, BAR_DARK if cur else (BAR_INK if done else BAR_GREY))
     dl.add_circle_filled(x0, ly, 9 * s, c(*BAR_YELLOW))
     dl.add_circle_filled(x1, ly, 9 * s, c(*BAR_YELLOW))
+    for sx, wide, lab in signs:
+        draw_sign(gl, dl, c, text, sx, ly, wide, line_h, s, lab)
+    thick, gap = max(1.0, 2.0 * s), 3.0 * s
+    half = 3.0 * s + thick / 2.0                    # of the double stripe of a hard holding point
+    for at in t.get("hard") or ():
+        hx = min(x(at), x1 - 9 * s - gap - half)    # free of the dot at the end of the line
+        for sx, wide, _lab in reversed(signs):      # and of a sign: then just left of it, the aircraft comes from the left
+            if sx - gap - half < hx < sx + wide + gap + half:
+                hx = sx - gap - half
+        for dx in (-3.0 * s, 3.0 * s):
+            dl.add_line(hx + dx, ly - 12 * s, hx + dx, ly + 12 * s, c(*BAR_YELLOW), thick)
     if hold and en[1] == "HOLD " + hold:            # the sign of the holding point says it already
         en[1] = ""
     for (lab, sub), right_align in ((st, False), (en, True)):       # on the margins, sub text on the row of the taxiway names
@@ -953,6 +973,54 @@ def write_prefs(path, values):
     os.replace(tmp, path)
 
 
+# -- one SimBrief Pilot ID, also shared with TarmacPilot (only its simbrief_id line is read and written)
+SB_LOOK_S = 0.5                     # the settings files are looked at this often, never every frame
+
+
+def read_simbrief_id(path):
+    """(readable, ID): digits, "" = cleared by the pilot (the key alone, with a line end), None = never given."""
+    try:
+        with open(path, "rb") as f:
+            data = f.read()
+    except FileNotFoundError:
+        return True, None
+    except OSError:
+        return False, None
+    for line in data.splitlines(True):
+        parts = line.split(None, 1)
+        if parts and parts[0] == b"simbrief_id":
+            value = parts[1].strip() if len(parts) > 1 else b""
+            if value.isdigit() or (not value and line.endswith((b"\n", b"\r"))):
+                return True, value.decode()
+    return True, None
+
+
+def write_simbrief_id(path, value):
+    """Set the ID line ("" = the key alone: cleared) and keep every other line byte for byte; the file is replaced as a
+    whole.  False: not written (locked), nothing changed."""
+    try:
+        try:
+            with open(path, "rb") as f:
+                lines = f.read().splitlines(True)
+        except FileNotFoundError:
+            lines = []
+        lines = [line for line in lines if line.split()[:1] != [b"simbrief_id"]]
+        if lines and not lines[-1].endswith((b"\n", b"\r")):
+            lines[-1] += b"\n"
+        lines.append(("simbrief_id %s" % value).rstrip().encode() + b"\n")
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(path + ".tmp", "wb") as f:
+            f.write(b"".join(lines))
+        os.replace(path + ".tmp", path)
+        return True
+    except OSError:
+        try:
+            os.remove(path + ".tmp")                # of a write that failed
+        except OSError:
+            pass
+        return False
+
+
 LOOK_AGAIN_M = 500.0                # so far from the last look the airport is looked up again
 STAY_M = 10000.0                    # still at the same airport, also on its farthest runway
 
@@ -1051,6 +1119,9 @@ class PythonInterface:
                     "real_traffic": own.get("real_traffic", "1") != "0",        # on, as in TarmacPilot
                     "vatsim_id": own.get("vatsim_id", ""), "ivao_id": own.get("ivao_id", ""),
                     "sections": settings_ui.read_sections(own.get("sections", ""))}
+        self.sb_seen = read_simbrief_id(self.prf_path("TarmacSync.prf"))[1]
+        self.sb_cleared, self.sb_pending = self.sb_seen == "", {}
+        self.follow_simbrief_id()                   # TarmacPilot's ID, while none was ever given here
 
     def save_cfg(self, **values):
         try:
@@ -1064,7 +1135,75 @@ class PythonInterface:
             print("TarmacSync: settings not saved:", exc)
 
     def tp_simbrief_id(self):
+        if self.__dict__.get("sb_cleared"):         # cleared by the pilot: never filled in again from there
+            return ""
         return read_prefs(self.prf_path("TarmacPilot.prf"), ("simbrief_id",)).get("simbrief_id", "")
+
+    # -- one SimBrief ID for TarmacSync and TarmacPilot
+    def tp_prf(self):
+        """TarmacPilot.prf when the ID is shared: TarmacPilot is installed and its connection is on."""
+        return self.prf_path("TarmacPilot.prf") if self.cfg.get("tarmacpilot") else None
+
+    def put_simbrief_id(self, path, value):
+        if not write_simbrief_id(path, value):
+            self.sb_pending[path] = value           # locked: tried again
+
+    def pilot_simbrief_id(self, value):
+        """The pilot typed or cleared it here: the last thing done wins, in both."""
+        self.cfg["simbrief_id"], self.sb_cleared, self.sb_pending = value, not value, {}
+        own = self.prf_path("TarmacSync.prf")
+        self.put_simbrief_id(own, value)
+        self.sb_seen = read_simbrief_id(own)[1]
+        other = self.tp_prf()
+        if other and os.path.isfile(other):         # without its file it takes ours at its first start
+            self.put_simbrief_id(other, value)
+        self.simbrief_id_changed(value)
+
+    def follow_simbrief_id(self):
+        """What TarmacPilot wrote in our settings file, or its ID while we never had one.  Returns the new ID, else None."""
+        path = self.prf_path("TarmacSync.prf")
+        ok, value = read_simbrief_id(path)
+        if not ok:
+            return None
+        if value is None:
+            other = self.tp_prf()
+            if not other or self.cfg.get("simbrief_id") or self.sb_cleared or path in self.sb_pending:
+                return None
+            value = read_simbrief_id(other)[1]
+            if not value:
+                return None
+            self.put_simbrief_id(path, value)
+        elif value == self.sb_seen:
+            return None
+        else:
+            self.sb_pending = {}                    # the pilot did something in TarmacPilot after ours
+        self.sb_seen = value
+        if value and value == self.cfg.get("simbrief_id"):
+            return None
+        self.cfg["simbrief_id"], self.sb_cleared = value, not value
+        return value
+
+    def simbrief_id_changed(self, value):
+        if not self.pilot_id().isdigit():
+            self.load_newest_plan()                 # no ID any more: the plan goes too
+        if value:
+            self.start_fetch()
+
+    def simbrief_id_tick(self):
+        now = time.monotonic()
+        if now < self.__dict__.get("sb_next", 0.0) or not self.root or not self.cfg:
+            return
+        self.sb_next = now + SB_LOOK_S
+        try:
+            value = self.follow_simbrief_id()
+            for path, wanted in list(self.sb_pending.items()):
+                if write_simbrief_id(path, wanted):
+                    del self.sb_pending[path]
+            if value is not None:                   # as if typed here
+                self.simbrief_id_changed(value)
+                self.bar_next = 0.0
+        except Exception as exc:                    # noqa - never stops the flight loop
+            print("TarmacSync: SimBrief ID not followed:", repr(exc))
 
     # -- real traffic for our own route (traffic.py)
     def network_ids(self):
@@ -1575,6 +1714,8 @@ class PythonInterface:
                 t["clearance"] = tp["clearance"]
             elif tp["clearance"] in ("needed", "given"):
                 t = bare_bar(tp)
+        if tp and t and t.get("total_m") and t.get("source") == "tarmacpilot":   # our own route brings its own marks
+            self.route_marks(t, tp)
         wrong = self.stand_check(live)
         if not t or not t.get("total_m"):
             return None
@@ -1587,6 +1728,36 @@ class PythonInterface:
         key = (t.get("kind"), t.get("icao"), (t.get("end") or {}).get("label"))
         t["times"] = self.clock.times(key, left, float(live.get("gs_kt") or 0) if live else 0.0, local_s)
         return t
+
+    def route_marks(self, t, tp):
+        """The added keys of the route file: t["xrwy"] = [[runway, metres along the bar]] of the crossed runways and
+        t["hard"] = [metres along the bar] of the hard holding points that lie on the line of this bar;
+        t["hard_map"] = the same points for the map."""
+        if str(tp.get("icao") or "") != str(t.get("icao") or ""):
+            return
+        try:
+            crossings, hard = tp.get("crossings") or [], tp.get("hard") or []
+            if hard:
+                t["hard_map"] = [(*h["at"], *h["to"]) for h in hard]
+            line = self.map_route(t) if crossings or hard else None
+            if not line or not line.get("lines"):
+                return
+            flat = airmap.projection(line["lines"][0][0])
+            pts = [flat(*p) for part in line["lines"] for p in part]
+            total = ownroute.length_of(pts)
+
+            def on_bar(at):                         # metres along the bar, None when not on our line
+                off, along = ownroute.nearest_on(pts, flat(*at))
+                return round(along / total * float(t["total_m"]), 1) if off <= MARK_ON_LINE_M and total > 0 else None
+
+            found = [[str(c["rwy"]), m] for c in crossings for m in [on_bar(c["at"])] if m is not None]
+            if found:
+                t["xrwy"] = found
+            stripes = [m for h in hard for m in [on_bar(h["at"])] if m is not None]
+            if stripes:
+                t["hard"] = stripes
+        except (KeyError, TypeError, ValueError):
+            pass
 
     # -- X-Plane
     def XPluginStart(self):
@@ -2003,6 +2174,7 @@ class PythonInterface:
         data = self.airport_map(icao)
         win.weather = self.map_weather(icao)
         win.text = "Reading the airport..." if data == "loading" else "No map of this airport"
+        win.hard = tuple(t.get("hard_map") or ())
         win.show(data if isinstance(data, dict) else None, *self.map_inputs(t, icao))
 
     def map_inputs(self, t, icao):
@@ -2367,12 +2539,7 @@ class PythonInterface:
             self.cfg.setdefault("sections", {})[section] = shown
             self.save_cfg(sections=settings_ui.write_sections(self.cfg["sections"]))
         elif name == "simbrief_id":
-            self.cfg["simbrief_id"] = value
-            self.save_cfg(simbrief_id=value)
-            if not self.pilot_id().isdigit():
-                self.load_newest_plan()             # no ID any more: the plan goes too
-            if value:
-                self.start_fetch()
+            self.pilot_simbrief_id(value)
         elif name == "real_traffic":
             self.cfg["real_traffic"] = bool(value)
             self.save_cfg(real_traffic="1" if value else "0")
@@ -2545,6 +2712,7 @@ class PythonInterface:
             self.set_wanted = False
             if self.set_win is None:
                 self.open_settings()
+        self.simbrief_id_tick()
         r = self.refs
         try:
             live = {
