@@ -4,6 +4,10 @@
 
 Onderdelen: meldingen
 
+Uiterlijk (kleuren, lijnen, letters): volgens `TarmacXP/brand/BRAND.md`.
+
+Tekenen: alles wat dit onderdeel in X-Plane op het scherm zet, is getekend met OpenGL en ziet er op Mac en Windows hetzelfde uit. Nooit kale tekst of een kader van X-Plane zelf.
+
 ## Verhalen
 
 - P1: Als vlieger wil ik horen wanneer de route klaar is en wanneer ik moet stoppen.
