@@ -1,0 +1,30 @@
+diff -ruN -x ._* -x __pycache__ -x .DS_Store -x *.log oud/plugin/TarmacSync/TarmacSync_lib/ownroute.py nieuw/plugin/TarmacSync/TarmacSync_lib/ownroute.py
+--- oud/plugin/TarmacSync/TarmacSync_lib/ownroute.py	2026-12-27 23:50:24
++++ nieuw/plugin/TarmacSync/TarmacSync_lib/ownroute.py	2026-12-27 23:50:24
+@@ -223,12 +223,14 @@
+         if length < 0.05:
+             continue
+         ux, uy = (b[0] - a[0]) / length, (b[1] - a[1]) / length
++        far = (b[0] + 0.01 * ux, b[1] + 0.01 * uy)  # a position exactly on a node must not fall between two pieces by rounding
+         for g in getattr(net, "hold_gates", None) or ():
+             if ux * g.ix + uy * g.iy < holding.INWARD_COS:
+                 continue
+-            f = holding._cross(a[0], a[1], b[0], b[1], *g.ends())
++            f = holding._cross(a[0], a[1], far[0], far[1], *g.ends())
+             if f is not None:
+-                hit = (starts[j] + f * length, (a[0] + f * (b[0] - a[0]), a[1] + f * (b[1] - a[1])), (ux, uy))
++                d = f * (length + 0.01)
++                hit = (starts[j] + d, (a[0] + d * ux, a[1] + d * uy), (ux, uy))
+                 for end in str(g.runway).split("/"):
+                     found.setdefault(end, []).append(hit)
+     end = s0 + total
+@@ -244,6 +246,9 @@
+         before[name] = at
+     if kind == "departure":
+         ahead = [h for h in found.get(rwy, ()) if max(s0, end - END_GATE_M[0]) <= h[0] <= end + END_GATE_M[1]]
++        if not ahead:                       # no holding position at the end of the line: the 1204 zone of the runway
++            full = next((r[7] for r in net.runways if rwy in r[7].split("/")), rwy)
++            ahead = _zone_start(net, chain, starts, path, full, s0, end)
+         if ahead:
+             holds.append(min(ahead, key=lambda h: abs(h[0] - end)))
+     holds.sort()
