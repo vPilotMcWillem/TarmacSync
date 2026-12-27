@@ -78,6 +78,7 @@ Tekenen: alles wat dit onderdeel in X-Plane op het scherm zet, is getekend met O
 - E8: De vertrekroute is klaar binnen 30 m van het holding point, de aankomstroute als je stilstaat bij de stand.
 - E9: De waarschuwing geldt alleen voor de vertrekstand, met een SimBrief-plan, en niet voor een gate die het SimBrief-script zelf koos.
 - E10: Bij de eerste start staat de balk aan, bovenaan in het midden, 36 pixels van de rand, half zo breed als het scherm; valt hij buiten het scherm of verandert de schermmaat, dan komt hij weer op zijn plek.
+- E11: Kies je tijdens het taxiën een ander holding point, dan gaat de voortgang van het vliegtuigje in de balk gewoon verder; de balk begint niet opnieuw (eigenaar, 27-12-2026).
 
 ## Uiterlijk
 
