@@ -16,3 +16,5 @@ Segment: TarmacSync / Vluchtbalk
 **Let op:** dit verandert Sync zelf, dus alleen na akkoord.
 
 **Let op:** dit plan verandert TarmacSync zelf: alleen na akkoord van de eigenaar.
+
+**Open werk:** `S-001_vluchtbalk.patch`. Gebouwd, niet geinstalleerd, wacht op ja van de eigenaar.

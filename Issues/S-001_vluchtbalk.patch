@@ -1,0 +1,838 @@
+diff --git a/Specs/checks/check_vluchtbalk.py b/Specs/checks/check_vluchtbalk.py
+index f7829dc..2a6e26e 100644
+--- a/Specs/checks/check_vluchtbalk.py
++++ b/Specs/checks/check_vluchtbalk.py
+@@ -134,8 +134,20 @@ def test_touchdown_brings_the_taxi_bar_after_three_seconds(sim):
+     assert s.shown("bar") and not s.shown("fbar")
+ 
+ 
+-def test_the_aircraft_is_not_at_the_end_while_still_flying(sim):
++def approach_of_eham(root):
++    """Het veld van dit plan krijgt in de nagemaakte X-Plane een aanvliegroute voor baan 24, uit het noordoosten."""
++    data = root / "Resources" / "default data"
++    (data / "CIFP").mkdir(parents=True)
++    (data / "CIFP" / "EHAM.dat").write_text(
++        "APPCH:010,I,I24, ,FINAL,EH,P,C,E  F, ,   ,IF, , ;\n"
++        "APPCH:020,I,I24, ,RW24,EH,P,G,G  M, ,   ,CF, , ;\n"
++        "RWY:RW24,     ,      ,00000, ,    , ,   ;N55000000,E004000000,0000;\n", encoding="utf-8")
++    (data / "earth_fix.dat").write_text("I\n1200 Version\n\n 55.066666667    4.200000000 FINAL EHAM EH 1 FINAL\n", encoding="utf-8")
++
++
++def test_the_aircraft_is_not_at_the_end_while_still_flying(sim, tmp_path):
+     """De lijn loopt over de hele vlucht tot de landing: boven het veld, nog in de lucht, ben je er nog niet."""
++    approach_of_eham(tmp_path)
+     s = flying(sim)
+     s.alt_ft = 4000
+     s.at(55.02, 4.0, 220.0, 60.0, ground=False).step(3, wait=2)        # boven de bestemming van dit plan, downwind
+diff --git a/plugin/TarmacSync/TarmacSync_lib/approach.py b/plugin/TarmacSync/TarmacSync_lib/approach.py
+new file mode 100644
+index 0000000..23b69be
+--- /dev/null
++++ b/plugin/TarmacSync/TarmacSync_lib/approach.py
+@@ -0,0 +1,190 @@
++"""The last part of the flight: from the last point of the flight plan along the approach to the threshold of the landing runway.
++
++SimBrief ends its list of points with the STAR; after that only the airport itself follows.  X-Plane 12 has every approach in
++CIFP/ICAO.dat and the places of the points in earth_fix.dat and earth_nav.dat (Custom Data first, else the default data).
++Read in the separate process (ownroute.handle, "approach"): the files are big.  No X-Plane calls."""
++from __future__ import annotations
++
++import math
++import os
++import re
++from collections.abc import Callable
++from itertools import pairwise
++from typing import Any
++
++Point = tuple[float, float]                  # (lat, lon)
++Fix = tuple[str, str]                        # (ident, region)
++Proc = dict[str, Any]                        # one approach: {"final": [Fix ..], "ways": {transition: [Fix ..]}, "done"}
++
++FOLDERS = (("Custom Data",), ("Resources", "default data"))
++ORDER = "IJRLXPBVDSNQGTU"           # the kind of approach (first letter of its name): ILS first, then GLS, RNP, localizer ..
++MAX_LEG_NM = 60.0                   # longer between two points of an approach: a wrong place, so no approach
++AHEAD_DEG = 45.0                    # the last point of the plan lies this much in line with the final: no way back to an earlier point
++
++
++def _nm(a: Point, b: Point) -> float:
++    la1, lo1, la2, lo2 = map(math.radians, (a[0], a[1], b[0], b[1]))
++    h = math.sin((la2 - la1) / 2) ** 2 + math.cos(la1) * math.cos(la2) * math.sin((lo2 - lo1) / 2) ** 2
++    return 2 * 6371008.8 * math.asin(min(1.0, math.sqrt(h))) / 1852.0
++
++
++def bearing(a: Point, b: Point) -> float:
++    la1, la2, dlo = math.radians(a[0]), math.radians(b[0]), math.radians(b[1] - a[1])
++    return math.degrees(math.atan2(math.sin(dlo) * math.cos(la2),
++                                   math.cos(la1) * math.sin(la2) - math.sin(la1) * math.cos(la2) * math.cos(dlo))) % 360.0
++
++
++def apart(a: float, b: float) -> float:
++    """The angle between two directions, 0..180."""
++    return abs((a - b + 180.0) % 360.0 - 180.0)
++
++
++def _runway(name: str | None) -> str:
++    m = re.match(r"(?:RW)?0*(\d{1,2})([LRC]?)", (name or "").strip().upper())
++    return m.group(1) + m.group(2) if m else ""
++
++
++def _degrees(text: str) -> float | None:
++    """N48204127 or E011481661 (degrees, minutes, seconds, hundredths)."""
++    m = re.match(r"([NSEW])(\d{2,3})(\d\d)(\d\d)(\d\d)$", text.strip())
++    if not m:
++        return None
++    value = int(m.group(2)) + int(m.group(3)) / 60.0 + (int(m.group(4)) + int(m.group(5)) / 100.0) / 3600.0
++    return -value if m.group(1) in "SW" else value
++
++
++def read_cifp(text: str, rwy: str) -> tuple[Point | None, dict[str, Proc]]:
++    """(threshold, {approach: {"final": [fix ..], "ways": {transition: [fix ..]}}}) of this runway; a fix is (ident, region)."""
++    want = _runway(rwy)
++    threshold: Point | None = None
++    found: dict[str, Proc] = {}
++    for line in text.splitlines():
++        if line.startswith("RWY:") and _runway(line[4:].split(",")[0]) == want:
++            place = [_degrees(p) for p in line.split(";")[1].split(",")[:2]] if ";" in line else []
++            if len(place) == 2 and place[0] is not None and place[1] is not None:
++                threshold = (place[0], place[1])
++        if not line.startswith("APPCH:"):
++            continue
++        c = [p.strip() if i != 8 else p for i, p in enumerate(line.split(","))]
++        m = re.match(r"([A-Z])(\d\d[LRC]?)", c[2]) if len(c) > 11 else None
++        if not m or _runway(m.group(2)) != want:
++            continue
++        proc = found.setdefault(c[2], {"final": [], "ways": {}, "done": False})
++        if c[1] == "A":
++            fixes = proc["ways"].setdefault(c[3], [])
++        elif proc["done"]:
++            continue                                    # the missed approach
++        else:
++            fixes = proc["final"]
++            desc = c[8].ljust(4)
++            if desc[2] == "M" or c[4].startswith("RW") or desc[3] == "M":
++                proc["done"] = True                     # the runway, or the point where the missed approach begins
++                continue
++        if c[4] and (not fixes or fixes[-1][0] != c[4]):
++            fixes.append((c[4], c[5]))
++    return threshold, {name: p for name, p in found.items() if p["final"]}
++
++
++def elevation(text: str, rwy: str) -> float | None:
++    """The height of the threshold of this runway in feet."""
++    for line in text.splitlines():
++        cells = line.split(",")
++        if line.startswith("RWY:") and len(cells) > 3 and _runway(line[4:].split(",")[0]) == _runway(rwy):
++            try:
++                return float(cells[3])
++            except ValueError:
++                return None
++    return None
++
++
++def places(paths: list[tuple[str, int]], icao: str, wanted: set[Fix], pause: Callable[[], None]) -> dict[Fix, Point]:
++    """{(ident, region): (lat, lon)}: a point of this airport itself comes before one of the airways."""
++    out: dict[Fix, Point] = {}
++    own: set[Fix] = set()
++    idents = {ident for ident, _region in wanted}
++    for path, at in paths:                              # at: the column of the ident
++        try:
++            f = open(path, encoding="utf-8", errors="ignore")  # noqa: SIM115 - closed by the with below
++        except OSError:
++            continue
++        with f:
++            for line in f:
++                pause()
++                c = line.split(None, at + 3)
++                if len(c) < at + 3 or c[at] not in idents or c[at + 1] not in ("ENRT", icao):
++                    continue
++                key = (c[at], c[at + 2])
++                if key not in wanted or key in own or (at == 7 and c[0] not in ("2", "3", "12", "13")):
++                    continue
++                if c[at + 1] == "ENRT" and key in out:
++                    continue
++                try:
++                    out[key] = (float(c[at - 6]), float(c[at - 5])) if at == 7 else (float(c[0]), float(c[1]))
++                except ValueError:
++                    continue
++                if c[at + 1] == icao:
++                    own.add(key)
++    return out
++
++
++def _length(points: list[Point]) -> float:
++    return sum(_nm(a, b) for a, b in pairwise(points))
++
++
++def _ways(proc: Proc, last: str) -> list[tuple[bool, list[Fix]]]:
++    """The rows of points from the last point of the plan: (follows the chart from there, [fix ..])."""
++    final = proc["final"]
++    names = [f[0] for f in final]
++    if last in names:
++        return [(True, final[names.index(last) + 1:])]
++    out = [(False, final)]
++    for way in proc["ways"].values():
++        names = [f[0] for f in way]
++        if last in names:
++            rest = way[names.index(last) + 1:]
++            out.insert(0, (True, rest + [f for f in final if f not in rest]))
++    return out
++
++
++def _path(fixes: list[Fix], at: dict[Fix, Point], start: Point, threshold: Point,
++          on_chart: bool) -> list[tuple[str, float, float]] | None:
++    points = [(f[0], at[f][0], at[f][1]) for f in fixes if f in at]
++    if not on_chart:                                    # already in line and nearer than its first points: not back to them
++        away, seen = _nm(threshold, start), bearing(threshold, start)
++        while points and _nm(threshold, points[0][1:]) > away and apart(bearing(threshold, points[0][1:]), seen) < AHEAD_DEG:
++            points.pop(0)
++    line = [p[1:] for p in points] + [threshold]
++    if any(_nm(a, b) > MAX_LEG_NM for a, b in pairwise(line)):
++        return None
++    return points
++
++
++def find(root: str, icao: str, rwy: str, last: tuple[str, float, float], last_nm: float | None = None,
++         pause: Callable[[], None] = lambda: None) -> dict[str, Any] | None:
++    """{"name", "points": [(ident, lat, lon) ..], "threshold": (lat, lon), "elev_ft"} or None.  last: (ident, lat, lon) of the last point of
++    the plan before the airport; last_nm: how far SimBrief says it is from there, to choose between two ways."""
++    start = (last[1], last[2])
++    for folder in FOLDERS:
++        try:
++            with open(os.path.join(root, *folder, "CIFP", icao + ".dat"), encoding="utf-8", errors="ignore") as f:
++                text = f.read()
++            threshold, procs = read_cifp(text, rwy)
++        except OSError:
++            continue
++        if not threshold or not procs:
++            continue
++        wanted = {f for p in procs.values() for row in [p["final"], *p["ways"].values()] for f in row}
++        base = [folder] + [other for other in FOLDERS if other != folder]
++        at = places([(os.path.join(root, *b, name), column) for b in base for name, column in (("earth_fix.dat", 2), ("earth_nav.dat", 7))],
++                    icao, wanted, pause)
++        for name in sorted(procs, key=lambda n: ((ORDER.find(n[0]) + 1) or 99, len(n), n)):
++            options: list[tuple[float, int, list[tuple[str, float, float]]]] = []
++            for on_chart, fixes in _ways(procs[name], last[0]):
++                points = _path(fixes, at, start, threshold, on_chart)
++                if points is None or not (points or on_chart):
++                    continue
++                far = _length([start] + [p[1:] for p in points] + [threshold])
++                options.append((abs(far - last_nm) if last_nm else 0.0, len(options), points))
++            if options:
++                return {"name": name, "points": min(options)[2], "threshold": threshold, "elev_ft": elevation(text, rwy)}
++    return None
+diff --git a/plugin/TarmacSync/TarmacSync_lib/ownroute.py b/plugin/TarmacSync/TarmacSync_lib/ownroute.py
+index b999c28..02b2c75 100644
+--- a/plugin/TarmacSync/TarmacSync_lib/ownroute.py
++++ b/plugin/TarmacSync/TarmacSync_lib/ownroute.py
+@@ -12,7 +12,7 @@ import math
+ import os
+ import time
+ 
+-from . import airmap, aptdata, findpython, routeworker, standalone, store, traffic, weather
++from . import airmap, approach, aptdata, findpython, routeworker, standalone, store, traffic, weather
+ from .route import arrivalplan, candidates, centerline, holding, netcache, pushback, pushpose, taxichoice, taxiexport
+ from .route.config import (DEFAULT_NOSE_OFFSET, DEFAULT_WHEELBASE, DELTA_CAP_DEG, FLOW_FOLLOW_MIN_PIECES, FLOW_PLAN_AGAIN,
+                            GATE_HEADING_DEG, GATE_RADIUS_M)
+@@ -461,6 +461,8 @@ def handle(job, send):
+     if job["do"] == "map":
+         airport = aptdata.load(job["root"], job["icao"])
+         return airport and _map(job, airport, pause)
++    if job["do"] == "approach":
++        return approach.find(job["root"], job["icao"], job["rwy"], job["last"], job.get("last_nm"), pause)
+     if job["do"] == "metar":
+         return weather.from_files(job["root"], job["icao"])
+     if job["do"] == "index":
+diff --git a/plugin/TarmacSync/TarmacSync_lib/tests/test_approach.py b/plugin/TarmacSync/TarmacSync_lib/tests/test_approach.py
+new file mode 100644
+index 0000000..a832594
+--- /dev/null
++++ b/plugin/TarmacSync/TarmacSync_lib/tests/test_approach.py
+@@ -0,0 +1,288 @@
++# -*- coding: utf-8 -*-
++"""The approach behind the SimBrief plan: the flight bar is at its end at the threshold, not when the airport is passed on the downwind."""
++import os
++import sys
++
++sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
++
++import test_tarmacsync as T                                        # noqa: E402
++from TarmacSync import main as TS                                  # noqa: E402
++from TarmacSync.TarmacSync_lib import approach, ownroute           # noqa: E402
++
++# runway 27 of TEST (threshold 50N 10E): the arrival comes from the west and has to pass the airport first
++CIFP = """APPCH:010,A,I27,WEST,WEST,ED,E,A,E   , ,   ,IF, , ;
++APPCH:020,A,I27,WEST,DOWN,ED,P,C,E   , ,   ,TF, , ;
++APPCH:030,A,I27,WEST,DOWN,ED,P,C,E   , ,   ,FM, , ;
++APPCH:040,A,I27,WEST,INIT,ED,P,C,EE  , ,   ,CF, , ;
++APPCH:010,I,I27, ,INIT,ED,P,C,E  I, ,   ,IF, , ;
++APPCH:020,I,I27, ,FINAL,ED,P,C,E  F, ,   ,CF, , ;
++APPCH:030,I,I27, ,RW27,ED,P,G,G  M, ,   ,CF, , ;
++APPCH:040,I,I27, ,MISS,ED,P,C,E M , ,   ,CF, , ;
++APPCH:010,R,R27L, ,OTHER,ED,P,C,E  I, ,   ,IF, , ;
++APPCH:010,R,R09, ,EAST9,ED,P,C,E  I, ,   ,IF, , ;
++APPCH:020,R,R09, ,RW09,ED,P,G,G  M, ,   ,TF, , ;
++RWY:RW27,     ,      ,00100, ,ITST,3,   ;N50000000,E010000000,0000;
++RWY:RW09,     ,      ,00100, ,    , ,   ;N50000000,E009570000,0000;
++"""
++FIX = """I
++1200 Version
++
++ 50.100000000    9.500000000  WEST ENRT ED 1 WEST
++ 50.100000000   10.300000000  DOWN TEST ED 1 DOWN
++ 50.000000000   10.300000000  INIT TEST ED 1 INIT
++ 10.000000000   10.300000000  INIT ENRT ED 1 INIT
++ 50.000000000   10.130000000 FINAL TEST ED 1 FINAL
++ 20.000000000   20.000000000 FINAL TEST LF 1 FINAL
++ 50.000000000    9.700000000 EAST9 TEST ED 1 EAST9
++"""
++LAST = ("WEST", 50.1, 9.5)
++
++
++def world(tmp_path):
++    data = tmp_path / "Resources" / "default data"
++    (data / "CIFP").mkdir(parents=True)
++    (data / "CIFP" / "TEST.dat").write_text(CIFP, encoding="utf-8")
++    (data / "earth_fix.dat").write_text(FIX, encoding="utf-8")
++    return str(tmp_path)
++
++
++def ofp(legs, arr_rwy="27", elevation=""):
++    fixes = "".join("<fix><ident>%s</ident><pos_lat>%s</pos_lat><pos_long>%s</pos_long><distance>%s</distance></fix>" % leg for leg in legs)
++    return TS.parse_ofp("""<OFP><origin><icao_code>EHAM</icao_code><pos_lat>50.1</pos_lat><pos_long>5.0</pos_long></origin>
++    <destination><icao_code>TEST</icao_code><pos_lat>50.0</pos_lat><pos_long>9.98</pos_long><plan_rwy>%s</plan_rwy><elevation>%s</elevation></destination>
++    <navlog>%s</navlog></OFP>""" % (arr_rwy, elevation, fixes))
++
++
++PLAN = (("MID", 50.1, 8.0, 100), ("WEST", 50.1, 9.5, 58), ("TOD", 50.05, 9.6, 5), ("TEST", 50.0, 9.98, 40))
++
++
++def test_the_points_come_from_the_transition_and_the_final(tmp_path):
++    found = approach.find(world(tmp_path), "TEST", "27", LAST)
++    assert found["name"] == "I27" and [p[0] for p in found["points"]] == ["DOWN", "INIT", "FINAL"]       # no missed approach, not R27L
++    assert found["threshold"] == (50.0, 10.0) and found["points"][1][1:] == (50.0, 10.3)                 # INIT of this airport
++    assert approach.find(str(tmp_path), "TEST", "27", LAST)["points"] == found["points"]
++
++
++def test_another_runway_has_another_approach_and_none_is_no_error(tmp_path):
++    root = world(tmp_path)
++    found = approach.find(root, "TEST", "09", LAST)
++    assert found["name"] == "R09" and [p[0] for p in found["points"]] == ["EAST9"]
++    assert approach.find(root, "TEST", "18", LAST) is None and approach.find(root, "NONE", "27", LAST) is None
++
++
++def test_a_point_already_on_the_final_does_not_go_back(tmp_path):
++    root = world(tmp_path)
++    assert [p[0] for p in approach.find(root, "TEST", "27", ("NEAR", 50.0, 10.2))["points"]] == ["FINAL"]
++    assert [p[0] for p in approach.find(root, "TEST", "27", ("INIT", 50.0, 10.3))["points"]] == ["FINAL"]
++
++
++def test_without_an_approach_the_line_stays_as_it_was():
++    plan = ofp(PLAN)
++    straight = TS.gc_nm((50.1, 9.5), (50.0, 9.98))
++    assert plan["last_nm"] == 45.0 and abs(plan["total_nm"] - plan["points"][-2]["nm"] - straight) < 0.2
++    assert TS.progress(plan, 50.0, 9.98, 90.0, airborne=True)["togo_nm"] == 0.0
++
++
++def test_passing_the_airport_on_the_downwind_is_not_the_end(tmp_path):
++    plan = ofp(PLAN)
++    full = TS.with_approach(plan, approach.find(world(tmp_path), "TEST", "27", LAST))
++    assert plan["points"][-1]["nm"] == plan["total_nm"] and [p["ident"] for p in full["points"][-4:]] == ["DOWN", "INIT", "FINAL", "TEST"]
++    down, final = TS.progress(full, 50.1, 10.0, 90.0), TS.progress(full, 50.0, 10.05, 270.0)
++    assert 25 < down["togo_nm"] < 35 and final["togo_nm"] < 2.5                                          # 11.6 + 6 + 11.6 nm to go
++    vectors = TS.progress(full, 50.02, 10.1, 90.0)                       # sent along close to the final, against it
++    assert vectors["togo_nm"] > 20 and TS.progress(full, 50.02, 10.1, 270.0)["togo_nm"] < 5
++    seen = [TS.progress(full, 50.1, 9.5 + i * 0.02, 90.0)["togo_nm"] for i in range(40)]
++    assert seen == sorted(seen, reverse=True)
++    assert TS.progress(full, 50.0, 10.0, 270.0)["frac"] == 1.0 and TS.progress(full, 50.0, 9.98, 270.0)["frac"] == 1.0
++
++
++def test_the_flight_bar_asks_the_approach_in_flight_and_again_for_another_runway(tmp_path, monkeypatch):
++    p = T.bar_rig(tmp_path, monkeypatch, "fbar", (400, 1157, 1488, 1041))[0]
++    p.root = world(tmp_path)
++    plan, jobs = ofp(PLAN), []
++    p.state.plan = plan
++    p.sel = dict(TS.empty_selection("1"))
++    monkeypatch.setattr(p.own.backend, "send", lambda job, callback: jobs.append((job, callback)))
++    phase = [False]
++    monkeypatch.setattr(type(p), "flight_phase", property(lambda self: phase[0]), raising=False)
++    p.approach_tick()
++    assert not jobs                                                      # not on the ground
++    phase[0] = True
++    p.approach_tick()
++    p.approach_tick()
++    assert len(jobs) == 1 and jobs[0][0]["rwy"] == "27" and p.state.flight_plan() is plan
++    jobs[0][1]({"answer": ownroute.handle(jobs[0][0], None)})
++    assert p.state.flight_plan()["approach"] == "I27" and p.state.snapshot()["plan"]["total_nm"] == p.state.flight_plan()["total_nm"]
++    p.sel["arr"]["rwy"] = "09"
++    p.approach_tick()
++    assert len(jobs) == 2 and p.state.flight_plan()["approach"] == "I27"  # the last one until the answer
++    jobs[0][1]({"answer": ownroute.handle(jobs[0][0], None)})            # a late answer of the old runway
++    assert p.state.flight_plan()["approach"] == "I27"
++    jobs[1][1]({"answer": ownroute.handle(jobs[1][0], None)})
++    assert p.state.flight_plan()["approach"] == "R09"
++    p.sel["arr"]["rwy"] = "18"
++    p.approach_tick()
++    jobs[2][1]({"answer": ownroute.handle(jobs[2][0], None)})            # no approach for this runway
++    assert p.state.flight_plan() is plan
++    p.state.plan = ofp(PLAN)                                             # a new flight plan: asked again
++    p.approach_tick()
++    assert len(jobs) == 4
++
++
++def test_a_go_around_is_not_the_end(tmp_path):
++    full = TS.with_approach(ofp(PLAN), approach.find(world(tmp_path), "TEST", "27", LAST))
++    on_runway = TS.progress(full, 50.0, 9.99, 270.0, airborne=True)
++    gone = TS.progress(full, 50.0, 9.9, 270.0, airborne=True)            # 3.9 nm past the threshold, climbing out
++    assert on_runway["togo_nm"] < 0.5 and gone["togo_nm"] > 3.5
++    assert TS.progress(full, 50.0, 9.9, 270.0, airborne=False, last=on_runway)["togo_nm"] == 0.0  # rolling out: there
++
++
++def test_a_hold_before_the_approach_of_a_direct_flight_is_not_the_end(tmp_path):
++    plan = ofp((("TEST", 50.0, 9.98, 200),))                             # no points at all, only the two airports
++    full = TS.with_approach(plan, approach.find(world(tmp_path), "TEST", "27", ("EHAM", 50.1, 5.0)))
++    east, west = (TS.progress(full, 50.09, 7.5, track, airborne=True)["togo_nm"] for track in (90.0, 270.0))
++    assert east > 90 and abs(east - west) < 1.0
++
++
++def chart(*points, approach_from=2):
++    """A plan with its approach: (lat, lon) from the origin to the threshold, the last ones from the chart."""
++    pts, nm = [], 0.0
++    for i, (lat, lon) in enumerate(points):
++        nm += TS.gc_nm((pts[-1]["lat"], pts[-1]["lon"]), (lat, lon)) if pts else 0.0
++        pts.append({"ident": str(i), "lat": lat, "lon": lon, "nm": nm, "label": False, "app": i >= approach_from,
++                    "kind": "dep" if not i else "arr" if i == len(points) - 1 else "fix"})
++    return {"points": pts, "total_nm": nm, "approach": "I27", "origin": "0", "destination": "TEST"}
++
++
++# westbound onto runway 27 (threshold 50N 10E); the arrival first crosses the runway end, a little west of the threshold
++OVER = chart((50.3, 9.0), (50.3, 9.995), (49.8, 9.995), (50.0, 10.3), (50.0, 10.13), (50.0, 10.0), approach_from=3)
++
++
++def test_in_the_flare_an_earlier_leg_over_the_runway_does_not_count():
++    assert TS.progress(OVER, 50.0, 9.995, 270.0, airborne=True)["togo_nm"] < 0.3
++
++
++def test_on_the_ground_at_the_destination_after_flying_it_is_the_end():
++    flown = TS.progress(OVER, 50.0, 10.1, 270.0)
++    for lat, lon, track in ((50.0, 9.99, 90.0), (50.02, 10.0, 0.0), (49.99, 9.93, 180.0)):
++        assert TS.progress(OVER, lat, lon, track, airborne=False, last=flown)["togo_nm"] == 0.0
++
++
++def test_on_the_ground_before_the_first_take_off_it_is_never_the_end():
++    plan = chart((50.0, 10.1), (50.5, 9.0), (50.3, 10.4), (50.0, 10.13), (50.0, 10.0))      # departure close by
++    lineup = TS.progress(plan, 50.0, 10.1, 270.0, airborne=False)
++    climbing = TS.progress(plan, 50.0, 10.09, 270.0, last=lineup, alt_ft=200.0)            # in line with the runway there
++    assert lineup["togo_nm"] > 50 and climbing["togo_nm"] > 50
++
++
++def test_straight_in_from_beyond_the_chart_is_the_straight_line():
++    plan = chart((50.5, 9.0), (50.02, 10.33), (50.3, 10.4), (50.0, 10.13), (50.0, 10.0))
++    togo = TS.progress(plan, 50.0, 10.33, 270.0, airborne=True)["togo_nm"]          # 12.7 nm on the centreline
++    assert 12.0 < togo < 13.5
++
++
++def test_after_a_go_around_it_is_the_way_round_again():
++    last, togo = None, []
++    path = [(50.0, 10.1 - i * 0.02, 270.0) for i in range(12)] + [(50.0 + i * 0.02, 9.86, 0.0) for i in range(5)]
++    path += [(50.08, 9.86 + i * 0.02, 90.0) for i in range(20)]
++    for lat, lon, track in path:
++        last = TS.progress(OVER, lat, lon, track, last=last, alt_ft=1500.0)
++        togo.append(last["togo_nm"])
++    assert min(togo[12:]) >= 1.0 and togo[-1] > 5.0
++
++
++def test_passing_the_threshold_early_on_leaves_no_trace():
++    over = TS.progress(OVER, 50.0, 10.0, 270.0, alt_ft=1000.0)                  # in line over it, low
++    later = TS.progress(OVER, 50.3, 9.3, 90.0, last=over, alt_ft=9000.0)
++    assert later == dict(TS.progress(OVER, 50.3, 9.3, 90.0, alt_ft=9000.0), up=True) and later["togo_nm"] > 40
++
++
++def test_in_line_but_far_too_high_is_not_the_final():
++    plan = dict(chart((50.5, 9.0), (50.02, 10.33), (50.3, 10.4), (50.0, 10.13), (50.0, 10.0)), elev_ft=0.0)
++    low = TS.progress(plan, 50.0, 10.3, 270.0, alt_ft=3000.0)["togo_nm"]        # 11.6 nm on the centreline
++    high = TS.progress(plan, 50.0, 10.3, 270.0, alt_ft=9000.0)["togo_nm"]         # an approach is lower there
++    assert low < 13.0 and high > 30.0
++
++
++def flight(tmp_path, monkeypatch, plan):
++    p = T.bar_rig(tmp_path, monkeypatch, "fbar", (400, 1157, 1488, 1041))[0]
++    p.root = world(tmp_path)
++    jobs = []
++    p.state.plan = plan
++    p.sel = dict(TS.empty_selection("1"))
++    monkeypatch.setattr(p.own.backend, "send", lambda job, callback: jobs.append((job, callback)))
++    monkeypatch.setattr(type(p), "flight_phase", property(lambda self: True), raising=False)
++    now = [1000.0]
++    monkeypatch.setattr(TS.time, "time", lambda: now[0])
++
++    def step(lat=50.0, lon=9.98, track=90.0):
++        live = {"lat": lat, "lon": lon, "track": track, "on_ground": False, "alt_ft": 3000, "t": now[0], "gs_kt": 200}
++        p.state.live = live
++        p.approach_tick()
++        p.follow_progress(live)
++        return p.state.snapshot()["progress"]["togo_nm"]
++    return p, jobs, step, now
++
++
++def test_while_the_approach_is_read_it_is_never_the_end_in_the_air(tmp_path, monkeypatch):
++    p, jobs, step, _now = flight(tmp_path, monkeypatch, ofp(PLAN))
++    assert step() >= 1.0
++    jobs[0][1]({"answer": ownroute.handle(jobs[0][0], None)})
++    assert step() > 1.0 and p.state.flight_plan()["approach"] == "I27"
++    p.sel["arr"]["rwy"] = "09"
++    assert step() > 1.0 and p.state.flight_plan()["approach"] == "I27"         # the last one until the new one is there
++    p.stop_worker()
++    assert step() > 1.0 and p.state.flight_plan()["approach"] == "I27"
++
++
++def test_a_failed_read_is_asked_again_a_few_times(tmp_path, monkeypatch):
++    p, jobs, step, now = flight(tmp_path, monkeypatch, ofp(PLAN))
++    step()
++    for expected in (2, 3):
++        jobs[-1][1]({"error": "busy"})
++        step()
++        assert len(jobs) == expected - 1                                     # not at once
++        now[0] += 60
++        step()
++        assert len(jobs) == expected
++    jobs[-1][1]({"error": "busy"})
++    now[0] += 600
++    step()
++    assert len(jobs) == 3 and step() == 0.0                                  # given up: the plan as it is
++
++
++def test_over_the_field_at_height_there_is_still_a_way_to_go(tmp_path):
++    found = approach.find(world(tmp_path), "TEST", "27", LAST)
++    assert found["elev_ft"] == 100.0
++    full = TS.with_approach(ofp(PLAN), found)
++    for track in (0.0, 90.0, 180.0, 270.0):
++        assert TS.progress(full, 50.0, 10.0, track, alt_ft=4100)["togo_nm"] >= 4.0
++    assert TS.progress(full, 50.0, 10.05, 270.0, alt_ft=700)["togo_nm"] == 1.9     # a normal approach is never touched
++    flown = TS.progress(full, 50.0, 10.05, 270.0, alt_ft=700)
++    assert TS.progress(full, 50.0, 10.0, 90.0, airborne=False, alt_ft=4100, last=flown)["togo_nm"] == 0.0
++
++
++def test_without_an_approach_the_height_of_the_field_in_the_plan_counts():
++    plan = ofp(PLAN, elevation="1000")
++    assert plan["arr_elev_ft"] == 1000.0
++    assert TS.progress(plan, 50.0, 9.98, 90.0, alt_ft=5000)["togo_nm"] >= 4.0
++    assert TS.progress(ofp(PLAN), 50.0, 9.98, 90.0, alt_ft=5000)["togo_nm"] == 0.0     # height unknown: as before
++
++
++def test_the_flight_bar_counts_the_height(tmp_path, monkeypatch):
++    p, jobs, step, _now = flight(tmp_path, monkeypatch, ofp(PLAN))
++    step()
++    jobs[0][1]({"answer": ownroute.handle(jobs[0][0], None)})
++    assert step(50.0, 10.0, 270.0) >= 2.9                                     # 3000 ft, the threshold lies at 100 ft
++
++
++def test_a_nonsense_height_of_the_field_is_ignored():
++    for elevation in ("-99999", "nan", "inf", "-inf"):
++        assert TS.progress(ofp(PLAN, elevation=elevation), 50.0, 9.95, 90.0, alt_ft=800.0)["togo_nm"] < 2.0
++
++
++def test_joining_halfway_the_leg_under_the_aircraft_counts_at_once():
++    plan = chart((50.0, 8.0), (50.0, 9.0), (50.025, 9.0), (50.025, 8.0), (50.0, 7.9), (50.0, 7.8), approach_from=4)
++    first = TS.progress(plan, 50.0, 8.5, 90.0)                                   # on the way out
++    back = TS.progress(plan, 50.025, 8.5, 270.0, last=first)                     # 1.5 nm north: on the way back
++    assert first["togo_nm"] - back["togo_nm"] > 35
+diff --git a/plugin/TarmacSync/main.py b/plugin/TarmacSync/main.py
+index c242d8c..7bd3734 100644
+--- a/plugin/TarmacSync/main.py
++++ b/plugin/TarmacSync/main.py
+@@ -25,13 +25,14 @@ import urllib.parse
+ import urllib.request
+ import xml.etree.ElementTree as ET
+ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
++from typing import Any
+ 
+ try:
+     import xp
+ except ImportError:                                 # outside X-Plane (tests)
+     xp = None
+ 
+-from .TarmacSync_lib import airmap, aptdata, barcanvas, callouts, choices, glui, ownroute, standalone, settings_ui, units, weather, webmap
++from .TarmacSync_lib import airmap, approach, aptdata, barcanvas, callouts, choices, glui, ownroute, standalone, settings_ui, units, weather, webmap
+ from .TarmacSync_lib.route import gearlayout, localtraffic, presence, trafficsource
+ from .TarmacSync_lib.route.config import FLOW_FOLLOW_MIN_PIECES
+ 
+@@ -40,6 +41,13 @@ NAME = "TarmacSync"
+ HOST = "127.0.0.1"
+ PORT = 8737
+ SIMBRIEF_API = "https://www.simbrief.com/api/xml.fetcher.php?userid=%s"
++AGAINST_DEG = 100.0                                 # a part of the approach that runs this much against our track is not flown now
++LINED_DEG, LINED_CROSS_NM = 30.0, 1.0               # lined up with the landing runway: this near its course and centreline ..
++LINED_NM, PAST_NM = 15.0, 1.5                       # .. from so far before the threshold until so far past it ..
++LINED_FT, LINED_FT_PER_NM = 1500.0, 600.0           # .. and no higher than an approach is
++FT_PER_NM = 1000.0                                  # in the air at least 1 nm to go per this much height above the runway
++GROUND_NM = 5.0                                     # on the ground this near the threshold, after flying: arrived
++APPROACH_TRIES, APPROACH_RETRY_S = 3, 30.0          # reading the approach failed: asked again
+ REFETCH_STAND_S = 120.0                             # parked on a stand before the flight: more often
+ REFETCH_S = 600.0                                   # on the ground: look for a newer SimBrief plan this often
+ LOOP_S = 0.5
+@@ -106,7 +114,9 @@ def parse_ofp(data):
+         return None
+     pts = [{"ident": _txt(org, "icao_code").upper(), "lat": _num(org, "pos_lat"), "lon": _num(org, "pos_long"),
+             "kind": "dep", "label": True}]
++    last_nm = 0.0                                   # SimBrief's own distance since the last point, with the approach in it
+     for fix in root.findall("navlog/fix"):
++        last_nm += _num(fix, "distance") or 0.0
+         ident = (_txt(fix, "ident") or "").upper()
+         lat, lon = _num(fix, "pos_lat"), _num(fix, "pos_long")
+         if lat is None or lon is None or ident in ("TOC", "TOD", ""):
+@@ -115,6 +125,7 @@ def parse_ofp(data):
+             continue                                # the airports themselves are added once
+         sidstar = _txt(fix, "is_sid_star") == "1"
+         pts.append({"ident": ident, "lat": lat, "lon": lon, "kind": "fix", "label": not sidstar})
++        last_nm = 0.0
+     pts.append({"ident": _txt(dst, "icao_code").upper(), "lat": _num(dst, "pos_lat"), "lon": _num(dst, "pos_long"),
+                 "kind": "arr", "label": True})
+     pts = [p for p in pts if p["lat"] is not None and p["lon"] is not None]
+@@ -138,6 +149,8 @@ def parse_ofp(data):
+         "cruise_ft": _num(root, "general/initial_altitude"),
+         "generated": _txt(root, "params/time_generated"),
+         "total_nm": round(cum, 1),
++        "last_nm": round(last_nm, 1),
++        "arr_elev_ft": _num(dst, "elevation"),
+         "dep_rwy": dep_rwy,
+         "arr_rwy": arr_rwy,
+         "dep_gate": dep_gate,
+@@ -150,14 +163,54 @@ def parse_ofp(data):
+     }
+ 
+ 
+-def progress(plan, lat, lon):
+-    """Distance flown along the planned route (nm), from the point on the route nearest to the aircraft."""
++def with_approach(plan: dict[str, Any], found: dict[str, Any]) -> dict[str, Any]:
++    """The plan with the points of the approach (approach.find) between its last point and the threshold."""
++    pts = [dict(p) for p in plan["points"][:-1]]
++    cum = pts[-1]["nm"]
++    way = [(ident, lat, lon, "app") for ident, lat, lon in found["points"]] + [(plan["destination"], *found["threshold"], "arr")]
++    for ident, lat, lon, kind in way:
++        cum += gc_nm((pts[-1]["lat"], pts[-1]["lon"]), (lat, lon))
++        pts.append({"ident": ident, "lat": lat, "lon": lon, "kind": kind, "label": kind == "arr", "nm": round(cum, 1), "app": True})
++    return dict(plan, points=pts, total_nm=pts[-1]["nm"], approach=found["name"], elev_ft=found.get("elev_ft"))
++
++
++def lined_up_nm(plan: dict[str, Any], lat: float, lon: float, track: float) -> float | None:
++    """Lined up with the landing runway: the distance to go to its threshold (0 over the runway), else None."""
+     pts = plan["points"]
+-    best = None
++    end = pts[-1]
++    # the direction of the final: from the last point of the line that is not right at the threshold
++    start = next((p for p in reversed(pts[:-1]) if gc_nm((p["lat"], p["lon"]), (end["lat"], end["lon"])) >= 2.0), pts[0])
++    course = approach.bearing((start["lat"], start["lon"]), (end["lat"], end["lon"]))
++    if approach.apart(course, track) > LINED_DEG:
++        return None
++    x = ((lon - end["lon"] + 180.0) % 360.0 - 180.0) * 60 * math.cos(math.radians(end["lat"]))
++    y = (lat - end["lat"]) * 60
++    sin, cos = math.sin(math.radians(course)), math.cos(math.radians(course))
++    before, beside = -(x * sin + y * cos), x * cos - y * sin
++    return max(0.0, before) if abs(beside) <= LINED_CROSS_NM and -PAST_NM <= before <= LINED_NM else None
++
++
++def progress(plan: dict[str, Any], lat: float, lon: float, track: float | None = None, airborne: bool = True,
++             last: dict[str, Any] | None = None, pending: bool = False, alt_ft: float | None = None) -> dict[str, Any]:
++    """Distance flown along the planned route (nm), from the point on the route nearest to the aircraft.
++
++    With an approach the route comes back along itself: a part of the approach that runs against the track is not the part
++    flown.  In the air there is at least the straight line to the threshold and the way down to go; lined up with the runway the
++    straight line counts.  On the ground at the destination after flying it is the end.  last: the answer of a moment ago.
++    pending: the approach is still being read, so in the air it is not the end."""
++    pts = plan["points"]
++    legs: list[tuple[float, float]] = []                        # (away, flown)
+     k = math.cos(math.radians(lat))
+     east = lambda p: (p["lon"] - lon + 180.0) % 360.0 - 180.0     # the short way round, also over the date line
++    straight = gc_nm((lat, lon), (pts[-1]["lat"], pts[-1]["lon"]))
++    arriving = straight < gc_nm((lat, lon), (pts[0]["lat"], pts[0]["lon"]))      # not at the departure airport close by
+     for i in range(len(pts) - 1):
+         a, b = pts[i], pts[i + 1]
++        of_approach = b.get("app") and (a.get("app") or b["kind"] == "arr")     # not the leg of the plan up to the approach
++        if of_approach and not arriving:
++            continue                                    # still by the departure airport
++        if track is not None and of_approach and approach.apart(approach.bearing((a["lat"], a["lon"]), (b["lat"], b["lon"])), track) > AGAINST_DEG:
++            continue
+         # local flat projection around the aircraft (nm); fine for the distances between two waypoints
+         ax, ay = east(a) * 60 * k, (a["lat"] - lat) * 60
+         bx, by = east(b) * 60 * k, (b["lat"] - lat) * 60
+@@ -165,12 +218,33 @@ def progress(plan, lat, lon):
+         seg2 = dx * dx + dy * dy
+         t = 0.0 if seg2 == 0 else max(0.0, min(1.0, -(ax * dx + ay * dy) / seg2))
+         px, py = ax + t * dx, ay + t * dy
+-        off = math.hypot(px, py)
+-        if best is None or off < best[0] - 1e-9:
+-            best = (off, a["nm"] + t * (b["nm"] - a["nm"]))
+-    flown = max(0.0, min(plan["total_nm"], best[1]))
+-    return {"flown_nm": round(flown, 1), "togo_nm": round(plan["total_nm"] - flown, 1),
+-            "frac": round(flown / plan["total_nm"], 4) if plan["total_nm"] else 0.0, "off_route_nm": round(best[0], 1)}
++        legs.append((math.hypot(px, py), a["nm"] + t * (b["nm"] - a["nm"])))
++    total = plan["total_nm"]
++    best = min(legs, key=lambda leg: leg[0]) if legs else (0.0, 0.0)     # the first of two that are as near
++    flown = max(0.0, min(total, best[1]))
++    up = airborne or bool(last and last["up"])          # it has been in the air on this flight
++    elev = plan.get("elev_ft")
++    if elev is None:
++        elev = plan.get("arr_elev_ft")                  # the field, from SimBrief
++    height = None
++    if alt_ft is not None and elev is not None and -1500.0 <= elev <= 20000.0:      # not a nonsense height
++        height = alt_ft - elev
++    if plan.get("approach") and not airborne:
++        if up and arriving and straight <= GROUND_NM:
++            flown = total
++    elif plan.get("approach"):
++        lined = lined_up_nm(plan, lat, lon, track) if arriving and track is not None else None
++        if lined is not None and (height is None or height <= LINED_FT + LINED_FT_PER_NM * lined):
++            flown = total - lined
++        else:
++            flown = min(flown, total - straight)
++    elif pending and airborne:
++        flown = min(flown, total - max(straight, 1.0))
++    if airborne and height is not None:
++        flown = min(flown, total - height / FT_PER_NM)
++    flown = max(0.0, min(total, flown))
++    return {"flown_nm": round(flown, 1), "togo_nm": round(total - flown, 1),
++            "frac": round(flown / total, 4) if total else 0.0, "off_route_nm": round(best[0], 1), "up": up}
+ 
+ 
+ # ---------------------------------------------------------------- shared state (flight loop <-> web server)
+@@ -837,6 +911,8 @@ class State:
+         self.lock = threading.Lock()
+         self.plan, self.live, self.status = None, None, "starting"
+         self.taxi = None                            # the taxi route the bars show now (TarmacPilot's or our own), with times
++        self.flown: tuple[dict[str, Any] | None, dict[str, Any] | None] = (None, None)    # (the plan, that plan with its approach): once the approach is known
++        self.follow: tuple[dict[str, Any] | None, dict[str, Any] | None] = (None, None)   # (the plan, where on it)
+         self.root, self.aircraft = "", ""           # aircraft: the ICAO type loaded in X-Plane
+         self.show = "taxi"                          # which bar the /bar page shows: "taxi" or "flight"
+         self.map = webmap.WebMap()                  # the map under the taxi bar on the /bar page
+@@ -846,9 +922,14 @@ class State:
+         known = ac_type if ac_type in aptdata.SIZE else self.aircraft
+         return aptdata.pick_stand(aptdata.load(self.root, icao), known, airline)
+ 
++    def flight_plan(self) -> dict[str, Any] | None:
++        """The flight plan, with the approach to the landing runway when that is known."""
++        plan, (of, flown) = self.plan, self.flown
++        return flown if plan is not None and of is plan and flown else plan
++
+     def snapshot(self):
+         with self.lock:
+-            plan, live, status, taxi = self.plan, self.live, self.status, self.taxi
++            plan, live, status, taxi = self.flight_plan(), self.live, self.status, self.taxi
+         if taxi and time.time() - float(taxi.get("t", 0)) > TAXI_FRESH_S:
+             taxi = None
+         out = {"ok": plan is not None, "version": VERSION, "status": status, "live": live, "plan": None, "progress": None,
+@@ -858,7 +939,9 @@ class State:
+             out["plan"]["points"] = [{"ident": p["ident"], "nm": p["nm"], "kind": p["kind"], "label": p["label"]}
+                                      for p in plan["points"]]
+             if live:
+-                out["progress"] = progress(plan, live["lat"], live["lon"])
++                of, where = self.follow
++                out["progress"] = where if of is plan else progress(plan, live["lat"], live["lon"], live.get("track"),
++                                                                    not live.get("on_ground"), alt_ft=live.get("alt_ft"))
+         return out
+ 
+ 
+@@ -1019,6 +1102,8 @@ class PythonInterface:
+         self.cfg = {}
+         self.sel = empty_selection()
+         self.weather = {}                           # the map: ICAO -> (when asked, what its report says)
++        self.approach_asked: tuple[dict[str, Any], str] | None = None   # (plan, runway) asked for last
++        self.approach_wait, self.approach_tries, self.approach_retry = False, 0, 0.0     # no answer yet; failed reads
+         self.airports = {}                          # ICAO -> airport dict, "loading" or None (not in apt.dat)
+         self.warmed = set()                         # arrival airports already prepared for later
+         self.alone = standalone.Standalone()
+@@ -1289,6 +1374,7 @@ class PythonInterface:
+     def stop_worker(self):
+         """The separate process ends; what it still had to read is asked again."""
+         self.own.stop()
++        self.approach_asked = None
+         for store in (self.airports, self.maps):
+             for icao in [k for k, v in store.items() if v == "loading"]:
+                 del store[icao]
+@@ -1843,6 +1929,60 @@ class PythonInterface:
+         if was != self.flight_phase:                # both bars change over at once, their maps with them
+             self.bar_next = self.fbar_next = 0.0
+ 
++    def approach_tick(self) -> None:
++        """In flight: the approach to the runway of the arrival, again when another runway is chosen.  The last one stays until the
++        new one is there; without one the line stays as it was.  A read that fails is asked again a few times."""
++        plan = self.state.plan
++        if not plan or not self.flight_phase or plan["origin"] == plan["destination"] or len(plan["points"]) < 2:
++            return
++        here = self.side_icao("arr") == plan["destination"]
++        rwy = (here and (self.sel.get("arr") or {}).get("rwy")) or plan.get("arr_rwy") or ""
++        if not rwy:
++            return
++        asked = self.approach_asked
++        if asked and asked[0] is plan and asked[1] == rwy:
++            if not self.approach_retry or time.time() < self.approach_retry:
++                return
++        else:
++            self.approach_tries = 0
++        this = self.approach_asked = (plan, rwy)
++        self.approach_wait, self.approach_retry = True, 0.0
++        self.approach_tries += 1
++        last = plan["points"][-2]
++
++        def got(message: dict[str, Any]) -> None:
++            if self.approach_asked is not this:
++                return                              # another runway or plan since then
++            if "error" in message:
++                if self.approach_tries < APPROACH_TRIES:
++                    self.approach_retry = time.time() + APPROACH_RETRY_S
++                else:
++                    self.approach_wait = False
++                print("TarmacSync: approach %s RWY %s not read: %s" % (plan["destination"], rwy, message["error"]))
++                return
++            found = message.get("answer")
++            flown = with_approach(plan, found) if found else None
++            self.approach_wait, self.state.flown = False, (plan, flown) if flown else (None, None)
++            print("TarmacSync: approach %s RWY %s: %s" % (plan["destination"], rwy, "%s, %.0f nm from %s" % (
++                found["name"], flown["total_nm"] - last["nm"], last["ident"]) if found and flown else "not found, the plan as it is"))
++        self.own.backend.send({"do": "approach", "root": self.root, "icao": plan["destination"], "rwy": rwy,
++                               "last": (last["ident"], last["lat"], last["lon"]), "last_nm": plan.get("last_nm")}, got)
++
++    def follow_progress(self, live: dict[str, Any]) -> None:
++        """Where the aircraft is on the line, once for the flight bar and the web page; it goes on from where it was."""
++        plan = self.state.flight_plan()
++        if not plan or len(plan.get("points") or ()) < 2:
++            self.state.follow = (None, None)
++            return
++        of, where = self.state.follow
++        asked = self.approach_asked
++        pending = self.approach_wait and asked is not None and asked[0] is self.state.plan
++        if of is not plan:
++            same = of and (of["origin"], of["destination"]) == (plan["origin"], plan["destination"])
++            where = where if same else None                 # a newly read plan of the same flight: still flown
++        self.state.follow = (plan, progress(plan, live["lat"], live["lon"], live.get("track"), not live.get("on_ground"),
++                                            where, pending, live.get("alt_ft")))
++
+     def fbar_tick(self, live):
+         """Twice a second, with every live position: the flight bar's data from the plan (cached for the draw callback)."""
+         now = time.time()
+@@ -1851,9 +1991,11 @@ class PythonInterface:
+         self.fbar_next = now + FBAR_S
+         show = bool(self.cfg.get("flight_bar", False)) and self.flight_phase   # from the holding point to touchdown
+         if show:
+-            plan = self.state.plan
++            plan = self.state.flight_plan()
+             try:
+-                prog = progress(plan, live["lat"], live["lon"]) if plan and live and len(plan.get("points") or ()) > 1 else None
++                of, prog = self.state.follow
++                if of is not plan:
++                    prog = progress(plan, live["lat"], live["lon"], live.get("track"), not live.get("on_ground"), alt_ft=live.get("alt_ft")) if plan and live and len(plan.get("points") or ()) > 1 else None
+                 to = self.ready_airport("arr") if plan else None
+                 self.fbar_data = flight_bar_data(plan, live, prog, aptdata.saved_choice(to, self.sel.get("arr"), "arrival") if to else None)
+                 if self.fbar_data:
+@@ -2573,6 +2715,12 @@ class PythonInterface:
+             self.stop_worker()
+         self.follow_phase(live)
+         self.bar_tick(live)
++        try:
++            self.approach_tick()
++            self.follow_progress(live)
++        except Exception as exc:                    # noqa - then the plan itself
++            self.state.follow = (None, None)
++            print("TarmacSync: approach:", repr(exc))
+         self.fbar_tick(live)
+         try:
+             self.map_tick()
