@@ -12,6 +12,7 @@ Tekenen: alles wat dit onderdeel in X-Plane op het scherm zet, is getekend met O
 
 - P1: Als gebruiker wil ik balken, tekst en eenheden zelf instellen.
 - P2: Als gebruiker wil ik dat het ook op mijn computer werkt.
+- P3: Als vlieger wil ik mijn SimBrief-ID maar een keer invullen.
 
 ## Situaties
 
@@ -35,6 +36,16 @@ Tekenen: alles wat dit onderdeel in X-Plane op het scherm zet, is getekend met O
 - Controles: S-INSTALLATIE-01, S-ROUTE-18
 - Nagekeken: #740f6a
 
+### 3. Je SimBrief-ID een keer invullen (P3)
+- Situatie: TarmacPilot en TarmacSync staan allebei in X-Plane.
+- Actie: je vult je SimBrief-ID in een van de twee in, verandert hem of wist hem.
+- Resultaat: het andere product heeft meteen hetzelfde, zonder herladen.
+- Eisen: E7
+- Status: vastgesteld
+- Bron: besluit Issues/BESLUITEN.md 27-12-2026
+- Controles: 
+- Nagekeken:
+
 ## Eisen
 
 - E1: Balken, tekstgrootte en eenheden zijn in te stellen en blijven bewaard.
@@ -43,6 +54,7 @@ Tekenen: alles wat dit onderdeel in X-Plane op het scherm zet, is getekend met O
 - E4: Groepen, de eerste keer alle dicht: FLIGHT (SimBrief), PROGRESS BARS (Taxi bar, Flight bar, Units), ROUTE AND TRAFFIC (Real traffic), CONNECTIONS (TarmacPilot, OBS); wat open staat blijft onthouden.
 - E5: Standaard aan: beide balken en Real traffic; dekking 92% (10 tot 100), tekst 130% (50 tot 200), Metric. Reset zet een balk op zijn eerste plek en maat.
 - E6: SimBrief Pilot ID alleen cijfers (hooguit 9), met ‘saved’, ‘from TarmacPilot’ of ‘not set’; Fetch met het plan of ‘none’ en een statusregel. Vliegvelden typ je alleen zonder plan; VATSIM en IVAO pilot ID alleen met Real traffic aan.
+- E7: Je SimBrief-ID geldt voor TarmacPilot en TarmacSync samen: invullen, veranderen of wissen in de ene geldt meteen in de andere. Met maar een van de twee werkt het gewoon.
 
 ## Uiterlijk
 

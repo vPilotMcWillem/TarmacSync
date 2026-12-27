@@ -10,3 +10,4 @@ Bron voor de specs. Het laatste besluit geldt.
 | 26-12-2026 | Meldingen | Gesproken meldingen op verzoek ook IN Sync. |
 | 26-12-2026 | Lijsten | De keuzelijsten hebben altijd dezelfde doorzichtigheid als hun eigen balk. |
 | 27-12-2026 | Tekenen | Alles wat in X-Plane op het scherm komt is getekend met OpenGL, op Mac en Windows gelijk; nooit kale tekst of een kader van X-Plane zelf. Staat in elke spec. |
+| 27-12-2026 | Instellingen | Je SimBrief-ID vul je een keer in; hij geldt meteen in alle Tarmac-producten die hem gebruiken. |
