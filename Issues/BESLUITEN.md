@@ -15,3 +15,4 @@ Bron voor de specs. Het laatste besluit geldt.
 | 28-12-2026 | Andere route kiezen | Een nieuwe vlucht begint schoon, ook met hetzelfde SimBrief-plan; keuzes van de vorige vlucht komen niet terug. |
 | 28-12-2026 | Taxibalk | Het uiterlijk van de taxibalk, met xRWY voor een gekruiste baan, is goedgekeurd in X-Plane (S-028). |
 | 28-12-2026 | Taxibalk | Een gekruiste baan staat in verhouding in de balk, met de gele streep op zijn echte plek (S-032). |
+| 28-12-2026 | Meldingen | Sync vertelt wat van Sync is, Pilot wat van Pilot is; de vaste stem is Collin_Speak, live, op Mac en Windows, in het pakket van beide. |
