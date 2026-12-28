@@ -154,6 +154,14 @@ def _normals(pts, closed):
     return out
 
 
+def held(px, stops):
+    """Where the aircraft on its line is drawn: stops = [(x of a holding point, furthest centre before it)], from left to right."""
+    for at, stop in stops:
+        if px <= at + 0.01:
+            return min(px, stop)
+    return px
+
+
 class Canvas:
     """One picture of a window w x h: coordinates from its top left corner, y down, as ImGui had them.
     pixel = one screen pixel in these units (the soft edge is that wide)."""
@@ -164,6 +172,7 @@ class Canvas:
         self.w, self.h, self.hovered, self.pixel = float(w), float(h), hovered, pixel
         self.items, self.texts = [], []             # items: what paint() draws, in order; texts: what is written
         self.plane_box = None                       # (x0, x1, y, r) of the aircraft on its line
+        self.plane_stops = ()                       # see held()
         self._v, self._c = array("f"), bytearray()
         self._scale, self._cursor, self._clip = 1.0, (0.0, 0.0), None
 
@@ -396,10 +405,11 @@ class Canvas:
         self.items.append(("cut", whole, x0, x1, lambda px: full(px) * each))
         self.items.append(("redraw", rest, x0, x1, [None, None]))
 
-    def live_plane(self, x0, x1, y, r, hot):
+    def live_plane(self, x0, x1, y, r, hot, stops=()):
         """The aircraft on the line: drawn once, then only moved."""
         self._close()
         self.plane_box = (x0, x1, y, r)
+        self.plane_stops = stops
 
         def draw(dl):
             if hot:
@@ -412,7 +422,7 @@ class Canvas:
         if self.plane_box is None:
             return None
         x0, x1, y, r = self.plane_box
-        x = x0 + (x1 - x0) * f
+        x = held(x0 + (x1 - x0) * f, self.plane_stops)
         return x - r, y - r, x + r, y + r
 
     def draws(self, f):
@@ -427,7 +437,7 @@ class Canvas:
             x0, x1 = item[2], item[3]
             px = x0 + (x1 - x0) * f
             if kind == "move":
-                out.append((item[1], item[1][2], px))
+                out.append((item[1], item[1][2], held(px, self.plane_stops)))
             elif kind == "cut":
                 out.append((item[1], item[4](px), 0.0))
             else:

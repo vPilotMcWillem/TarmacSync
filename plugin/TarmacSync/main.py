@@ -44,6 +44,10 @@ SIMBRIEF_API = "https://www.simbrief.com/api/xml.fetcher.php?userid=%s"
 REFETCH_STAND_S = 120.0                             # parked on a stand before the flight: more often
 REFETCH_S = 600.0                                   # on the ground: look for a newer SimBrief plan this often
 LOOP_S = 0.5
+# Put somewhere else (a saved situation loaded): further in one step than the aircraft can have rolled.  200 m is more
+# than a standing or pushed aircraft ever moves between two readings; on top of that what it covers at its speed at 16x
+# simulation speed, over at most 5 s (X-Plane stands still in a longer stall).
+JUMP_M, JUMP_SIM_SPEED, JUMP_MAX_S, JUMP_LAND_S = 200.0, 16, 5.0, 3.0
 FBAR_S = 0.4                    # the flight bar's data: again at every live position (the loop, LOOP_S)
 AHEAD_S = 2.0                   # between two samples its aircraft goes on with the ground speed, at most this long
 WEATHER_S = 60.0                # the weather under the maps is asked again this often
@@ -717,6 +721,17 @@ def draw_waiting_bar(gl, t, opacity, font, over):
             (mid - r - wx, ly - r - wy, mid + r - wx, ly + r - wy, PLANE)]
 
 
+XRWY_M = 60                         # a crossed runway on the line of the taxi bar is this wide, to scale
+
+
+def free_spot(m, half, taken, lo, hi, gap):
+    """The middle nearest to m of a box 2 * half wide, inside lo..hi and clear of the taken (left, right); None: no room."""
+    spots = [m] + [v for a, b in taken for v in (a - gap - half, b + gap + half)]
+    ok = [v for v in spots if lo - 0.01 <= v - half and v + half <= hi + 0.01
+          and all(v + half + gap <= a + 0.01 or v - half - gap >= b - 0.01 for a, b in taken)]
+    return min(ok, key=lambda v: abs(v - m), default=None)
+
+
 def draw_taxi_bar(gl, t, gs_kt, extra_m=0.0, opacity=BAR_OPACITY, font=BAR_FONT, over=None):
     """TarmacPilot's taxi route as a straight line: blue route still to go, yellow dashed taxi line = taxied, the taxiway you are on is yellow.
     Everything scales with the bar (BAR_H = 1:1); the letters also with the text size from the settings.
@@ -794,18 +809,69 @@ def draw_taxi_bar(gl, t, gs_kt, extra_m=0.0, opacity=BAR_OPACITY, font=BAR_FONT,
     dl.add_line(x0, ly, x1, ly, c(*BAR_EDGE), 7.0 * s)
     dl.live_line(x0, x1, ly, s, True)     # still to go: solid blue (house style); already taxied: the dashed yellow taxi line
     pieces = t.get("segments") or []
-    signs = []                                      # one blue sign per crossed runway, at its place on the line
-    for rwy, at in t.get("xrwy") or ():
-        lab = "xRWY " + rwy
-        wide = width(lab) + edges
-        sx = min(max(x(at) - wide / 2.0, signs[-1][0] + signs[-1][1] + 4 * s if signs else x0), x1 - wide)
-        signs.append((sx, wide, lab))
     hold = str(pieces[-1].get("name") or "") if pieces and t.get("kind") == "departure" else ""
     sign_x = min(x(pieces[-1]["from_m"]), x1 - max(40 * s, width(hold) + 16 * s)) if hold else x1
+    spans, names = [], {}                           # each piece on the line; the middle of each name that has room on it
     for i, g in enumerate(pieces):
         ga, gb = x(g["from_m"]), x(g["to_m"])
         if hold:                                    # the holding point always has its sign just before the runway: when its
             ga, gb = (sign_x, x1) if i == len(pieces) - 1 else (min(ga, sign_x), min(gb, sign_x))  # piece is short, the one before gives room
+        spans.append((ga, gb))
+        name = str(g.get("name") or "")
+        tw = width(name)
+        if name and gb - ga >= max(40 * s, tw + 16 * s) - 0.01:
+            m = (ga + gb) / 2.0
+            if en[1] == "HOLD " + name and prog < g["to_m"] and g is t["segments"][-1]:
+                m = gb - tw / 2 - 8 * s             # the holding point: its sign stands at the runway, not halfway
+            names[i] = m
+    # a crossed runway: narrow on the line at its place, its name under it among the taxiway names, which make room
+    cross = sorted((x(at), "xRWY " + rwy) for rwy, at in t.get("xrwy") or ())
+    signs = []                                      # [left, width, label] of the names of the crossed runways
+    if cross:
+        inset, apart = 8 * s, 2 * s                 # a sign reaches at least this far past its runway; room between boxes
+        half = {i: width(str(pieces[i]["name"])) / 2.0 + 8 * s for i in names}
+        now = [i for i in names if is_now(t, pieces[i], prog)]
+        for i in now:                               # the taxiway of now is always readable: its name goes first
+            m = free_spot(names[i], half[i], [(cx - inset, cx + inset) for cx, _lab in cross], x0, x1, apart)
+            names[i] = names[i] if m is None else m
+        for cx, lab in cross:                       # centred under its runway
+            wide = width(lab) + edges
+            signs.append([cx - wide / 2.0, wide, lab, cx])
+        while signs and sum(sign[1] + apart for sign in signs) - apart > x1 - x0:    # no room for all: the furthest one goes
+            signs.remove(max(signs, key=lambda sign: abs(sign[3] - x(prog))))
+        for one, two in zip(signs, signs[1:]):      # two close together: each gives way half
+            over_each_other = one[0] + one[1] + apart - two[0]
+            if over_each_other > 0:
+                one[0], two[0] = one[0] - over_each_other / 2.0, two[0] + over_each_other / 2.0
+        # beside the taxiway of now (left or right of it as its runway is); no room there: anywhere on the line
+        groups = [(signs, x0, x1)]
+        if now:
+            a, b = names[now[0]] - half[now[0]] - apart, names[now[0]] + half[now[0]] + apart
+            left = [sign for sign in signs if sign[3] < names[now[0]]]
+            beside = [(left, x0, a), (signs[len(left):], b, x1)]
+            if all(sum(sign[1] + apart for sign in group) - apart <= stop - start + 0.01 for group, start, stop in beside if group):
+                groups = beside
+        for group, start, stop in groups:           # not over each other, not past the ends of the line
+            edge = start
+            for sign in group:
+                sign[0] = max(sign[0], edge)
+                edge = sign[0] + sign[1] + apart
+            edge = stop
+            for sign in reversed(group):
+                sign[0] = min(sign[0], edge - sign[1])
+                edge = sign[0] - apart
+        signs = [sign[:3] for sign in signs]
+        taken = [(sx, sx + wide) for sx, wide, _lab in signs]
+        for i in now + [i for i in names if i not in now]:
+            # the taxiway of now anywhere on the line, another name within its own piece; no room: left out
+            m = free_spot(names[i], half[i], taken, *((x0, x1) if i in now else spans[i]), apart)
+            if m is None:
+                del names[i]
+            else:
+                names[i] = m
+                taken.append((m - half[i], m + half[i]))
+    for i, g in enumerate(pieces):
+        ga, gb = spans[i]
         cur = is_now(t, g, prog)
         done = prog >= g["to_m"]
         if i:
@@ -815,29 +881,35 @@ def draw_taxi_bar(gl, t, gs_kt, extra_m=0.0, opacity=BAR_OPACITY, font=BAR_FONT,
         can = bool(name and g.get("change"))
         if can:                                     # the whole piece, so one too short for its name can be clicked too
             hits.append((ga - wx, ly - 12 * s - wy, gb - wx, y1 - wy, i))
-        if not name or gb - ga < max(40 * s, tw + 16 * s) - 0.01:
+        if i not in names:
             continue
-        m = (ga + gb) / 2.0
-        if en[1] == "HOLD " + name and prog < g["to_m"] and g is t["segments"][-1]:
-            m = gb - tw / 2 - 8 * s                 # the holding point: its sign stands at the runway, not halfway
+        m = names[i]
         dl.add_rect_filled(m - tw / 2 - 8 * s, y0, m + tw / 2 + 8 * s, y1, c(*(BAR_YELLOW if cur else BAR_SLATE if can and i == over else BAR_DARK)), 5.0 * s)
         if not cur:
             dl.add_rect(m - tw / 2 - 8 * s, y0, m + tw / 2 + 8 * s, y1, c(*(BAR_BLUE if can else BAR_SLATE)), 5.0 * s, 0, max(1.0, 2.0 * s))
         text(m - tw / 2, y0 + 4 * s, name, BAR_DARK if cur else (BAR_INK if done else BAR_GREY))
     dl.add_circle_filled(x0, ly, 9 * s, c(*BAR_YELLOW))
     dl.add_circle_filled(x1, ly, 9 * s, c(*BAR_YELLOW))
-    for sx, wide, lab in signs:
-        draw_sign(gl, dl, c, text, sx, ly, wide, line_h, s, lab)
     thick, gap = max(1.0, 2.0 * s), 3.0 * s
     half = 3.0 * s + thick / 2.0                    # of the double stripe of a hard holding point
-    for at in t.get("hard") or ():
-        hx = min(x(at), x1 - 9 * s - gap - half)    # free of the dot at the end of the line
-        for sx, wide, _lab in reversed(signs):      # and of a sign: then just left of it, the aircraft comes from the left
-            if sx - gap - half < hx < sx + wide + gap + half:
-                hx = sx - gap - half
+    stripes = [(at, min(x(at), x1 - 9 * s - gap - half)) for at in sorted(t.get("hard") or ())]    # free of the dot at the end of the line
+    half_w = max(3.0 * s, 1.5, (x1 - x0) * XRWY_M / total / 2.0)
+    for cx, _lab in cross:                          # the runway itself: asphalt with its white dashed centre line
+        a = max([cx - half_w] + [hx + half + 2 * s for _at, hx in stripes if hx < cx])    # never into the stripe before it
+        b = max(cx + half_w, a + half_w)
+        dl.add_rect_filled(a, ly - 15 * s, b, ly + 15 * s, c(*BAR_SLATE))
+        for k in (-10.0, 0.0, 10.0):
+            dl.add_line(cx, ly + (k - 3.0) * s, cx, ly + (k + 3.0) * s, c(*BAR_INK), max(1.0, 1.5 * s))
+    for sx, wide, lab in signs:
+        draw_sign(gl, dl, c, text, sx, (y0 + y1) / 2.0, wide, line_h, s, lab)
+    r = AIRCRAFT_R * s
+    stops = []                                      # with a crossed runway the aircraft stays before a stripe until it is there
+    for at, hx in stripes:
+        if cross:
+            stops.append((x(at), max(x0, hx - half - r - s)))    # never left of the line
         for dx in (-3.0 * s, 3.0 * s):
             dl.add_line(hx + dx, ly - 12 * s, hx + dx, ly + 12 * s, c(*BAR_YELLOW), thick)
-    if hold and en[1] == "HOLD " + hold:            # the sign of the holding point says it already
+    if hold and en[1] == "HOLD " + hold and len(pieces) - 1 in names:    # the sign of the holding point says it already
         en[1] = ""
     for (lab, sub), right_align in ((st, False), (en, True)):       # on the margins, sub text on the row of the taxiway names
         if lab:                                                     # a blue sign: the stands, and the runway to leave from, can be chosen
@@ -847,8 +919,8 @@ def draw_taxi_bar(gl, t, gs_kt, extra_m=0.0, opacity=BAR_OPACITY, font=BAR_FONT,
             if can:
                 hits.append((box[0] - wx, box[1] - wy, box[2] - wx, box[3] - wy, number))
         text(rx - width(sub) if right_align else lx, y0 + 4 * s, sub, BAR_RED if wrong and not right_align else BAR_GREY)
-    r = AIRCRAFT_R * s
-    dl.live_plane(x0, x1, ly, r, over == PLANE)
+    dl.live_plane(x0, x1, ly, r, over == PLANE, stops)
+    px = barcanvas.held(px, stops)
     hits.append((px - r - wx, ly - r - wy, px + r - wx, ly + r - wy, PLANE))
     return hits
 
@@ -1060,6 +1132,8 @@ class PythonInterface:
         self.last_fetch = 0.0
         self.flown = None                           # the plan that has been flown: its departure stand no longer counts
         self.on_stand = False
+        self.was_at: dict[str, Any] | None = None  # the reading before this one, to see that the aircraft was moved
+        self.moved_t: float | None = None           # moved, and not yet seen on the ground there
         self.menu = None
         self.label_dirty = False
         self.bar_win = None
@@ -1322,6 +1396,7 @@ class PythonInterface:
         self.at, self.looked = None, None
         self.own.reset()
         self.save_sel()                             # at once: TarmacPilot reads the file
+        self.bar_next = 0.0                         # and the plan is filled in again in this pass of the loop
 
     def save_sel(self) -> None:
         try:
@@ -1798,7 +1873,8 @@ class PythonInterface:
                           ("vs", "sim/flightmodel/position/vh_ind_fpm"), ("gnd", "sim/flightmodel/failures/onground_any"),
                           ("local", "sim/time/local_time_sec"), ("paused", "sim/time/paused"), ("acf", "sim/aircraft/view/acf_ICAO"),
                           ("track", "sim/flightmodel/position/hpath"), ("wind_from", "sim/weather/aircraft/wind_now_direction_degt"),
-                          ("wind_ms", "sim/weather/aircraft/wind_now_speed_msc"), ("gear", "sim/aircraft/parts/acf_gear_znodef")):
+                          ("wind_ms", "sim/weather/aircraft/wind_now_speed_msc"), ("gear", "sim/aircraft/parts/acf_gear_znodef"),
+                          ("replay", "sim/time/is_in_replay")):
             self.refs[key] = xp.findDataRef(name)
         self.own.traffic_env = self.traffic_env
         self.on_ref = xp.registerDataAccessor(BAR_ON_REF, dataType=xp.Type_Int, writable=0, readInt=self.read_bar_on)
@@ -2024,6 +2100,28 @@ class PythonInterface:
             end_m = runway.off_along(*self.hold_end[1])[0]
             hold_m = end_m if hold is None else min(hold_m, end_m)
         return standalone.lined_up(self.lined_up, live, self.alone.airborne_seen, runway, hold_m, reached)
+
+    def follow_move(self, live: dict[str, Any]) -> None:
+        """Suddenly somewhere else on the ground, as after loading a saved situation: a new flight."""
+        was, self.was_at = self.was_at, live
+        try:                                        # winding a replay back and forth moves nothing
+            if xp.getDatai(self.refs["replay"]):
+                self.was_at, self.moved_t = None, None
+                return
+        except Exception:                           # noqa
+            pass
+        if was is not None:
+            dt = max(0.0, min(live["t"] - was["t"], JUMP_MAX_S))
+            rolled = max(was["gs_kt"], live["gs_kt"]) * NM / 3600 * JUMP_SIM_SPEED * dt
+            if aptdata.distance_m(was["lat"], was["lon"], live["lat"], live["lon"]) > JUMP_M + rolled:
+                self.moved_t = live["t"]
+        if self.moved_t is None:
+            return
+        if live["t"] - self.moved_t > JUMP_LAND_S:  # it stays in the air
+            self.moved_t = None
+        elif live["on_ground"]:                     # just after a load the wheels may not touch yet
+            self.moved_t, self.flown = None, None
+            self.new_flight()
 
     def follow_phase(self, live):
         """Which bar now; on a change both are redrawn at once."""
@@ -2640,6 +2738,7 @@ class PythonInterface:
     def XPluginEnable(self):
         Handler.state = self.state
         self.enabled = True
+        self.was_at, self.moved_t = None, None      # switched off in between: it may have been taxied meanwhile
         self.server = None
         for host in dict.fromkeys((self.host(), HOST)):     # configured address first, this computer as fallback
             try:
@@ -2714,6 +2813,7 @@ class PythonInterface:
             self.flown = None
             if inMessage == getattr(xp, "MSG_AIRPORT_LOADED", -1):      # put at an airport by the pilot: a new flight
                 self.new_flight()
+                self.was_at, self.moved_t = None, None  # its jump there is this same new flight
             if time.time() - self.last_fetch > 10.0:
                 self.start_fetch()
 
@@ -2763,6 +2863,7 @@ class PythonInterface:
         except Exception as exc:                    # noqa - the bar goes on without it
             print("TarmacSync: route planner:", repr(exc))
             self.stop_worker()
+        self.follow_move(live)
         self.follow_phase(live)
         self.bar_tick(live)
         self.fbar_tick(live)

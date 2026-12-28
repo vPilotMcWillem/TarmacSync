@@ -2,8 +2,10 @@
 import math
 import time
 
+import pytest
+
 import TarmacSync.main as TS
-from TarmacSync.TarmacSync_lib import airmap
+from TarmacSync.TarmacSync_lib import airmap, barcanvas
 from TarmacSync.TarmacSync_lib.tests.test_tarmacsync import FakeImgui, plugin
 
 KY = 111320.0
@@ -68,7 +70,8 @@ def test_the_crossing_sign_takes_no_taxiway_name_away():
               {"name": "B", "from_m": 560, "to_m": 800}]
     TS.draw_taxi_bar(plain, taxi(segments=pieces), 10)
     TS.draw_taxi_bar(im, taxi(segments=pieces, xrwy=[["18C/36C", 530.0]]), 10)
-    assert "W5" in plain.texts and [w for w in im.texts if w != "xRWY 18C/36C"] == plain.texts
+    # W5 is not the taxiway of now and its short piece has no room beside the runway's name: it is left out (E13), no other
+    assert "W5" in plain.texts and [w for w in im.texts if w != "xRWY 18C/36C"] == [w for w in plain.texts if w != "W5"]
 
 
 class Recorder(FakeImgui):
@@ -120,7 +123,100 @@ def test_a_hard_point_is_a_double_yellow_stripe_at_its_place():
 def test_a_stripe_is_never_under_a_sign_or_the_end_dot():
     cross = [["18C/36C", 330.0]]
     plain, im = drawn(xrwy=cross), drawn(xrwy=cross, hard=[300.0])
-    sign, = [r for r in im.rects if r not in drawn().rects]
-    assert max(stripes(im, plain)) + 2 < sign[0]
+    ly = next(a[1] for a in plain.lines if a[1] == a[3])
+    runway, = [r for r in im.rects if r not in drawn().rects and r[1] < ly < r[3]]       # the narrow runway on the line
+    assert max(stripes(im, plain)) + 2 < runway[0]
     end = bar_line(drawn())[1]
     assert max(stripes(drawn(hard=[800.0]), drawn())) + 1 < end - 9
+
+
+class Picture(barcanvas.Canvas):
+    """The real canvas, keeping the lines and boxes it is asked for."""
+    def __init__(self, w=544, h=65):
+        super().__init__(w, h)
+        self.lines, self.rects = [], []
+
+    def add_line(self, *a):
+        self.lines.append(a)
+        super().add_line(*a)
+
+    def add_rect_filled(self, *a):
+        self.rects.append(a)
+        super().add_rect_filled(*a)
+
+
+def real(progress, hard, xrwy, total=6703.8, names=(("C3", 0.0), ("W5", 3911.1), ("Z", 4474.1)), size=(544, 65), **more):
+    """A departure as flown at EHAM; returns the picture, the aircraft box, the line's x(m) and its height."""
+    pieces = [{"name": n, "from_m": a, "to_m": b} for (n, a), b in zip(names, [a for _n, a in names[1:]] + [total])]
+    t = {"kind": "departure", "icao": "EHAM", "total_m": total, "progress_m": progress, "segments": pieces,
+         "start": {"label": "B24", "sub": "STAND"}, "end": {"label": "RWY 36L", "sub": "HOLD V4"}, "hard": hard, "xrwy": xrwy}
+    im = Picture(*size)
+    hits = TS.draw_taxi_bar(im, t, 0)
+    x0, x1, ly, _r = im.plane_box
+    plane = im.plane_at(progress / total)
+    assert hits[-1][:4] == pytest.approx(plane, abs=0.01)           # the click is where the symbol is
+    return im, plane, lambda m: x0 + (x1 - x0) * m / total, ly
+
+
+def stripe(im):
+    """(left edge, right edge) of each double yellow stripe."""
+    up = sorted((a[0], a[5]) for a in im.lines if a[0] == a[2] and a[4] == TS.BAR_YELLOW)
+    return [(a[0] - a[1] / 2.0, b[0] + b[1] / 2.0) for a, b in zip(up[::2], up[1::2])]
+
+
+def boxes(im, ly):
+    """(runways on the line, boxes under the line)."""
+    runways = [r for r in im.rects if r[1] < ly < r[3] and r[4] == TS.BAR_SLATE]
+    return runways, [r for r in im.rects if r[1] > ly + 8]           # the row of the names
+
+
+def apart(under):
+    under = sorted(under)
+    return all(a[2] <= b[0] for a, b in zip(under, under[1:]))
+
+
+def test_aircraft_stripe_and_runway_each_at_their_place():
+    im, plane, x, ly = real(3927.9, [3953.4, 6703.8], [["18C/36C", 4109.8]])
+    left, right = stripe(im)[0]
+    (runway,), under = boxes(im, ly)
+    assert (left + right) / 2.0 == pytest.approx(x(3953.4), abs=0.01)
+    assert (runway[0] + runway[2]) / 2.0 == pytest.approx(x(4109.8), abs=0.01) and 3 <= runway[2] - runway[0] <= 8
+    assert plane[2] <= left and right < runway[0]
+    assert "xRWY 18C/36C" in im.texts and "W5" in im.texts and apart(under)
+    sign, = [r for r in under if r[4] == TS.BAR_SIGN_BLUE]
+    assert sign[0] <= x(4109.8) <= sign[2]
+
+
+def test_past_the_holding_point_the_aircraft_is_at_its_progress():
+    im, plane, x, _ly = real(4300.0, [3953.4, 6703.8], [["18C/36C", 4109.8]])
+    assert (plane[0] + plane[2]) / 2.0 == pytest.approx(x(4300.0), abs=0.01)
+
+
+def test_two_runways_close_together_and_the_names_stay_apart():
+    for names in ((("C3", 0.0), ("W5", 3911.1), ("Z", 4474.1)), (("A", 0.0), ("B", 2000.0), ("C", 6500.0))):
+        for progress in (10.0, 3000.0, 4150.0, 6600.0):
+            im, _plane, x, ly = real(progress, [3953.4, 6703.8], [["18C/36C", 4109.8], ["09/27", 4250.0]], names=names)
+            runways, under = boxes(im, ly)
+            signs = [r for r in under if r[4] == TS.BAR_SIGN_BLUE]
+            assert len(runways) == 2 and len(signs) == 2 and apart(under)
+            now = [n for n, a in names if a <= progress][-1]
+            assert now in im.texts
+
+
+def test_on_a_crowded_bar_no_box_leaves_the_line_or_covers_another():
+    """An arrival that crosses just after the runway exit, and two crossings at the start: everything stays on the line."""
+    cases = [(960, 83, (("V1", 0.0), ("A", 400.0), ("B", 3000.0)), [90.0], [["18C/36C", 180.0]]),
+             (960, 83, (("C3", 0.0), ("W5", 3911.0), ("Z", 4474.0)), [10.0], [["18C/36C", 60.0], ["09/27", 200.0]]),
+             (200, 45, (("C3", 0.0), ("W5", 3911.0), ("Z", 4474.0)), [20.0], [["18C/36C", 150.0], ["09/27", 300.0]])]
+    for w, h, names, hard, xrwy in cases:
+        im, _plane, x, ly = real(0.0, hard, xrwy, names=names, size=(w, h))
+        runways, under = boxes(im, ly)
+        signs = [r for r in under if r[4] == TS.BAR_SIGN_BLUE]
+        assert len(runways) == len(xrwy) and apart(under)
+        assert all(x(0.0) - 0.01 <= r[0] and r[2] <= x(6703.8) + 0.01 for r in signs)
+        assert signs or w == 200                                        # only a very small bar has no room for a name
+
+
+def test_an_aircraft_held_before_a_stripe_stays_on_the_line():
+    im, plane, x, _ly = real(0.0, [10.0], [["18C/36C", 150.0]])
+    assert (plane[0] + plane[2]) / 2.0 == pytest.approx(x(0.0), abs=0.01)
