@@ -1,6 +1,7 @@
 """Another holding point while taxiing out: the progress in the taxi bar goes on, the bar does not start over.
 EHAM, stand B24 to runway 36L: a small excerpt of the airport data, only the pieces of the routes to V4 and V3, and of the way round."""
 import math
+from types import SimpleNamespace
 
 import pytest
 
@@ -355,3 +356,47 @@ def test_off_the_route_without_another_holding_point_starts_as_before(taxi):
     bars = [b for b in roll_on(taxi, old_line, 0.0) if isinstance(b, dict)]
     assert any(a["route_id"] != b["route_id"] and b["progress_m"] < 200.0 < a["progress_m"] - 7000.0
                for a, b in zip(bars, bars[1:]))
+
+
+def hand_plan(points, s0=0.0, marks=None):
+    """A plan along straight pieces, in metres, as far as the join and the bar need it."""
+    n = len(points) - 1
+    cum = [ownroute.length_of(points[:i + 1]) for i in range(n)]
+    pieces = {(int(points[0][0]) * 100 + i, True): (0.0, 0.0, "A") for i in range(n)}
+    return {"net": SimpleNamespace(pieces=pieces), "path": list(pieces), "chain": list(points), "points": list(points),
+            "s0": s0, "s": s0, "total": ownroute.length_of(points) - s0, "cum": cum, "marks": marks or {}, "line": {}}
+
+
+def roll(planner, plan, places):
+    return [planner.progress(plan, *p) for p in places]
+
+
+def test_a_new_route_back_over_the_driven_taxiway_never_steps_back():
+    planner, old = ownroute.Planner(), hand_plan([(0.0, 0.0), (1000.0, 0.0)])
+    roll(planner, old, [(x, 0.0) for x in range(0, 601, 10)])
+    new = hand_plan([(600.0, 0.0), (700.0, 0.0), (300.0, 0.0), (300.0, 300.0)])     # out, back over the driven part, off
+    plan = ownroute.keep_driven(old, new)
+    places = [(x, 0.3) for x in range(580, 701, 8)] + [(x, -0.3) for x in range(700, 299, -8)]
+    bar = roll(planner, plan, places)
+    assert all(a <= b <= a + 25.0 for a, b in zip(bar, bar[1:])), bar
+    assert bar[0] == pytest.approx(600.0, abs=1.0)
+    assert bar[-1] == pytest.approx(600.0 + 100.0 + 400.0, abs=10.0)
+
+
+def test_off_the_route_and_back_the_progress_does_not_step_back():
+    planner, old = ownroute.Planner(), hand_plan([(0.0, 0.0), (1000.0, 0.0)])
+    roll(planner, old, [(x, 0.0) for x in range(0, 601, 10)] + [(600.0, y) for y in (10.0, 40.0)])
+    roll(planner, old, [(650.0, 40.0)])                                             # further than the last place on it
+    plan = ownroute.keep_driven(old, hand_plan([(590.0, 20.0), (590.0, 400.0)]))    # it turned back
+    assert planner.progress(plan, 590.0, 20.0) >= 650.0
+    assert plan["total"] == pytest.approx(planner.progress(plan, 590.0, 20.0) + 380.0, abs=1.0)
+
+
+def test_a_mark_at_the_end_is_never_beyond_the_total():
+    planner, old = ownroute.Planner(), hand_plan([(0.0, 0.0), (1000.0, 0.0)])
+    roll(planner, old, [(x, 0.0) for x in range(0, 601, 10)])
+    for tenth in range(10):
+        new = hand_plan([(600.0 + tenth * 0.013, 0.0), (900.0 + tenth * 0.029, 0.0)])
+        new["marks"] = {"hard": [round(new["total"], 1)], "hard_map": [(0, 0, 0, 0)]}
+        plan = ownroute.keep_driven(old, new)
+        assert plan["marks"]["hard"][-1] <= round(plan["total"], 1)

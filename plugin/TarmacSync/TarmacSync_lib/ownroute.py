@@ -23,6 +23,7 @@ from .route.speed import path_physical_screen
 
 HIDE = "hide"               # update(): this taxi is over, show nothing (None: no route of our own, the simple bar)
 OFF_ROUTE_M = 60.0          # clearly off the route: plan again ...
+LOOK_M = 30.0               # a joined route: looked this far beyond what was rolled, so no later part of it is taken
 ROLLOUT_DEG = 45.0          # nose within this of the runway heading: still rolling out
 ON_PIECE_M = 15.0           # this close to a piece of the chosen route, nose along it: we are on it
 AGAIN_S = 4.0               # ... but not more often than this
@@ -508,18 +509,22 @@ def keep_driven(old, new):
     """After another holding point while taxiing out: the new plan with the part already driven of the old one in front of
     it, so the bar goes on."""
     ahead = cut(new["chain"], new["s0"], float("inf"))
-    d, at = nearest_on(old["chain"], ahead[0], old["s"] - 100.0, old["s"] + 600.0)
-    margin = 0.5
+    first = old.get("join", 0.0)        # joined before: what was driven then is not looked at again
+    lo = max(0.0, old["s"] - 100.0, first - ON_PIECE_M)
+    d, at = nearest_on(cut(old["chain"], lo, old["s"] + 600.0), ahead[0])
+    at, margin = at + lo, 0.5
     if d > ON_PIECE_M:                  # it starts away from the old route: left where the aircraft was last on it
-        at, margin = old.get("on", old["s"]), ON_PIECE_M
+        at, margin = max(first, old.get("on", old["s"])), ON_PIECE_M
     behind = cut(old["chain"], 0.0, at)
-    s0 = old["s0"]
-    left = at - s0                                              # metres of the bar driven on the old route
-    driven = left + _metres(behind[-1], ahead[0])               # ... and those rolled since, up to the new route
+    left = at - old["s0"]                                       # metres of the bar driven on the old route
+    join = at + _metres(behind[-1], ahead[0])                   # along the chain: where the new route begins
+    shown = old["s"] - old["s0"]
+    driven = max(join - old["s0"], shown)                       # ... rolled since included, and never less than shown
+    s0 = join - driven
     total = driven + new["total"]
     n = max(1, sum(c < left - margin for c in old["cum"]))      # nothing of the old route beyond where it was left
     was, now = old.get("marks") or {}, new.get("marks") or {}
-    after = lambda m: round(m + driven, 1)
+    after = lambda m: min(round(total, 1), round(m + driven, 1))
     xrwy = [[r, m] for r, m in was.get("xrwy", ()) if m < left] + [[r, after(m)] for r, m in now.get("xrwy", ())]
     hard = [(m, p) for m, p in zip(was.get("hard", ()), was.get("hard_map", ())) if m < left]
     hard += [(after(m), p) for m, p in zip(now.get("hard", ()), now.get("hard_map", ()))]
@@ -527,8 +532,8 @@ def keep_driven(old, new):
     new["net"].pieces = {**old["net"].pieces, **new["net"].pieces}
     path, cum = old["path"][:n] + new["path"], old["cum"][:n] + [c + driven for c in new["cum"]]
     route_id = taxiexport.route_id(path)
-    at = min(old["s"], s0 + driven)
-    return dict(new, path=path, chain=behind + ahead, s0=s0, s=at, on=at, total=total, cum=cum, marks=marked,
+    at = s0 + shown
+    return dict(new, path=path, chain=behind + ahead, s0=s0, s=at, on=at, join=join, pos=old.get("pos"), total=total, cum=cum, marks=marked,
                 ahead=(new["path"], new["s0"], driven), route_id=route_id, line=dict(new["line"], route_id=route_id))
 
 
@@ -963,7 +968,9 @@ class Planner:
         old = self.plan
         if old and old["path"] == plan["path"]:                  # the same route, now with its line: keep the place
             plan["s"], plan["joined"] = old["s"], old["joined"]
-            plan["on"] = old.get("on", old["s"])
+            plan["on"], plan["pos"] = old.get("on", old["s"]), old.get("pos")
+        elif old and "join" in old and "join" in plan:          # the finished route differs from the rough one
+            plan["s"], plan["pos"] = max(plan["s"], plan["s0"] + old["s"] - old["s0"]), old.get("pos")
         self.plan = plan
 
     def _prepare(self, lat, lon, side, apt):
@@ -985,11 +992,20 @@ class Planner:
     # -- the dict the bars draw
     def progress(self, plan, x, y):
         """Metres along the chain, looked for near the last answer first (a route can pass close to itself)."""
-        d, s = nearest_on(plan["chain"], (x, y), plan["s"] - 100.0, plan["s"] + 600.0)
-        if d > OFF_ROUTE_M:
-            d, s = nearest_on(plan["chain"], (x, y))
+        if "join" in plan:          # after another holding point: only forward, never back into what was driven
+            lo = plan["s"]
+            moved = _metres((x, y), plan["pos"] or (x, y))             # since the last place found
+            d, s = nearest_on(cut(plan["chain"], lo, max(lo + moved, plan["join"]) + LOOK_M), (x, y))
+            if d > OFF_ROUTE_M:                                         # cut a corner: further, but not any later part
+                d, s = nearest_on(cut(plan["chain"], lo, max(lo + 3.0 * moved, plan["join"]) + LOOK_M), (x, y))
+                d = d if d <= ON_PIECE_M else float("inf")
+            s += lo
+        else:
+            d, s = nearest_on(plan["chain"], (x, y), plan["s"] - 100.0, plan["s"] + 600.0)
+            if d > OFF_ROUTE_M:
+                d, s = nearest_on(plan["chain"], (x, y))
         if d <= OFF_ROUTE_M:
-            plan["s"] = s
+            plan["s"], plan["pos"] = s, (x, y)
         if d <= ON_PIECE_M:
             plan["on"] = s                      # the last place really on the route
         return max(0.0, min(plan["total"], plan["s"] - plan["s0"]))
