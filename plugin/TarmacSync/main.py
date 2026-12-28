@@ -2575,7 +2575,7 @@ class PythonInterface:
                 self.bar_closed.discard(key)        # switched there: a bar closed with its x is back
 
     def call_out(self, taxi, live):
-        """Say what matters now, once per flight (TarmacSync_lib/callouts.py); silent while TarmacPilot is there."""
+        """Say what matters now, once per flight (TarmacSync_lib/callouts.py)."""
         if not self.cfg.get("callouts", True) or not live:
             return
         try:
@@ -2584,14 +2584,21 @@ class PythonInterface:
             if self.in_air and plan and len(plan.get("points") or ()) > 1:
                 togo = progress(plan, live["lat"], live["lon"])["togo_nm"]
             words = callouts.wanted(taxi, self.sel.get("arr") or {}, self.in_air, togo)
-            if not words or (os.path.isfile(TP_PLUGIN) and xp.findCommand(CLEARANCE_CMD)):
+            if not words and (taxi or {}).get("turns") is None:
                 return
             if self.once is None:
                 self.once = callouts.Once(os.path.join(self.root, "Output", "TarmacSync", "said.json"))
-                self.voice = callouts.Voice(lambda words: xp.speakString(words))
+                self.voice = callouts.Voice(lambda reason: print("TarmacSync:", reason))
+            now, last = time.monotonic(), self.__dict__.setdefault("call_last", {})
+            new = lambda name: self.once.new(self.sel.get("key"), name)
             for name, text in words:
-                if self.once.new(self.sel.get("key"), name):
-                    self.voice.say(text)
+                if new(name):
+                    self.voice.say(text, name.startswith("hold "))      # a holding point is never lost behind talk
+                    last["any"] = now
+                    if name.startswith("route "):
+                        last["name"] = now
+            for text in callouts.guidance(taxi, live.get("gs_kt") or 0, now, new, last):
+                self.voice.say(text)
         except Exception as exc:                    # noqa - the bars go on without a voice
             if not self.voice_err:
                 self.voice_err = True
@@ -2740,6 +2747,8 @@ class PythonInterface:
             self.bar_next = 0.0
         elif name == "callouts":
             self.cfg["callouts"] = bool(value)
+            if not value and self.voice is not None:
+                self.voice.hush()                   # silent at once
             self.save_cfg(callouts="1" if value else "0")
         elif name == "units":
             self.cfg["units"] = units.use(value)
@@ -2894,6 +2903,8 @@ class PythonInterface:
             if self.set_win is None:
                 self.open_settings()
         self.simbrief_id_tick()
+        if self.voice is not None:
+            self.voice.tick()                       # plays what is to be heard now
         r = self.refs
         try:
             live = {

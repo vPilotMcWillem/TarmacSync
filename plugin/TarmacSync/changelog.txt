@@ -1,4 +1,6 @@
 next version
+- A taxi line beside your aircraft no longer counts as behind it: after a pushback the route starts at your nose wheel, however far beside the line you stand, also right after reloading the Python scripts (seen at KLAS D53)
+- Spoken call-outs in the TarmacXP voice Collin Speak (offline, folder 'voice'), also with TarmacPilot; TarmacSync now also tells the taxiway you are on and the turn ahead
 - Taxi bar: every taxiway of the route now shows its name, in driving order: a name that does not fit in its own piece moves into free room beside it, also beside the name of a crossed runway. A few metres of another taxiway that you only cross are no longer shown apart (A3, A, A3 is one A3). Only on a very small bar the furthest names are left out
 - The airport map is hidden at every start, also after reloading the Python scripts: only the taxi bar shows until you click the aircraft
 - The x on the taxi bar or flight bar only closes that bar, it no longer switches it off: it is back after reloading the Python scripts or restarting X-Plane, or at once when you switch it off and on in the settings

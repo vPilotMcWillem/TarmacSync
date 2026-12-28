@@ -37,5 +37,5 @@ Alles wat niet aan de spec voldoet of nog beslist moet worden, staat hier. Eén 
 | [S-033](S-033_lijsten_midden_binnen_balk.md) | Andere route kiezen | Lijsten van stand en baan vanuit het midden, binnen de breedte van de balk | NEEDS TEST: getest en gecontroleerd, staat in X-Plane; nog niet in X-Plane gezien |
 | [S-034](S-034_punt_tussen_taxibanen.md) | Taxibalk | Streepjes tussen taxibanen lijken op holding points: worden punten | NEEDS TEST: getest, staat in X-Plane; uitleg, infographic en gids zijn bijgewerkt; nog niet in X-Plane gezien |
 | [S-035](S-035_alle_labels_in_de_taxibalk.md) | Taxibalk | Niet alle labels van de route staan in de taxibalk | NEEDS TEST: getest en gecontroleerd, staat in X-Plane; na herladen te zien |
-| [S-036](S-036_route_begint_naast_het_toestel.md) | Route | De route begint naast het toestel na een pushback | IN PROGRESS |
+| [S-036](S-036_route_begint_naast_het_toestel.md) | Route | De route begint naast het toestel na een pushback | NEEDS TEST: getest, staat in X-Plane (28-12-2026 17:42); na herladen te zien |
 | [S-037](S-037_route_doorgeven.md) | Route | TarmacSync geeft zijn route door | IN PROGRESS |

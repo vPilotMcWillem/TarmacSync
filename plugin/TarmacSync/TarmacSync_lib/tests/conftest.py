@@ -12,5 +12,5 @@ SAID = []
 @pytest.fixture(autouse=True)
 def silent_voice(monkeypatch):
     SAID.clear()
-    monkeypatch.setattr(callouts, "Voice", lambda speak: SimpleNamespace(say=SAID.append, stop=lambda: None))
+    monkeypatch.setattr(callouts, "Voice", lambda log: SimpleNamespace(say=lambda text, priority=False: SAID.append(text), tick=lambda: None, stop=lambda: None))
     yield SAID

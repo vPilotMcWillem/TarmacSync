@@ -279,7 +279,31 @@ def _zone_start(net, chain, starts, path, name, lo, at):
     return [h for h in out if lo <= h[0] < at and at - h[0] <= holding.MAX_WALK_M]
 
 
-def build_line(net, path, nose, wheelbase, at_stand_push):
+def turns_ahead(plan, x, y, heading):
+    """[[metres along the bar, degrees (+ = right), "lat lon"]] of the bends of more than 25 degrees of the plan's taxiways,
+    or None when the aircraft is not on them or does not point along them."""
+    chain, starts = plan["chain"], [0.0]
+    for a, b in zip(chain, chain[1:]):
+        starts.append(starts[-1] + _metres(a, b))
+    pieces = [(i, a, b) for i, (a, b) in enumerate(zip(chain, chain[1:])) if _metres(a, b) > 0.5]
+    bearing = lambda a, b: math.degrees(math.atan2(b[0] - a[0], b[1] - a[1]))
+    turn = lambda to, frm: (to - frm + 180.0) % 360.0 - 180.0
+    if not pieces or nearest_on(chain, (x, y))[0] > ON_PIECE_M:
+        return None
+    here = [p for p in pieces if starts[p[0]] <= plan["s"] + 0.5]
+    if abs(turn(heading, bearing(*(here or pieces[:1])[-1][1:]))) > 100.0:
+        return None
+    out = []
+    for (_i, a, b), (j, c, d) in zip(pieces, pieces[1:]):
+        angle = turn(bearing(c, d), bearing(a, b))
+        if abs(angle) > 25.0:
+            net = plan["net"]
+            out.append([round(starts[j] - plan["s0"], 1), round(angle),
+                        "%.4f %.4f" % (net.lat0 + c[1] / net.ky, net.lon0 + c[0] / net.kx)])
+    return out
+
+
+def build_line(net, path, nose, wheelbase, at_stand_push, from_exit=False):
     """(SmoothPath, points from where the aircraft joins it) on the yellow line, or (None, None)."""
     smooth = centerline.green_centerline_path(net, path, wheelbase, True)[0] \
         or centerline.green_centerline_path(net, path, wheelbase, False)[0]
@@ -289,7 +313,7 @@ def build_line(net, path, nose, wheelbase, at_stand_push):
     first = net.trav(*path[0])[4]
     start = at_stand_push or nose
     d, s = nearest_on(pts, start, 0.0, first + 5.0)
-    if d < 25.0:
+    if d < 25.0 or not (at_stand_push or from_exit):         # no pushback to come: from the nose wheel, however far
         pts = cut(pts, s, float("inf")) or pts
         if not at_stand_push and _metres(nose, pts[0]) > 1.0:
             pts.insert(0, nose)
@@ -463,12 +487,14 @@ def make(q, early=None):
         if not from_exit(paths[0]):
             s = nearest_on(rough, start, 0.0, net.trav(*paths[0][0])[4])[1]
             rough = cut(rough, s, float("inf")) or rough
+            if not push and _metres(nose, rough[0]) > 1.0:
+                rough.insert(0, nose)
         plan = done(paths[0], rough)
         if plan:
             early(plan)
     best = None
     for path in paths[:6]:                              # the first one an aircraft can drive, else the first one
-        smooth, pts = build_line(net, path, nose, q["wheelbase"], push)
+        smooth, pts = build_line(net, path, nose, q["wheelbase"], push, from_exit(path))
         if pts and len(pts) > 1:
             good = path_physical_screen(smooth, q["wheelbase"], DELTA_CAP_DEG)[0]
             if best is None or good:
@@ -1040,6 +1066,10 @@ class Planner:
             boxes[0]["change"] = bool(boxes[0]["name"])
             plan["lists"][boxes[0]["from_m"]] = "exit"
         data.update(plan.get("marks") or {})
+        if not self.push.busy:
+            turns = turns_ahead(plan, x, y, float(live.get("hdg") or 0.0))
+            if turns is not None:
+                data["turns"] = turns               # there only while on the route: the spoken guidance
         data["source"] = "tarmacsync"
         return data
 

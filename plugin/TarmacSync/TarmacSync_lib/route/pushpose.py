@@ -9,6 +9,10 @@ import math
 from .config import PUSH_RAY_M, PUSH_RAY_SKIP_M, PUSH_SECTOR_DEG
 
 
+BEHIND_DEG = 120.0      # nearest point of the line this far off the nose: really behind the tail, not beside (KLAS: 92)
+PARALLEL_DEG = 30.0     # a line running this close to the fuselage axis: the aircraft is already on its way along it
+
+
 def push_point(net, stand):
     """(x, y) of the first taxiway straight behind the stand; else the nearest one in the sector behind the tail; else None."""
     st = (net.stands or {}).get(stand)
@@ -19,8 +23,9 @@ def push_point(net, stand):
 
 
 def taxi_line_behind(net, x, y, heading):
-    """09-12 (pilot): is the nearest taxi line behind the aircraft (more than 90 deg off its heading)?  Then it leaves with a
-    pushback and its route starts behind it; in front, it starts in front.  (x, y): the aircraft's reference point.
+    """09-12 (pilot): is the nearest taxi line behind the aircraft?  Then it leaves with a pushback and its route starts
+    behind it; else it starts in front.  Behind: more than BEHIND_DEG off the heading and the line not parallel to the
+    aircraft (within PARALLEL_DEG, either direction): a line beside it is not behind it.  (x, y): the reference point.
     None when there is no taxi line within PUSH_RAY_M."""
     best = None
     for e in net.edges:
@@ -32,14 +37,17 @@ def taxi_line_behind(net, x, y, heading):
         f = 0.0 if L2 < 1e-9 else max(0.0, min(1.0, ((x - ax) * dx + (y - ay) * dy) / L2))
         px, py = ax + dx * f, ay + dy * f
         d = math.hypot(px - x, py - y)
-        if best is None or d < best[0]:
-            best = (d, px, py)
+        along = (math.degrees(math.atan2(dx, dy)) - heading) % 180.0
+        parallel = L2 >= 1e-9 and min(along, 180.0 - along) <= PARALLEL_DEG
+        key = (round(d, 1), parallel)               # two pieces meeting at the nearest point: the crossing one counts
+        if best is None or key < best[3]:
+            best = (d, px, py, key)
     if best is None or best[0] > PUSH_RAY_M:
         return None
     if best[0] < 1.0:
         return False                                # standing on the line itself
     bearing = math.degrees(math.atan2(best[1] - x, best[2] - y))
-    return abs((bearing - heading + 180.0) % 360.0 - 180.0) > 90.0
+    return not best[3][1] and abs((bearing - heading + 180.0) % 360.0 - 180.0) > BEHIND_DEG
 
 
 def push_point_pose(net, x, y, heading):
