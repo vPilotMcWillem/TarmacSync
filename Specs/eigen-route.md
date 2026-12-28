@@ -1,6 +1,6 @@
 # Eigen taxiroute en verkeer
 
-**Bedoeling:** TarmacSync maakt zelf je route, zodat je ook zonder ander programma weet waar je heen moet.
+**Bedoeling:** Sync genereert een route (track) vanaf de startplek van het vliegtuig tot de runway. Een blauwe lijn visualiseert diezelfde track. Sync automatiseert de wijzigingen in die track. (eigenaar, 28-12-2026)
 
 Onderdelen: liveroute, verkeer
 
