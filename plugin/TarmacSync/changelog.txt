@@ -1,4 +1,6 @@
 next version
+- A new flight starts clean: the runway, holding point, taxiway, exit and stand of the last flight do not come back, also with the same SimBrief plan. Reloading the Python scripts keeps them
+- The lists for stand and runway are as transparent as their own bar
 - The taxi bar shows every runway your route crosses, as xRWY with its name
 - Taxi bar and map: the holding point on your route right before a runway, where you need a clearance, is a thin double yellow line. All others stay red on the map
 - Another holding point chosen while you taxi: the aircraft in the taxi bar goes on where it was, the bar no longer starts over

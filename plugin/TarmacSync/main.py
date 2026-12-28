@@ -25,6 +25,7 @@ import urllib.parse
 import urllib.request
 import xml.etree.ElementTree as ET
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from typing import Any
 
 try:
     import xp
@@ -1025,7 +1026,7 @@ LOOK_AGAIN_M = 500.0                # so far from the last look the airport is l
 STAY_M = 10000.0                    # still at the same airport, also on its farthest runway
 
 
-def empty_selection(key=None):
+def empty_selection(key: str | None = None) -> dict[str, Any]:
     return {"key": key, "dep": {}, "arr": {}, "remarks_done": False}
 
 
@@ -1294,12 +1295,38 @@ class PythonInterface:
                 data = json.load(f)
             if isinstance(data, dict) and isinstance(data.get("dep"), dict) and isinstance(data.get("arr"), dict):
                 self.sel = data
+                if not self.same_run(data.get("run")):
+                    self.new_flight()
         except (OSError, ValueError):
             pass
 
-    def save_sel(self):
+    def run_mark(self) -> dict[str, float]:
+        """This run of X-Plane: its process and how long it has been up.  A reload of the Python scripts keeps both."""
+        try:
+            up = float(xp.getDataf(xp.findDataRef("sim/time/total_running_time_sec")))
+        except Exception:                           # noqa - then by the process alone
+            up = 0.0
+        return {"pid": os.getpid(), "up_s": up}
+
+    def same_run(self, mark: object) -> bool:
+        """Saved since X-Plane started.  A process number can come back after a restart, but then the clock began again."""
+        if not isinstance(mark, dict) or not isinstance(mark.get("up_s"), (int, float)):
+            return False                            # no mark: a file of an older version, so of an old flight
+        now = self.run_mark()
+        return mark.get("pid") == now["pid"] and now["up_s"] >= mark["up_s"] - 1.0
+
+    def new_flight(self) -> None:
+        """A new flight starts clean, also with the same SimBrief plan; what the plan says is filled in again."""
+        self.sel = empty_selection(self.sel.get("key"))
+        self.alone = standalone.Standalone()
+        self.at, self.looked = None, None
+        self.own.reset()
+        self.save_sel()                             # at once: TarmacPilot reads the file
+
+    def save_sel(self) -> None:
         try:
             os.makedirs(os.path.dirname(self.sel_path()), exist_ok=True)
+            self.sel["run"] = self.run_mark()
             tmp = self.sel_path() + ".tmp"
             with open(tmp, "w", encoding="utf-8") as f:
                 json.dump(self.sel, f)
@@ -1765,7 +1792,6 @@ class PythonInterface:
         self.state.root = self.root
         self.load_cfg()
         self.load_sel()
-        self.forget_now()
         for key, name in (("lat", "sim/flightmodel/position/latitude"), ("lon", "sim/flightmodel/position/longitude"),
                           ("elev", "sim/flightmodel/position/elevation"), ("gs", "sim/flightmodel/position/groundspeed"),
                           ("hdg", "sim/flightmodel/position/true_psi"), ("ias", "sim/flightmodel/position/indicated_airspeed"),
@@ -2686,10 +2712,8 @@ class PythonInterface:
         """Another airport or another aircraft: read the newest SimBrief plan at once."""
         if inMessage == getattr(xp, "MSG_AIRPORT_LOADED", -1) or (inMessage == getattr(xp, "MSG_PLANE_LOADED", -1) and not inParam):
             self.flown = None
-            if inMessage == getattr(xp, "MSG_AIRPORT_LOADED", -1):      # put at an airport by the pilot: a new departure
-                self.alone = standalone.Standalone()
-                self.at, self.looked = None, None
-                self.forget_now()
+            if inMessage == getattr(xp, "MSG_AIRPORT_LOADED", -1):      # put at an airport by the pilot: a new flight
+                self.new_flight()
             if time.time() - self.last_fetch > 10.0:
                 self.start_fetch()
 

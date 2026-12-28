@@ -1,0 +1,177 @@
+# -*- coding: utf-8 -*-
+"""A new flight (X-Plane started again, or a flight loaded) starts clean, also with the same SimBrief plan; reloading only
+the Python scripts keeps every choice (andere-route.md, E8)."""
+import json
+import os
+import time
+
+import pytest
+
+from TarmacSync import main as TS
+from TarmacSync.TarmacSync_lib.tests.test_tarmacsync import write_apt
+
+PLAN = {"origin": "TEST", "destination": "TEST", "generated": "77", "dep_gate": "D7", "arr_gate": "12",
+        "dep_rwy": "36", "arr_rwy": "36"}
+CHOSEN = {"dep": {"rwy": "18", "hp": "V3", "via": "A B", "gate": "Gate X", "gate_chosen": True},
+          "arr": {"rwy": "18", "exit": "A3", "via": "A", "stand": "99"}}
+
+
+class Sim:
+    """X-Plane as far as these tests need it: its process, its running time and its messages."""
+    MSG_AIRPORT_LOADED, MSG_PLANE_LOADED = 103, 102
+
+    def __init__(self, root: str, monkeypatch: pytest.MonkeyPatch) -> None:
+        self.root, self.up, self.pid = root, 30.0, 1000
+        monkeypatch.setattr(TS, "xp", self)
+        monkeypatch.setattr(os, "getpid", lambda: self.pid)
+
+    def __getattr__(self, name):
+        return lambda *a, **k: None
+
+    def getSystemPath(self) -> str:
+        return self.root
+
+    def findDataRef(self, name: str) -> str:
+        return name
+
+    def getDataf(self, ref: str) -> float:
+        return self.up if ref == "sim/time/total_running_time_sec" else 0.0
+
+    def start(self) -> "TS.PythonInterface":
+        """The plugin starts: with X-Plane, or again after a reload of the scripts."""
+        p = TS.PythonInterface()
+        p.start_fetch = lambda: None
+        p.XPluginStart()
+        p.state.plan = dict(PLAN)
+        p.adopt_plan()
+        return p
+
+    def restart(self) -> "TS.PythonInterface":
+        self.pid, self.up = self.pid + 1, 20.0
+        return self.start()
+
+
+@pytest.fixture
+def sim(tmp_path, monkeypatch) -> Sim:
+    return Sim(write_apt(tmp_path), monkeypatch)
+
+
+def fill(p) -> None:
+    for _ in range(300):
+        p.follow_plan()
+        if p.sel.get("remarks_done") and {"dep", "arr"} <= set(p.sel.get("rwy_filled") or ()):
+            return
+        time.sleep(0.02)
+    raise AssertionError("plan not filled in")
+
+
+def choose(sim: Sim, p) -> None:
+    fill(p)
+    sim.up += 600.0
+    for side, values in CHOSEN.items():
+        p.sel[side].update(values)
+    p.save_sel()
+
+
+def on_disk(p) -> dict:
+    with open(p.sel_path(), encoding="utf-8") as f:
+        return json.load(f)
+
+
+def assert_clean(p) -> None:
+    """Nothing of the pilot's left, in memory and in the file TarmacPilot reads; the plan is filled in again."""
+    for data in (p.sel, on_disk(p)):
+        for side, values in CHOSEN.items():
+            assert not {k for k, v in values.items() if data[side].get(k) == v}
+    fill(p)
+    assert p.sel["dep"] == {"gate": "Gate D7", "rwy": "36"} and p.sel["arr"] == {"stand": "12", "rwy": "36"}
+
+
+def assert_kept(p) -> None:
+    fill(p)
+    for data in (p.sel, on_disk(p)):
+        for side, values in CHOSEN.items():
+            assert {k: data[side].get(k) for k in values} == values
+
+
+def test_the_same_plan_after_a_restart_of_x_plane_starts_clean(sim) -> None:
+    choose(sim, sim.start())
+    assert_clean(sim.restart())
+
+
+def test_a_restart_with_the_same_process_number_starts_clean(sim) -> None:
+    choose(sim, sim.start())
+    sim.up = 20.0
+    assert_clean(sim.start())
+
+
+def test_the_old_choices_leave_the_file_at_once_also_without_a_plan(sim) -> None:
+    choose(sim, sim.start())
+    sim.pid += 1
+    p = TS.PythonInterface()
+    p.XPluginStart()
+    assert on_disk(p)["dep"] == {} and on_disk(p)["arr"] == {}
+
+
+def test_the_same_plan_after_a_newly_loaded_flight_starts_clean(sim) -> None:
+    p = sim.start()
+    choose(sim, p)
+    p.XPluginReceiveMessage(0, sim.MSG_AIRPORT_LOADED, 0)
+    assert_clean(p)
+
+
+def test_the_message_that_comes_after_the_start_of_x_plane(sim) -> None:
+    choose(sim, sim.start())
+    p = sim.restart()
+    p.XPluginReceiveMessage(0, sim.MSG_AIRPORT_LOADED, 0)
+    assert_clean(p)
+
+
+def test_another_aircraft_alone_is_no_new_flight(sim) -> None:
+    p = sim.start()
+    choose(sim, p)
+    p.XPluginReceiveMessage(0, sim.MSG_PLANE_LOADED, 0)
+    assert_kept(p)
+
+
+@pytest.mark.parametrize("where", ["gate", "taxiing", "in the air", "after the landing"])
+def test_reloading_the_scripts_keeps_every_choice(sim, where: str) -> None:
+    p = sim.start()
+    choose(sim, p)
+    if where == "after the landing":                # landing and taxiing in is the same flight
+        sim.up += 3600.0
+        p.alone.airborne_seen = True
+    for _ in range(3):                              # the owner reloads often
+        sim.up += 1.0
+        p = sim.start()
+        assert_kept(p)
+
+
+def test_reloading_the_scripts_keeps_the_runway_of_now(sim) -> None:
+    """Also while taxiing, when it is not looked up again."""
+    p = sim.start()
+    fill(p)
+    p.sel["dep"].update(rwy="18", rwy_now=1)
+    p.save_sel()
+    assert sim.start().sel["dep"]["rwy"] == "18"
+
+
+@pytest.mark.parametrize("mark", [None, "?", {"pid": 1000}, {"pid": 1000, "up_s": "x"}])
+def test_a_file_without_a_good_mark_is_of_an_old_flight(sim, mark) -> None:
+    p = TS.PythonInterface()
+    p.root = sim.root
+    os.makedirs(os.path.dirname(p.sel_path()), exist_ok=True)
+    old = {"key": "77", "remarks_done": True, **CHOSEN}
+    if mark is not None:
+        old["run"] = mark
+    with open(p.sel_path(), "w", encoding="utf-8") as f:
+        json.dump(old, f)
+    assert_clean(sim.start())
+
+
+def test_the_file_keeps_its_fields_for_tarmacpilot(sim) -> None:
+    p = sim.start()
+    choose(sim, p)
+    data = on_disk(p)
+    assert data["key"] == "77" and data["dep"]["hp"] == "V3" and data["arr"]["exit"] == "A3"
+    assert data["run"] == {"pid": 1000, "up_s": sim.up}
