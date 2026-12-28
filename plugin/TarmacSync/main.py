@@ -737,12 +737,43 @@ def draw_waiting_bar(gl, t, opacity, font, over):
 XRWY_M = 60                         # a crossed runway on the line of the taxi bar is this wide, to scale
 
 
-def free_spot(m, half, taken, lo, hi, gap):
-    """The middle nearest to m of a box 2 * half wide, inside lo..hi and clear of the taken (left, right); None: no room."""
-    spots = [m] + [v for a, b in taken for v in (a - gap - half, b + gap + half)]
-    ok = [v for v in spots if lo - 0.01 <= v - half and v + half <= hi + 0.01
-          and all(v + half + gap <= a + 0.01 or v - half - gap >= b - 0.01 for a, b in taken)]
-    return min(ok, key=lambda v: abs(v - m), default=None)
+CROSSING_M = 60                     # a piece this short between two of one name only crosses that other taxiway
+
+
+def shown_pieces(pieces):
+    """The pieces the taxi bar shows, for the display only: A3 - a few metres of A - A3 is one taxiway A3.  Each with
+    "parts", the numbers of the pieces of the route it is made of."""
+    out, i = [], 0
+    while i < len(pieces):
+        g = pieces[i]
+        if (out and i + 1 < len(pieces) and g["to_m"] - g["from_m"] <= CROSSING_M and out[-1]["name"]
+                and out[-1]["name"] == str(pieces[i + 1].get("name") or "")):
+            out[-1]["to_m"] = pieces[i + 1]["to_m"]
+            out[-1]["parts"] += [i, i + 1]
+            i += 2
+            continue
+        out.append({"name": str(g.get("name") or ""), "from_m": g["from_m"], "to_m": g["to_m"], "parts": [i]})
+        i += 1
+    return out
+
+
+def place_row(wanted, widths, weights, lo, hi, gap):
+    """The middles of boxes in one row: in this order, gap apart, inside lo..hi, each as near to its wanted middle as
+    the others allow; the heavier one gives way less.  The boxes must fit in lo..hi (pool adjacent violators)."""
+    if not wanted:
+        return []
+    off = [0.0]                                     # of each middle from the first one, all pushed together
+    for one, two in zip(widths, widths[1:]):
+        off.append(off[-1] + (one + two) / 2.0 + gap)
+    pools = []                                      # [weighted sum of the first middle, weight, boxes]
+    for m, o, weight in zip(wanted, off, weights):
+        pools.append([(m - o) * weight, weight, 1])
+        while len(pools) > 1 and pools[-2][0] / pools[-2][1] > pools[-1][0] / pools[-1][1]:
+            last = pools.pop()
+            pools[-1] = [a + b for a, b in zip(pools[-1], last)]
+    first, last = lo + widths[0] / 2.0, hi - widths[-1] / 2.0 - off[-1]
+    starts = [max(first, min(last, total / weight)) for total, weight, n in pools for _ in range(n)]
+    return [start + o for start, o in zip(starts, off)]
 
 
 def draw_taxi_bar(gl, t, gs_kt, extra_m=0.0, opacity=BAR_OPACITY, font=BAR_FONT, over=None):
@@ -824,84 +855,80 @@ def draw_taxi_bar(gl, t, gs_kt, extra_m=0.0, opacity=BAR_OPACITY, font=BAR_FONT,
     pieces = t.get("segments") or []
     hold = str(pieces[-1].get("name") or "") if pieces and t.get("kind") == "departure" else ""
     sign_x = min(x(pieces[-1]["from_m"]), x1 - max(40 * s, width(hold) + 16 * s)) if hold else x1
-    spans, names = [], {}                           # each piece on the line; the middle of each name that has room on it
-    for i, g in enumerate(pieces):
+
+    def span(g, last):                              # a piece on the line
         ga, gb = x(g["from_m"]), x(g["to_m"])
         if hold:                                    # the holding point always has its sign just before the runway: when its
-            ga, gb = (sign_x, x1) if i == len(pieces) - 1 else (min(ga, sign_x), min(gb, sign_x))  # piece is short, the one before gives room
-        spans.append((ga, gb))
-        name = str(g.get("name") or "")
-        tw = width(name)
-        if name and gb - ga >= max(40 * s, tw + 16 * s) - 0.01:
-            m = (ga + gb) / 2.0
-            if en[1] == "HOLD " + name and prog < g["to_m"] and g is t["segments"][-1]:
-                m = gb - tw / 2 - 8 * s             # the holding point: its sign stands at the runway, not halfway
-            names[i] = m
-    # a crossed runway: narrow on the line at its place, its name under it among the taxiway names, which make room
-    cross = sorted((x(at), "xRWY " + rwy) for rwy, at in t.get("xrwy") or ())
-    signs = []                                      # [left, width, label] of the names of the crossed runways
-    if cross:
-        inset, apart = 8 * s, 2 * s                 # a sign reaches at least this far past its runway; room between boxes
-        half = {i: width(str(pieces[i]["name"])) / 2.0 + 8 * s for i in names}
-        now = [i for i in names if is_now(t, pieces[i], prog)]
-        for i in now:                               # the taxiway of now is always readable: its name goes first
-            m = free_spot(names[i], half[i], [(cx - inset, cx + inset) for cx, _lab in cross], x0, x1, apart)
-            names[i] = names[i] if m is None else m
-        for cx, lab in cross:                       # centred under its runway
-            wide = width(lab) + edges
-            signs.append([cx - wide / 2.0, wide, lab, cx])
-        while signs and sum(sign[1] + apart for sign in signs) - apart > x1 - x0:    # no room for all: the furthest one goes
-            signs.remove(max(signs, key=lambda sign: abs(sign[3] - x(prog))))
-        for one, two in zip(signs, signs[1:]):      # two close together: each gives way half
-            over_each_other = one[0] + one[1] + apart - two[0]
-            if over_each_other > 0:
-                one[0], two[0] = one[0] - over_each_other / 2.0, two[0] + over_each_other / 2.0
-        # beside the taxiway of now (left or right of it as its runway is); no room there: anywhere on the line
-        groups = [(signs, x0, x1)]
-        if now:
-            a, b = names[now[0]] - half[now[0]] - apart, names[now[0]] + half[now[0]] + apart
-            left = [sign for sign in signs if sign[3] < names[now[0]]]
-            beside = [(left, x0, a), (signs[len(left):], b, x1)]
-            if all(sum(sign[1] + apart for sign in group) - apart <= stop - start + 0.01 for group, start, stop in beside if group):
-                groups = beside
-        for group, start, stop in groups:           # not over each other, not past the ends of the line
-            edge = start
-            for sign in group:
-                sign[0] = max(sign[0], edge)
-                edge = sign[0] + sign[1] + apart
-            edge = stop
-            for sign in reversed(group):
-                sign[0] = min(sign[0], edge - sign[1])
-                edge = sign[0] - apart
-        signs = [sign[:3] for sign in signs]
-        taken = [(sx, sx + wide) for sx, wide, _lab in signs]
-        for i in now + [i for i in names if i not in now]:
-            # the taxiway of now anywhere on the line, another name within its own piece; no room: left out
-            m = free_spot(names[i], half[i], taken, *((x0, x1) if i in now else spans[i]), apart)
-            if m is None:
-                del names[i]
-            else:
-                names[i] = m
-                taken.append((m - half[i], m + half[i]))
-    changes = []                                    # where one taxiway becomes the next: a grey dot on the line
-    for i, g in enumerate(pieces):
-        ga, gb = spans[i]
-        cur = is_now(t, g, prog)
-        done = prog >= g["to_m"]
-        if i:
-            changes.append(ga)
-        name = str(g.get("name") or "")
-        tw = width(name)
-        can = bool(name and g.get("change"))
-        if can:                                     # the whole piece, so one too short for its name can be clicked too
+            if not last:                            # piece is short, the one before gives room
+                return min(ga, sign_x), min(gb, sign_x)
+            return (min(ga, sign_x) if len(g.get("parts", ())) > 1 else sign_x), x1
+        return ga, gb
+
+    first_piece_hit = len(hits)                     # the names go before the pieces: the first hit under the mouse counts
+    lines = [span(g, i == len(pieces) - 1) for i, g in enumerate(pieces)]
+    for i, (g, (ga, gb)) in enumerate(zip(pieces, lines)):     # clicks on the line: each piece of the route by itself
+        if g.get("name") and g.get("change"):       # the whole piece, so one too short for its name can be clicked too
             hits.append((ga - wx, ly - 12 * s - wy, gb - wx, y1 - wy, i))
-        if i not in names:
-            continue
-        m = names[i]
-        dl.add_rect_filled(m - tw / 2 - 8 * s, y0, m + tw / 2 + 8 * s, y1, c(*(BAR_YELLOW if cur else BAR_SLATE if can and i == over else BAR_DARK)), 5.0 * s)
+    shown = shown_pieces(pieces)                    # what is seen: a crossed taxiway is part of the one you drive
+    spans = [span(g, n == len(shown) - 1) for n, g in enumerate(shown)]
+    labels = {}                                     # n -> [wanted middle, width, weight] of the name of shown[n]
+    for n, g in enumerate(shown):
+        ga, gb = spans[n]
+        if g["name"]:
+            wide = width(g["name"]) + 16 * s
+            fits = gb - ga >= max(40 * s, wide) - 0.01      # a name that fits in its own piece stays there
+            labels[n] = [(ga + gb) / 2.0, wide, 100.0 if fits else 1.0]
+            if en[1] == "HOLD " + g["name"] and n == len(shown) - 1:    # the holding point: its sign stands at the runway
+                labels[n] = [gb - wide / 2.0, wide, 1e6]
+    # the names of the taxiways and of the crossed runways share one row, in the order of driving
+    cross = sorted((x(at), "xRWY " + rwy) for rwy, at in t.get("xrwy") or ())
+    for j, (cx, lab) in enumerate(cross):           # a sign wants to stay under its runway: key -1, -2, ...
+        labels[-1 - j] = [cx, width(lab) + edges, 100.0]
+    apart = 2 * s                                   # room between two boxes
+    # where each starts on the route: that gives the order in the row (cross and crossed_at run the same way)
+    crossed_at = sorted(at for _rwy, at in t.get("xrwy") or ())
+    starts = {n: g["from_m"] for n, g in enumerate(shown)}
+    starts.update({-1 - j: at for j, at in enumerate(crossed_at)})
+    # a very small bar has no room for all: the taxiway of now first, then the next ones, then those behind, then the
+    # runways; so a runway never takes the place of a taxiway and the furthest one is left out
+    current = [any(is_now(t, pieces[i], prog) for i in g["parts"]) for g in shown]
+    todo = [n for n, g in enumerate(shown) if prog < g["to_m"]]
+    now = next((n for n in todo if current[n]), todo[0] if todo else len(shown) - 1)
+    room, row = x1 - x0 + apart, []
+    for n in [*range(now, len(shown)), *range(now - 1, -1, -1)]:
+        if n in labels:
+            if labels[n][1] + apart > room + 0.01:
+                break
+            room -= labels[n][1] + apart
+            row.append(n)
+    row.sort()
+    for n in sorted((n for n in labels if n < 0), key=lambda n: abs(labels[n][0] - px)):
+        if labels[n][1] + apart <= room + 0.01:     # each runway before the first piece that starts after it
+            room -= labels[n][1] + apart
+            row.insert(next((i for i, o in enumerate(row) if starts[o] > starts[n]), len(row)), n)
+    mids = dict(zip(row, place_row(*([labels[n][k] for n in row] for k in range(3)), x0, x1, apart)))
+    names = {n: m for n, m in mids.items() if n >= 0}
+    signs = [(m - labels[n][1] / 2.0, labels[n][1], cross[-1 - n][1]) for n, m in mids.items() if n < 0]
+    changes = [ga for ga, _gb in spans[1:]]         # where one taxiway becomes the next: a grey dot on the line
+    for n, m in names.items():
+        g, (ga, gb), wide = shown[n], spans[n], labels[n][1]
+        name, tw = g["name"], wide - 16 * s
+        # on the name: the longest piece of the route with that name that can be changed
+        number = max((i for i in g["parts"] if str(pieces[i].get("name") or "") == name and pieces[i].get("change")),
+                     key=lambda i: pieces[i]["to_m"] - pieces[i]["from_m"], default=None)
+        can = number is not None
+        cur, done = current[n], prog >= g["to_m"]
+        lit = can and over in g["parts"]
+        dl.add_rect_filled(m - wide / 2, y0, m + wide / 2, y1, c(*(BAR_YELLOW if cur else BAR_SLATE if lit else BAR_DARK)), 5.0 * s)
         if not cur:
-            dl.add_rect(m - tw / 2 - 8 * s, y0, m + tw / 2 + 8 * s, y1, c(*(BAR_BLUE if can else BAR_SLATE)), 5.0 * s, 0, max(1.0, 2.0 * s))
+            dl.add_rect(m - wide / 2, y0, m + wide / 2, y1, c(*(BAR_BLUE if can else BAR_SLATE)), 5.0 * s, 0, max(1.0, 2.0 * s))
         text(m - tw / 2, y0 + 4 * s, name, BAR_DARK if cur else (BAR_INK if done else BAR_GREY))
+        # a name over more than its own piece of the route is clicked at its box first; one that cannot be changed
+        # keeps the click from the piece under it
+        left, right = m - wide / 2.0, m + wide / 2.0
+        if len(g["parts"]) > 1 or left < ga - 0.01 or right > gb + 0.01:
+            if can or any(p.get("change") and a < right and b > left for p, (a, b) in zip(pieces, lines)):
+                hits.insert(first_piece_hit, (left - wx, y0 - wy, right - wx, y1 - wy, number))
     dl.add_circle_filled(x0, ly, 9 * s, c(*BAR_YELLOW))
     dl.add_circle_filled(x1, ly, 9 * s, c(*BAR_YELLOW))
     thick, gap = max(1.0, 2.0 * s), 3.0 * s
@@ -931,7 +958,7 @@ def draw_taxi_bar(gl, t, gs_kt, extra_m=0.0, opacity=BAR_OPACITY, font=BAR_FONT,
             stops.append((x(at), max(x0, hx - half - r - s)))    # never left of the line
         for dx in (-3.0 * s, 3.0 * s):
             dl.add_line(hx + dx, ly - 12 * s, hx + dx, ly + 12 * s, c(*BAR_YELLOW), thick)
-    if hold and en[1] == "HOLD " + hold and len(pieces) - 1 in names:    # the sign of the holding point says it already
+    if hold and en[1] == "HOLD " + hold and len(shown) - 1 in names:    # the sign of the holding point says it already
         en[1] = ""
     for (lab, sub), right_align in ((st, False), (en, True)):       # on the margins, sub text on the row of the taxiway names
         if lab:                                                     # a blue sign: the stands, and the runway to leave from, can be chosen

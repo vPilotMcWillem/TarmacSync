@@ -1,4 +1,5 @@
 next version
+- Taxi bar: every taxiway of the route now shows its name, in driving order: a name that does not fit in its own piece moves into free room beside it, also beside the name of a crossed runway. A few metres of another taxiway that you only cross are no longer shown apart (A3, A, A3 is one A3). Only on a very small bar the furthest names are left out
 - The airport map is hidden at every start, also after reloading the Python scripts: only the taxi bar shows until you click the aircraft
 - The x on the taxi bar or flight bar only closes that bar, it no longer switches it off: it is back after reloading the Python scripts or restarting X-Plane, or at once when you switch it off and on in the settings
 - Taxi bar, also in the browser: where one taxiway becomes the next is now a grey dot, no longer a grey stripe that looked like a holding point

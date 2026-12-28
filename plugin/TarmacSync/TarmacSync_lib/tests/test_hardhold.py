@@ -70,8 +70,8 @@ def test_the_crossing_sign_takes_no_taxiway_name_away():
               {"name": "B", "from_m": 560, "to_m": 800}]
     TS.draw_taxi_bar(plain, taxi(segments=pieces), 10)
     TS.draw_taxi_bar(im, taxi(segments=pieces, xrwy=[["18C/36C", 530.0]]), 10)
-    # W5 is not the taxiway of now and its short piece has no room beside the runway's name: it is left out (E13), no other
-    assert "W5" in plain.texts and [w for w in im.texts if w != "xRWY 18C/36C"] == [w for w in plain.texts if w != "W5"]
+    # E15: W5 has no room in its short piece beside the runway's name: it moves, it is not left out
+    assert "W5" in plain.texts and [w for w in im.texts if w != "xRWY 18C/36C"] == plain.texts
 
 
 class Recorder(FakeImgui):
@@ -246,3 +246,122 @@ def test_on_a_crowded_bar_no_box_leaves_the_line_or_covers_another():
 def test_an_aircraft_held_before_a_stripe_stays_on_the_line():
     im, plane, x, _ly = real(0.0, [10.0], [["18C/36C", 150.0]])
     assert (plane[0] + plane[2]) / 2.0 == pytest.approx(x(0.0), abs=0.01)
+
+
+# -- E15: every taxiway has its name, in the order of driving
+ROUTE = (("A3", 253), ("A", 20), ("A3", 92), ("B", 4296), ("C", 568), ("C3", 122), ("W5", 563), ("Z", 61), ("V", 1725), ("V4", 563))
+SHOWN = ["A3", "B", "C", "C3", "W5", "Z", "V", "V4"]          # A3 - 20 m of A - A3 is one taxiway A3
+SIGN = "xRWY 18C/36C"
+
+
+def route_taxi(route=ROUTE, progress=0.0, **more):
+    pieces, at = [], 0.0
+    for name, length in route:
+        pieces.append({"name": name, "from_m": at, "to_m": at + length, "change": bool(pieces)})
+        at += length
+    return dict({"kind": "departure", "icao": "EHAM", "total_m": at, "progress_m": progress, "segments": pieces,
+                 "start": {"label": "B24", "sub": "STAND"}, "end": {"label": "RWY 36L", "sub": "HOLD V4"},
+                 "hard": [5539.0, at], "xrwy": [["18C/36C", 5689.0]]}, **more)
+
+
+def row_of(t, w=936, h=68, over=None):
+    """The real canvas: the (words, left, right) of the boxes under the line from left to right, and the click areas."""
+    im = Picture(w, h)
+    words, real_text = [], im.text_colored
+
+    def keep(txt, *col):
+        words.append((txt, im._cursor[0], im._cursor[1]))
+        real_text(txt, *col)
+
+    im.text_colored = keep
+    hits = TS.draw_taxi_bar(im, t, 0, over=over)
+    ly = im.plane_box[2] if "bare" not in t else 0
+    under = sorted({(r[0], r[2]) for r in im.rects if r[1] > ly + 8})
+    named = [next((q for q, x, y in words if a <= x <= b and y > ly + 8), "") for a, b in under]
+    return [(q, a, b) for q, (a, b) in zip(named, under)], hits, im
+
+
+def check(row, im):
+    x0, x1 = im.plane_box[:2]
+    assert all(x0 - 0.01 <= a < b <= x1 + 0.01 for _q, a, b in row)
+    assert all(one[2] + 1.0 <= two[1] for one, two in zip(row, row[1:]))
+
+
+def test_the_real_route_shows_every_name_in_order_and_the_crossing_as_one_taxiway():
+    t = route_taxi()
+    row, hits, im = row_of(t)
+    check(row, im)
+    assert [q for q, _a, _b in row] == SHOWN[:5] + [SIGN] + SHOWN[5:]
+    assert t == route_taxi()                                    # the data of the route stays as it was
+    x0, x1, ly, _r = im.plane_box
+    x = lambda m: x0 + (x1 - x0) * m / t["total_m"]
+    on = lambda px, py: TS.on_taxiway((px, -py), (0, 0), hits)
+    for i, g in enumerate(t["segments"]):                       # on the line each piece keeps its own number
+        if g["change"]:
+            assert on((x(g["from_m"]) + x(g["to_m"])) / 2.0, ly) == i
+    box = {q: ((a + b) / 2.0, b - a) for q, a, b in row}
+    low = max(r[3] for r in im.rects if r[1] > ly + 8) - 1
+    assert on(box["A3"][0], low) == 2                           # the longest A3 that can be changed, not the longer first one
+    fixed = route_taxi()
+    for g in fixed["segments"][:3]:
+        g["change"] = False
+    _row, none, _im = row_of(fixed)
+    assert TS.on_taxiway((box["A3"][0], -low), (0, 0), none) is None
+    for q, i in (("B", 3), ("C", 4), ("C3", 5), ("W5", 6), ("Z", 7), ("V", 8), ("V4", 9)):
+        assert on(box[q][0], low) == i, q
+    colours = {r[4] for r in im.rects if r[0] == row[0][1] and r[1] > ly + 8}
+    assert TS.BAR_YELLOW in colours
+    for progress, yellow in ((260.0, True), (300.0, True), (400.0, False)):     # on A, on the second A3, on B
+        row, _hits, im = row_of(route_taxi(progress=progress))
+        assert (TS.BAR_YELLOW in {r[4] for r in im.rects if r[0] == row[0][1] and r[1] > ly + 8}) is yellow
+
+
+def test_a_long_piece_between_the_same_name_stays():
+    g = route_taxi((("B", 2000), ("N2", 315), ("B", 2000)))["segments"]
+    assert [p["name"] for p in TS.shown_pieces(g)] == ["B", "N2", "B"]
+    g = route_taxi((("A3", 90), ("A", 60), ("A3", 90), ("Q", 30), ("A3", 90)))["segments"]
+    assert [(p["name"], p["parts"]) for p in TS.shown_pieces(g)] == [("A3", [0, 1, 2, 3, 4])]
+
+
+def test_the_names_do_not_move_while_the_aircraft_does():
+    first = row_of(route_taxi())[0]
+    for progress in (100.0, 273.0, 3000.0, 5500.0, 8264.0):
+        assert row_of(route_taxi(progress=progress))[0] == first, progress
+
+
+def test_an_arrival_and_a_long_route_show_every_name():
+    long = (("A3", 187), ("A", 20), ("A3", 92), ("B", 2134), ("N2", 316), ("B", 2034), ("C", 1763), ("Y", 2582),
+            ("V", 1029), ("VS", 642), ("V4", 410))
+    for w, h in ((936, 68), (1280, 83), (700, 60)):
+        row, _hits, im = row_of(route_taxi(long, hard=[11208.0], xrwy=[]), w, h)
+        check(row, im)
+        assert [q for q, _a, _b in row] == ["A3", "B", "N2", "B", "C", "Y", "V", "VS", "V4"]
+    t = route_taxi(tuple(reversed(ROUTE)), kind="arrival", start={"label": "RWY 36L"}, end={"label": "B24", "sub": "STAND"},
+                   hard=[], xrwy=[["18C/36C", 2575.0]])
+    row, _hits, im = row_of(t)
+    check(row, im)
+    assert [q for q, _a, _b in row if q != SIGN] == SHOWN[::-1] and SIGN in [q for q, _a, _b in row]
+
+
+TINY = (["A3", "B"], ["C", "C3"], ["V", "V4"])          # what fits on a bar 300 wide
+
+
+def test_a_tiny_bar_keeps_the_taxiway_of_now_and_the_next_ones():
+    """From now on as far as there is room; only when all ahead fit, the nearest ones behind; runways in what is left."""
+    for progress, expected in ((0.0, TINY[0]), (5200.0, TINY[1]), (8000.0, TINY[2])):
+        row, _hits, im = row_of(route_taxi(progress=progress), 300, 68)
+        check(row, im)
+        assert [q for q, _a, _b in row] == expected, progress
+
+
+def test_a_runway_sign_stands_after_every_taxiway_that_starts_before_it():
+    """By where the pieces start on the route, not by where their names would like to be."""
+    route = ROUTE[:-2] + (("V", 2188), ("V4", 100))
+    total = float(sum(length for _n, length in route))
+    row, _hits, im = row_of(route_taxi(route, hard=[total], xrwy=[["18C/36C", total - 110.0]]))
+    check(row, im)
+    assert [q for q, _a, _b in row][-3:] == ["V", SIGN, "V4"]
+    at = sum(length for _n, length in ROUTE[:6]) - 65.0           # W5 starts 65 m after this runway
+    row, _hits, im = row_of(route_taxi(xrwy=[["09/27", at]]))
+    check(row, im)
+    assert [q for q, _a, _b in row] == SHOWN[:4] + ["xRWY 09/27"] + SHOWN[4:]
