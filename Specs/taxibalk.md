@@ -10,7 +10,7 @@ Tekenen: alles wat dit onderdeel in X-Plane op het scherm zet, is getekend met O
 
 ## Verhalen
 
-- P1 (hoofdeis): Als piloot wil ik de hele taxihandling volledig kunnen managen, zodat de taxiprocedure met de minste ingrepen vlot en efficiënt verloopt.
+- P1 (hoofdeis): Als piloot wil ik de hele taxihandling volledig kunnen managen, zodat de taxiprocedure met de minste ingrepen vlot en efficiënt verloopt als in de real world.
 - P1: Als vlieger wil ik altijd een andere stand of baan kunnen kiezen, omdat ATC een andere route kan geven.
 - P2: Als vlieger wil ik mijn hele route zien, zodat ik weet waar ik heen moet.
 - P3: Als vlieger wil ik de balk zelf neerzetten, zodat hij niet in de weg staat.
@@ -67,6 +67,16 @@ Tekenen: alles wat dit onderdeel in X-Plane op het scherm zet, is getekend met O
 - Controles: S-TAXIBALK-20, S-TAXIBALK-21, S-TAXIBALK-22, S-TAXIBALK-23
 - Nagekeken:
 
+### 6. Ander holding point tijdens het taxiën (P1)
+- Situatie: je taxiet naar de baan en hebt al een deel gereden.
+- Actie: je kiest een ander holding point.
+- Resultaat: het vliegtuigje in de balk gaat verder waar het was en het gereden deel blijft staan; alleen het stuk dat nog komt verandert.
+- Eisen: E11
+- Status: vastgesteld
+- Bron: besluit van de eigenaar (27-12), Issues/S-029
+- Controles:
+- Nagekeken:
+
 ## Eisen
 
 - E1: Stand en baan zijn altijd te kiezen.
@@ -80,7 +90,7 @@ Tekenen: alles wat dit onderdeel in X-Plane op het scherm zet, is getekend met O
 - E9: De waarschuwing geldt alleen voor de vertrekstand, met een SimBrief-plan, en niet voor een gate die het SimBrief-script zelf koos.
 - E10: Bij de eerste start staat de balk aan, bovenaan in het midden, 36 pixels van de rand, half zo breed als het scherm; valt hij buiten het scherm of verandert de schermmaat, dan komt hij weer op zijn plek.
 - E11: Kies je tijdens het taxiën een ander holding point, dan gaat de voortgang van het vliegtuigje in de balk gewoon verder; de balk begint niet opnieuw (eigenaar, 27-12-2026).
-- E12: De piloot kan de hele taxihandling volledig managen, zodat de taxiprocedure met de minste ingrepen vlot en efficiënt verloopt (eigenaar, 28-12-2026). Hoofdeis: de andere eisen voor het taxiën dienen deze.
+- E12: De piloot kan de hele taxihandling volledig managen, zodat de taxiprocedure met de minste ingrepen vlot en efficiënt verloopt als in de real world (eigenaar, 28-12-2026). Hoofdeis: de andere eisen voor het taxiën dienen deze.
 
 ## Uiterlijk
 
