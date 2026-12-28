@@ -14,5 +14,5 @@ Door jou al gezien: ander holding point kiezen (23-12).
 - [ ] Kaart sinds 1.2.14: grijs asfalt, gele lijnen, banen met witte rand, route stopt voor de baan.
 
 Nieuw op 26-12, op `develop` en in X-Plane, niet uitgebracht:
-- [ ] Keuzelijsten even doorzichtig als hun eigen balk.
+- [x] Keuzelijsten even doorzichtig als hun eigen balk. Goedgekeurd door de eigenaar in X-Plane, 28-12-2026.
 - [ ] Gesproken meldingen: route klaar, holding point nadert, aankomst; stil als TarmacPilot er is; schakelaar Progress bars > Taxi bar > Spoken call-outs.
