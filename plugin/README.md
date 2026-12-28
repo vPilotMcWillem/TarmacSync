@@ -10,6 +10,9 @@ The taxi bar sits at the top of the X-Plane screen: your route as one straight l
 - **White aircraft:** you. It moves along while you taxi.
 - **Blue line:** still to go. **Yellow dashed line:** what you have taxied.
 - **Yellow sign:** the taxiway you are on now.
+- **Grey dot on the line:** one taxiway becomes the next.
+- **Double yellow stripe:** a holding point before a runway.
+- **Narrow grey runway** with a white dashed line, its name below it (such as **xRWY 18C/36C**): a runway you cross.
 - **Top row:** the airport, the time, the distance to go and your ground speed.
 - **Warning icon:** you are parked on another stand than your SimBrief plan says; the planned stand is shown in red.
 - With no route yet, the bar says what is missing.

@@ -9,3 +9,5 @@ Segment: TarmacSync / Taxibalk
 **Oorzaak:** `TarmacSync/plugin/TarmacSync/main.py` (rond regel 1718) zet `sim_bar` of `flight_bar` uit.
 **Voorstel:** alleen voor nu sluiten; na een herstart weer aan.
 **Status:** wacht op jouw antwoord.
+
+**Besluit eigenaar, 28-12-2026:** het kruisje sluit de balk, het zet hem niet uit. Het vinkje blijft aan; bij de volgende start of herlaad is de balk er weer.

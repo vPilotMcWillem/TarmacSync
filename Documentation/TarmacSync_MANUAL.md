@@ -104,6 +104,12 @@ In the air you see your flight from departure to destination, with your altitude
 
 <img class="shot" style="width:91%" src="../Screenshots/TarmacSync_Taxi_Bar_Explained.png" alt="The taxi bar and the map explained, with numbers in the picture">
 
+On the line of the bar:
+
+- **A grey dot:** one taxiway becomes the next.
+- **A double yellow stripe:** a holding point before a runway.
+- **A narrow grey runway** with a white dashed line, its name below it (such as **xRWY 18C/36C**): a runway you cross.
+
 ## 5. The airport map
 
 <img class="shot" src="../Screenshots/TarmacSync_Taxi_Bar.png" alt="The taxi bar with the map open under it: from stand C8 to the holding point S4 of runway 24, with the red stripes of the holding points">

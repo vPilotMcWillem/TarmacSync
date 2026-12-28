@@ -55,6 +55,12 @@ The taxi bar shows your way from the gate to the runway, and after landing from 
 3. Taxi. The white aircraft moves along the line. **Blue** is still to go, **yellow dashed** is what you have taxied. The **yellow sign** is the taxiway you are on.
 4. Stop at your holding point, the last sign before the runway.
 
+**The marks on the line**
+
+- **Grey dot:** one taxiway becomes the next.
+- **Double yellow stripe:** a holding point before a runway.
+- **Narrow grey runway** with a white dashed line, its name below it (such as **xRWY 18C/36C**): a runway you cross.
+
 **What you can click**
 
 - **The aircraft:** the map of the airport opens under the bar. Click it again to close the map.
