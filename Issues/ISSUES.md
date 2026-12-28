@@ -33,3 +33,4 @@ Alles wat niet aan de spec voldoet of nog beslist moet worden, staat hier. Eén 
 | [S-029](S-029_ander_holding_point_balk_begint_opnieuw.md) | Taxibalk | Ander holding point tijdens het taxien: de balk begint opnieuw | NEEDS TEST: in X-Plane op de test-Mac; B24 naar 36L klopt in de proef; controle niet geslaagd in 3 van 50 ritten; eigenaar moet het nog zien |
 | [S-030](S-030_balk_toont_v4_pilot_rijdt_v3.md) | Taxibalk | De balk toont V4, TarmacPilot rijdt naar V3 | TO DO: Claude zoekt de oorzaak |
 | [S-031](S-031_keuzes_van_vorige_vlucht.md) | Andere route kiezen | Keuzes van de vorige vlucht komen terug bij hetzelfde SimBrief-plan | NEEDS TEST: getest en gecontroleerd, staat in X-Plane; na herladen te zien |
+| [S-032](S-032_baan_te_groot_in_de_balk.md) | Taxibalk | De gekruiste baan is te groot getekend | TO DO: plan voorgelegd, wacht op akkoord |
