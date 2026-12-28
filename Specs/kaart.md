@@ -19,7 +19,7 @@ Tekenen: alles wat dit onderdeel in X-Plane op het scherm zet, is getekend met O
 ### 1. De kaart openen (P1)
 - Situatie: de taxibalk staat er.
 - Actie: je klikt op het vliegtuigje.
-- Resultaat: de kaart klapt onder de balk uit, even breed (erboven als daar meer ruimte is); nog een klik sluit hem; open blijft open bij de volgende start.
+- Resultaat: de kaart klapt onder de balk uit, even breed (erboven als daar meer ruimte is); nog een klik sluit hem; bij elke start en na elk herladen is de kaart verborgen en staat alleen de taxibalk er.
 - Eisen: E1, E6
 - Status: voorlopig
 - Bron: product en code, versie 1.2.16, nagekeken 27-12-2026
@@ -75,6 +75,7 @@ Tekenen: alles wat dit onderdeel in X-Plane op het scherm zet, is getekend met O
 - E6: Boven links staat de ICAO-code, rechts [+] en [-]; zolang er geen kaart is staat er ‘Reading the airport...’ of ‘No map of this airport’. De balk inklappen sluit de kaart.
 - E7: Namen alleen van je baan, je route en de zijwegen; de taxibaan van nu donker op geel; standnummers alleen van de terminal waar je bent en pas als je ver genoeg ingezoomd bent; namen bedekken elkaar en het toestel niet.
 - E8: Zonder weerbericht van hooguit 2 uur oud blijft het weer leeg.
+- E9: De taxibalk staat aan, de kaart is verborgen: bij elke start en na elk herladen verschijnt alleen de balk. De kaart gaat pas open met een klik op het vliegtuigje. (besluit eigenaar, 28-12-2026)
 
 ## Uiterlijk
 
@@ -90,7 +91,7 @@ Tekenen: alles wat dit onderdeel in X-Plane op het scherm zet, is getekend met O
 - Tekenen: OpenGL in een venster van X-Plane zonder kader; wat vast ligt wordt één keer in meters gemaakt, per beeld alleen verschoven en gedraaid.
 - De kaart zelf wordt buiten de vluchtlus gemaakt uit apt.dat (eigen vliegveld van X-Plane plus add-on) en bewaard in `Output/TarmacSync/cache`.
 - Weer: het bericht van X-Plane, anders de bestanden in `Output/real weather`.
-- Bewaart `map_open` en `map_zoom` (bij het sluiten) in de prf.
+- Bewaart `map_zoom` (bij het sluiten) in de prf; of de kaart open was, wordt niet bewaard.
 - Fouten: een tekenfout zet de kaart uit tot hij opnieuw geopend wordt; de balk blijft.
 - Mac en Windows: hetzelfde.
 
