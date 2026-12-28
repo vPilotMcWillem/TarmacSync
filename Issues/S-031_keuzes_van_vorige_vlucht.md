@@ -1,7 +1,7 @@
 # S-031 Keuzes van de vorige vlucht komen terug
 
 **Segment:** Andere route kiezen
-**Status:** NEEDS TEST: getest en gecontroleerd, staat in X-Plane; na herladen te zien
+**Status:** IN PROGRESS: werkt nog niet bij een geladen situatie van het toestel
 **Gemeld:** 28-12-2026 door de eigenaar
 
 **Wat er gebeurt:** met hetzelfde SimBrief-plan komen baan, holding point en stand van de vorige vlucht terug (V3 van de avond ervoor).
@@ -9,3 +9,6 @@
 **Oorzaak:** de keuzes worden per SimBrief-plan bewaard; alleen een nieuw plan wist ze.
 **Akkoord:** eigenaar, 28-12-2026.
 **Plan:** bij een nieuwe vlucht de keuzes wissen. Alleen de Python-scripts herladen tijdens een vlucht laat ze staan.
+
+**Gezien in X-Plane, 28-12-2026 13:03:** niet goed. De eigenaar zette het toestel met een opgeslagen situatie van ToLiss terug op B24; holding point V2 van de vorige rit bleef staan. Zo'n situatie verplaatst het toestel zonder dat X-Plane een nieuw vliegveld meldt, en alleen op die melding wist Sync de keuzes.
+**Aanvulling op het plan:** springt het toestel op de grond ineens naar een andere plek, dan is dat ook een nieuwe vlucht.
