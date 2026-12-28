@@ -60,7 +60,7 @@ CLEARANCE_CMD = "tarmacpilot/clearance"             # TarmacPilot's own command;
 TP_PLUGIN = next((p for p in (os.path.join(os.path.dirname(HERE), *d, "PI_TarmacPilot.py") for d in ((), ("PythonPlugins",))) if os.path.isfile(p)),
                  os.path.join(os.path.dirname(HERE), "PI_TarmacPilot.py"))     # next to this folder, or in PythonPlugins
 OWN_KEYS = ("simbrief_id", "port", "host", "sim_bar", "tarmacpilot", "real_traffic", "vatsim_id", "ivao_id", "bar_opacity", "bar_geo", "bar_font",
-            "flight_bar", "fbar_opacity", "fbar_geo", "fbar_font", "bar_min", "fbar_min", "map_open", "map_zoom", "units", "sections", "callouts")
+            "flight_bar", "fbar_opacity", "fbar_geo", "fbar_font", "bar_min", "fbar_min", "map_zoom", "units", "sections", "callouts")
 
 
 # ---------------------------------------------------------------- flight plan (SimBrief OFP)
@@ -1161,6 +1161,7 @@ class PythonInterface:
         self.bar_win = None
         self.bar_taxi = None
         self.bar_shown = False
+        self.bar_closed: set[str] = set()           # "sim_bar" / "flight_bar": closed with the x, never saved
         self.in_air = False
         self.lined_up = False                       # past the holding point before the take-off (standalone.lined_up)
         self.hold_end = (None, None)                # (our route's key, where its line ends: the holding position)
@@ -1211,7 +1212,7 @@ class PythonInterface:
                     "fbar_opacity": _int(own.get("fbar_opacity"), BAR_OPACITY, 10, 100), "fbar_geo": own.get("fbar_geo", ""),
                     "fbar_font": _int(own.get("fbar_font"), BAR_FONT, BAR_FONT_MIN, BAR_FONT_MAX),
                     "bar_min": own.get("bar_min", "0") == "1", "fbar_min": own.get("fbar_min", "0") == "1",
-                    "map_open": own.get("map_open", "0") == "1", "map_zoom": _int(own.get("map_zoom"), 0, 0, int(airmap.MAX_M)),
+                    "map_open": False, "map_zoom": _int(own.get("map_zoom"), 0, 0, int(airmap.MAX_M)),
                     "units": units.use(own.get("units")), "callouts": own.get("callouts", "1") != "0",
                     "real_traffic": own.get("real_traffic", "1") != "0",        # on, as in TarmacPilot
                     "vatsim_id": own.get("vatsim_id", ""), "ivao_id": own.get("ivao_id", ""),
@@ -1219,13 +1220,6 @@ class PythonInterface:
         self.sb_seen = read_simbrief_id(self.prf_path("TarmacSync.prf"))[1]
         self.sb_cleared, self.sb_pending = self.sb_seen == "", {}
         self.follow_simbrief_id()                   # TarmacPilot's ID, while none was ever given here
-
-    def switch_all_on(self) -> None:
-        """X-Plane has just started: every check box of the settings is on and both bars are open, whatever was switched off
-        or closed before.  A box that cannot be ticked (not installed) stays as it is."""
-        boxes = ["sim_bar", "flight_bar", "real_traffic"] + ["tarmacpilot"] * os.path.isfile(TP_PLUGIN)
-        self.cfg.update(dict.fromkeys(boxes, True), bar_min=False, fbar_min=False)
-        self.save_cfg(bar_min="0", fbar_min="0", **dict.fromkeys(boxes, "1"))
 
     def save_cfg(self, **values):
         try:
@@ -1392,19 +1386,18 @@ class PythonInterface:
     def sel_path(self):
         return os.path.join(self.root, "Output", "TarmacSync", "selection.json")
 
-    def load_sel(self) -> bool:
-        """The choices of before.  True when they were saved since X-Plane started: then only the scripts were reloaded."""
+    def load_sel(self) -> None:
+        """The choices of before, kept when they were saved since X-Plane started: then only the scripts were reloaded."""
         try:
             with open(self.sel_path(), encoding="utf-8") as f:
                 data = json.load(f)
             if isinstance(data, dict) and isinstance(data.get("dep"), dict) and isinstance(data.get("arr"), dict):
                 self.sel = data
                 if self.same_run(data.get("run")):
-                    return True
+                    return
         except (OSError, ValueError):
             pass
         self.new_flight()                           # also notes this run of X-Plane, for the next reload
-        return False
 
     def run_mark(self) -> dict[str, float]:
         """This run of X-Plane: its process and how long it has been up.  A reload of the Python scripts keeps both."""
@@ -1898,8 +1891,7 @@ class PythonInterface:
         self.root = xp.getSystemPath()
         self.state.root = self.root
         self.load_cfg()
-        if not self.load_sel():
-            self.switch_all_on()
+        self.load_sel()
         for key, name in (("lat", "sim/flightmodel/position/latitude"), ("lon", "sim/flightmodel/position/longitude"),
                           ("elev", "sim/flightmodel/position/elevation"), ("gs", "sim/flightmodel/position/groundspeed"),
                           ("hdg", "sim/flightmodel/position/true_psi"), ("ias", "sim/flightmodel/position/indicated_airspeed"),
@@ -1922,11 +1914,16 @@ class PythonInterface:
         return self.Name, self.Sig, self.Desc
 
     def bar_wanted(self):
-        return bool(self.cfg.get("sim_bar", True))
+        """The taxi bar is switched on and not closed with its x."""
+        return bool(self.cfg.get("sim_bar", True)) and "sim_bar" not in self.bar_closed
+
+    def fbar_wanted(self):
+        return bool(self.cfg.get("flight_bar", False)) and "flight_bar" not in self.bar_closed
 
     def read_bar_on(self, refCon):
-        """tarmacsync/taxi_bar_on: 1 while we run with the taxi bar switched on, also minimised and in the air.  0 when
-        TarmacPilot is switched off under Connections: our bar ignores it then, so it keeps its wayfinder (CLEARANCE)."""
+        """tarmacsync/taxi_bar_on: 1 while we run with the taxi bar switched on and not closed, also
+        minimised and in the air.  0 when TarmacPilot
+        is switched off under Connections: our bar ignores it then, so it keeps its wayfinder (CLEARANCE)."""
         return 1 if self.enabled and self.bar_wanted() and self.cfg.get("tarmacpilot") else 0
 
     def bar_geo_default(self):
@@ -1985,7 +1982,6 @@ class PythonInterface:
         self.save_cfg(**{p + "_min": "1" if on else "0"})
         if p == "bar" and self.cfg.get("map_open"):         # the icon opens only the bar; the map opens with a click on the aircraft
             self.cfg["map_open"] = False
-            self.save_cfg(map_open="0")
         self.bar_place(p)
 
     def bar_controls_draw(self, p):
@@ -2021,7 +2017,8 @@ class PythonInterface:
             self.pick_was = None
         if action == "close":
             self.bar_remember(p)
-            self.settings_act("sim_bar" if p == "bar" else "flight_bar", False)
+            self.bar_closed.add("sim_bar" if p == "bar" else "flight_bar")   # the setting stays on
+            self.bar_next = self.fbar_next = 0.0                                 # hidden in the next pass of the loop
         elif action:
             self.bar_minimise(p, action == "min")
 
@@ -2058,7 +2055,7 @@ class PythonInterface:
                  lambda canvas: draw_bar_tile(canvas, warn))
 
     def fbar_draw(self, windowID, refCon):
-        if not self.cfg.get("flight_bar"):          # just closed: nothing to see until the loop hides the window
+        if not self.fbar_wanted():                  # just closed: nothing to see until the loop hides the window
             return
         win = self.fbar_win
         if win is None or not win.ready():
@@ -2177,7 +2174,7 @@ class PythonInterface:
         if now < self.fbar_next:
             return
         self.fbar_next = now + FBAR_S
-        show = bool(self.cfg.get("flight_bar", False)) and self.flight_phase   # from the holding point to touchdown
+        show = self.fbar_wanted() and self.flight_phase         # from the holding point to touchdown
         if show:
             plan = self.state.plan
             try:
@@ -2237,7 +2234,6 @@ class PythonInterface:
     def map_toggle(self):
         """Only the switch: the loop opens and closes the window (never do that inside a draw callback)."""
         self.cfg["map_open"] = not self.cfg.get("map_open")
-        self.save_cfg(map_open="1" if self.cfg["map_open"] else "0")
         try:
             xp.setFlightLoopCallbackInterval(self.loop, -1.0, 1, None)       # now, not half a second later
         except Exception:                           # noqa - then with the next loop
@@ -2549,6 +2545,7 @@ class PythonInterface:
             if value != seen.get(key):
                 seen[key] = value
                 self.cfg[key] = value != "0"
+                self.bar_closed.discard(key)        # switched there: a bar closed with its x is back
 
     def call_out(self, taxi, live):
         """Say what matters now, once per flight (TarmacSync_lib/callouts.py); silent while TarmacPilot is there."""
@@ -2604,7 +2601,7 @@ class PythonInterface:
         with self.state.lock:
             self.state.taxi = t
         self.call_out(t, live)
-        gone = self.in_air or (self.lined_up and bool(self.cfg.get("flight_bar", False)))   # never no bar at all
+        gone = self.in_air or (self.lined_up and self.fbar_wanted())            # never no bar at all
         self.bar_taxi = t if t and self.bar_wanted() and not gone else None     # the taxi bar: on the ground
         if not t and live and self.bar_wanted() and not gone:       # switched on: always there on the ground
             try:
@@ -2711,6 +2708,7 @@ class PythonInterface:
             self.save_cfg(tarmacpilot="1" if self.cfg["tarmacpilot"] else "0")
         elif name == "sim_bar":
             self.cfg["sim_bar"] = bool(value)
+            self.bar_closed.discard(name)
             self.save_cfg(sim_bar="1" if value else "0")
             self.bar_next = 0.0
         elif name == "callouts":
@@ -2735,6 +2733,7 @@ class PythonInterface:
                 self.bar_place("bar")
         elif name == "flight_bar":
             self.cfg["flight_bar"] = bool(value)
+            self.bar_closed.discard(name)
             self.save_cfg(flight_bar="1" if value else "0")
             self.fbar_next = 0.0
         elif name == "fbar_opacity":
@@ -2935,7 +2934,7 @@ class SettingsView:
         self.traffic_text = pi.traffic_text()
         self.vatsim_id, self.ivao_id = pi.cfg.get("vatsim_id", ""), pi.cfg.get("ivao_id", "")
         self.sections = dict(pi.cfg.get("sections") or {})
-        self.sim_bar = pi.bar_wanted()
+        self.sim_bar = bool(pi.cfg.get("sim_bar", True))        # the check box: a bar closed with its x stays ticked
         self.units = pi.cfg.get("units", "metric")
         self.callouts = bool(pi.cfg.get("callouts", True))
         self.bar_opacity = pi.cfg.get("bar_opacity", BAR_OPACITY)

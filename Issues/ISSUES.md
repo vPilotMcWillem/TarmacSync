@@ -23,7 +23,7 @@ Alles wat niet aan de spec voldoet of nog beslist moet worden, staat hier. Eén 
 | [S-005](S-005_webpagina_volgt_balk_niet.md) | Tablet en OBS | De webpagina volgt de balken in X-Plane niet helemaal | TO DO: plan klaar |
 | [S-006](S-006_kaart_elk_vliegveld_gelijk.md) | Kaart | Niets test dat de kaart op elk vliegveld hetzelfde is | TO DO: nieuw |
 | [S-020](S-020_testen_in_xplane.md) | nog bepalen | Instellingen, taxien, andere afrit, meldingen, lijsten | TO DO: nieuw |
-| [S-021](S-021_kruisje_zet_balk_blijvend_uit.md) | Taxibalk | Voorstel: alleen voor nu sluiten | IN PROGRESS: besluit 28-12: het kruisje sluit alleen, het vinkje blijft aan; wordt gebouwd |
+| [S-021](S-021_kruisje_zet_balk_blijvend_uit.md) | Taxibalk | Voorstel: alleen voor nu sluiten | NEEDS TEST: getest en gecontroleerd, staat in X-Plane; kruisje sluit alleen, kaart verborgen bij elke start |
 | [S-022](S-022_lijn_stopt_voor_de_stand.md) | Taxibalk | 105 tot 303 m te kort op 7 velden | TO DO: nieuw |
 | [S-023](S-023_nakijken_op_de_mac.md) | nog bepalen | Versie, routeplanner, snelheid, rand om het logo | TO DO: nieuw |
 | [S-024](S-024_volgende_release.md) | nog bepalen | Werk van 26-12 staat op develop, niet uitgebracht | TO DO: nieuw |

@@ -88,7 +88,7 @@ With TarmacPilot's TaxiBot (engines off) a small square appears right of the tax
 - **Move:** drag the bar.
 - **Resize:** drag the three yellow stripes at the bottom right.
 - **Minimise:** click the TarmacSync icon. Click it again to open the bar.
-- **Close:** click the **x**. You switch the bar on again in the settings.
+- **Close:** click the **x**. The bar stays switched on in the settings and is back after reloading the Python scripts or restarting X-Plane. To have it back at once, switch it off and on again in the settings.
 
 ### Are you on the right stand?
 

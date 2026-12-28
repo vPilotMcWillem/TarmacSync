@@ -308,7 +308,7 @@ def test_the_plan_is_back_in_the_file_in_the_same_pass_of_the_flight_loop(sim, m
     assert data["dep"] == {"gate": "Gate D7", "rwy": "36"} and data["arr"] == {"stand": "12", "rwy": "36"}
 
 
-# -- the check boxes of the settings: all on when X-Plane starts, left alone by a reload of the scripts
+# -- the check boxes of the settings: on until switched off, and then they stay off
 BOXES = ("sim_bar", "flight_bar", "real_traffic", "tarmacpilot")
 
 
@@ -323,11 +323,8 @@ def prf(sim: Sim) -> dict:
 
 
 def assert_all_on(p, sim: Sim, tarmacpilot: bool) -> None:
-    on = BOXES[:3] + (("tarmacpilot",) if tarmacpilot else ())
-    assert all(p.cfg[n] is True and prf(sim).get(n) == "1" for n in on)
-    assert p.cfg["tarmacpilot"] is tarmacpilot
+    assert all(p.cfg[n] is True for n in BOXES[:3]) and p.cfg["tarmacpilot"] is tarmacpilot
     assert not p.cfg["bar_min"] and not p.cfg["fbar_min"]
-    assert prf(sim).get("bar_min") == "0" and prf(sim).get("fbar_min") == "0"
 
 
 @pytest.fixture(params=[True, False], ids=["with TarmacPilot", "without TarmacPilot"])
@@ -339,35 +336,17 @@ def installed(request, tmp_path, monkeypatch) -> bool:
     return request.param
 
 
-def test_all_check_boxes_are_on_again_when_x_plane_starts(sim, installed: bool) -> None:
-    switch_off(sim.start())
-    p = sim.restart()
-    assert_all_on(p, sim, installed)
-    p.follow_prf()
-    p.follow_prf()
-    assert p.cfg["sim_bar"] and p.cfg["flight_bar"]
-
-
-def test_all_on_at_a_start_without_any_earlier_session_file(sim, installed: bool) -> None:
-    path = os.path.join(sim.root, "Output", "preferences", "TarmacSync.prf")
-    os.makedirs(os.path.dirname(path), exist_ok=True)
-    with open(path, "w", encoding="utf-8") as f:
-        f.write("sim_bar 0\nflight_bar 0\nreal_traffic 0\nbar_min 1\nunits imperial\n")
+def test_with_nothing_saved_every_check_box_is_on(sim, installed: bool) -> None:
     assert_all_on(sim.start(), sim, installed)
-    assert prf(sim)["units"] == "imperial"
 
 
-@pytest.mark.parametrize("first", [True, False], ids=["first session", "later session"])
-def test_reloading_the_scripts_leaves_the_check_boxes(sim, installed: bool, first: bool) -> None:
-    p = sim.start()
-    if not first:
-        p = sim.restart()
-    switch_off(p)
-    for _ in range(2):
-        sim.up += 60.0
-        p = sim.start()
-        assert not any(p.cfg[n] for n in BOXES) and p.cfg["bar_min"] and p.cfg["fbar_min"]
-        assert prf(sim)["sim_bar"] == "0" and prf(sim)["real_traffic"] == "0"
+@pytest.mark.parametrize("how", ["reload", "restart"])
+def test_a_box_switched_off_stays_off(sim, installed: bool, how: str) -> None:
+    switch_off(sim.start())
+    sim.up += 60.0
+    p = sim.start() if how == "reload" else sim.restart()
+    assert not any(p.cfg[n] for n in BOXES) and p.cfg["bar_min"] and p.cfg["fbar_min"]
+    assert prf(sim)["sim_bar"] == "0" and prf(sim)["real_traffic"] == "0"
 
 
 def test_the_switch_in_the_settings_file_still_works_after_the_start(sim) -> None:

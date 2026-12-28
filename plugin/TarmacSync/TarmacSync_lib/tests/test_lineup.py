@@ -114,3 +114,14 @@ def test_one_address_for_both_bars():
 def test_the_settings_show_that_one_address(tmp_path, monkeypatch):
     p = W.bar_plugin(tmp_path, monkeypatch)
     assert TS.SettingsView(p).obs_urls == (("Bar", "http://127.0.0.1:8737/bar"),)
+
+
+def test_flight_bar_closed_with_its_x_keeps_the_taxi_bar_when_lined_up(tmp_path, monkeypatch):
+    """Never no bar at all: a flight bar that is switched on but closed does not take the taxi bar's place."""
+    p, _ = field(tmp_path, monkeypatch)
+    p.cfg["flight_bar"] = True
+    p.lined_up = True
+    p.bar_closed.add("flight_bar")
+    p.bar_next = 0.0
+    p.bar_tick(O.GATE)
+    assert p.bar_taxi is not None

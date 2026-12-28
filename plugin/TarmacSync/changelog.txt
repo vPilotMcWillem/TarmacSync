@@ -1,7 +1,8 @@
 next version
+- The airport map is hidden at every start, also after reloading the Python scripts: only the taxi bar shows until you click the aircraft
+- The x on the taxi bar or flight bar only closes that bar, it no longer switches it off: it is back after reloading the Python scripts or restarting X-Plane, or at once when you switch it off and on in the settings
 - Taxi bar, also in the browser: where one taxiway becomes the next is now a grey dot, no longer a grey stripe that looked like a holding point
 - The lists for stand and runway open from the middle of their bar and stay within its width. On a narrow bar the stands get fewer columns and the wind is written shorter (H = headwind, T = tailwind, X = crosswind). The other lists stay within the bar too, unless it is very small
-- When X-Plane starts, all check boxes in the settings are on again, also a bar that was switched off or closed, and both bars are open. Reloading the Python scripts keeps your choices
 - A new flight starts clean: the runway, holding point, taxiway, exit and stand of the last flight do not come back, also with the same SimBrief plan. Reloading the Python scripts keeps them
 - Taxi bar: a crossed runway is a narrow runway at its real place, its name below it; the holding point stripe stands at its own place and the aircraft stays before it until it is there
 - The lists for stand and runway are as transparent as their own bar

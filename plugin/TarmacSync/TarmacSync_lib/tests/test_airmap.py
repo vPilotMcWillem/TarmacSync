@@ -189,9 +189,28 @@ def test_a_click_on_the_aircraft_unfolds_the_map_and_another_click_closes_it(tmp
     assert x.wins[7] == (400, 1041, 1488, 497) and x.wins[1] == (400, 1157, 1488, 1041)
     ready(p)
     assert p.map_win.data["icao"] == "TEST"
-    assert "map_open 1" in open(p.prf_path("TarmacSync.prf")).read()
     click()
-    assert p.map_win is None and 7 not in x.wins and "map_open 0" in open(p.prf_path("TarmacSync.prf")).read()
+    assert p.map_win is None and 7 not in x.wins
+
+
+def test_every_start_has_the_map_hidden_whatever_the_prf_holds(tmp_path, monkeypatch):
+    p, x, frame, click = rig(tmp_path, monkeypatch)
+    prf = p.prf_path("TarmacSync.prf")
+    TS.write_prefs(prf, {"map_open": "1"})                           # left by an older version
+
+    def start():
+        new = TS.PythonInterface()
+        new.root = p.root
+        new.load_cfg()
+        return new.cfg["map_open"]
+
+    assert start() is False
+    p.load_cfg()
+    p.map_tick()
+    assert p.map_win is None
+    click()
+    assert p.map_win is not None
+    assert start() is False                                          # a reload with the map open
 
 
 def test_the_icon_opens_only_the_bar_and_the_aircraft_the_map(tmp_path, monkeypatch) -> None:
@@ -216,7 +235,6 @@ def test_the_icon_opens_only_the_bar_and_the_aircraft_the_map(tmp_path, monkeypa
         assert p.cfg["bar_min"] and p.map_win is None and 7 not in x.wins
         press(icon())                                                # the icon again: the bar, not the map
         assert not p.cfg["bar_min"] and p.map_win is None and 7 not in x.wins
-        assert "map_open 0" in open(p.prf_path("TarmacSync.prf")).read()
 
 
 def test_the_map_hangs_on_the_bar_and_closes_with_it(tmp_path, monkeypatch):

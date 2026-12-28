@@ -9,6 +9,8 @@ import time
 import types
 import urllib.request
 
+from pathlib import Path
+
 import pytest
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -532,7 +534,7 @@ def test_both_bars_are_on_at_the_first_start(tmp_path):
 BARS = [("bar", "sim_bar", (1399, 157, 2487, 41)), ("fbar", "flight_bar", (1045, 1096, 1629, 1042))]
 
 
-def test_bar_x_closes_and_stays_closed(tmp_path, monkeypatch):
+def test_bar_x_closes_the_bar_and_leaves_it_switched_on(tmp_path, monkeypatch):
     for which, switch, geo in BARS:
         folder = tmp_path / which
         folder.mkdir()
@@ -545,9 +547,44 @@ def test_bar_x_closes_and_stays_closed(tmp_path, monkeypatch):
         assert p.cfg[switch] is True                                     # released elsewhere: nothing happens
         frame(at("close"), True)
         frame(at("close"), False)
-        assert p.cfg[switch] is False and frame((0, 0), False) == []
+        name = "taxi" if which == "bar" else "flight"
+        prf = Path(p.prf_path("TarmacSync.prf"))
+        assert p.cfg[switch] is True and frame((0, 0), False) == [], name  # switched on, not drawn
+        assert switch in p.bar_closed and (not prf.exists() or switch + " 0" not in prf.read_text())
+        assert (p.bar_wanted() if which == "bar" else p.fbar_wanted()) is False
         p.load_cfg()
-        assert p.cfg[switch] is False and p.cfg[which + "_geo"] in ("", "%d %d %d %d" % geo)
+        assert p.cfg[switch] is True and p.cfg[which + "_geo"] in ("", "%d %d %d %d" % geo)
+
+
+@pytest.mark.parametrize("which, switch, geo", BARS)
+@pytest.mark.parametrize("by", ["the settings window", "the file, as TarmacPilot does", "the next start"])
+def test_a_closed_bar_comes_back(tmp_path, monkeypatch, which, switch, geo, by):
+    p, _, frame, at = bar_rig(tmp_path, monkeypatch, which, geo)
+    p.follow_prf()
+    frame(at("close"), True)
+    frame(at("close"), False)
+    assert frame((0, 0), False) == []
+    if by == "the next start":
+        root, p = p.root, TS.PythonInterface()                             # a new instance, as after a reload
+        p.root = root
+        p.load_cfg()
+    for value in (False, True) if by == "the settings window" else ():
+        p.settings_act(switch, value)
+    for value in ("0", "1") if by.startswith("the file") else ():
+        TS.write_prefs(p.prf_path("TarmacSync.prf"), {switch: value})
+        p.follow_prf()
+    assert p.cfg[switch] is True and switch not in p.bar_closed
+
+
+def test_taxi_bar_on_reads_0_while_the_taxi_bar_is_closed(tmp_path, monkeypatch):
+    p, _, frame, at = bar_rig(tmp_path, monkeypatch, "bar", BARS[0][2])
+    p.enabled, p.cfg["tarmacpilot"] = True, True
+    assert p.read_bar_on(None) == 1
+    frame(at("close"), True)
+    frame(at("close"), False)
+    assert p.read_bar_on(None) == 0 and TS.SettingsView(p).sim_bar is True       # the check box stays ticked
+    p.settings_act("sim_bar", True)
+    assert p.read_bar_on(None) == 1
 
 
 def test_bar_minimise_move_and_open_keeps_the_size(tmp_path, monkeypatch):
@@ -1272,3 +1309,26 @@ def test_only_our_own_line_moves_the_stripes_of_the_holding_point_to_its_end(tmp
     assert [h[0] for h in holds] == ["A1"] and chosen == "A1"
     assert p.map_holds(dict(t, source="tarmacpilot"), "TEST", "36") == (holds, "")      # its line runs on to the runway
     assert p.map_holds(dict(t, kind="arrival"), "TEST", "36") == ((), "")
+
+
+@pytest.mark.parametrize("which, switch, geo", BARS)
+def test_a_bar_without_a_window_is_not_saved_as_switched_off(tmp_path, monkeypatch, which, switch, geo):
+    p = plugin(tmp_path)
+
+    def no_window():
+        raise RuntimeError("no window")
+
+    p.save_cfg(**{switch: "1"})
+    p.follow_prf()
+    monkeypatch.setattr(p, which + "_make", no_window)
+    monkeypatch.setattr(TS.PythonInterface, "flight_phase", property(lambda self: True))
+    if which == "fbar":
+        p.fbar_next = 0.0
+        p.fbar_tick(None)
+    else:
+        monkeypatch.setattr(p, "waiting_bar", lambda live: {"waiting": "x", "icao": "", "stand": ""})
+        monkeypatch.setattr(p, "taxi_now", lambda live, local_s: None)
+        p.bar_next = 0.0
+        p.bar_tick({"lat": 52.0, "lon": 4.0, "gs_kt": 0, "on_ground": True, "t": 0})
+    assert p.cfg[switch] is False
+    assert TS.read_prefs(p.prf_path("TarmacSync.prf"), (switch,))[switch] == "1"
