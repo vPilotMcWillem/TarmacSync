@@ -14,3 +14,4 @@ Bron voor de specs. Het laatste besluit geldt.
 | 28-12-2026 | Taxihandling | Hoofdeis: als piloot de hele taxihandling volledig kunnen managen, zodat de taxiprocedure met de minste ingrepen vlot en efficiënt verloopt als in de real world. |
 | 28-12-2026 | Andere route kiezen | Een nieuwe vlucht begint schoon, ook met hetzelfde SimBrief-plan; keuzes van de vorige vlucht komen niet terug. |
 | 28-12-2026 | Taxibalk | Het uiterlijk van de taxibalk, met xRWY voor een gekruiste baan, is goedgekeurd in X-Plane (S-028). |
+| 28-12-2026 | Taxibalk | Een gekruiste baan staat in verhouding in de balk, met de gele streep op zijn echte plek (S-032). |

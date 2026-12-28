@@ -91,6 +91,7 @@ Tekenen: alles wat dit onderdeel in X-Plane op het scherm zet, is getekend met O
 - E10: Bij de eerste start staat de balk aan, bovenaan in het midden, 36 pixels van de rand, half zo breed als het scherm; valt hij buiten het scherm of verandert de schermmaat, dan komt hij weer op zijn plek.
 - E11: Kies je tijdens het taxiën een ander holding point, dan gaat de voortgang van het vliegtuigje in de balk gewoon verder; de balk begint niet opnieuw (eigenaar, 27-12-2026).
 - E12: De piloot kan de hele taxihandling volledig managen, zodat de taxiprocedure met de minste ingrepen vlot en efficiënt verloopt als in de real world (eigenaar, 28-12-2026). Hoofdeis: de andere eisen voor het taxiën dienen deze.
+- E13: Een gekruiste baan staat in de balk op zijn echte plek en in verhouding, met de gele streep van het holding point op zijn echte plek ervoor. Sta je voor het holding point, dan staat het vliegtuigje ook in de balk ervoor (eigenaar, 28-12-2026, S-032).
 
 ## Uiterlijk
 

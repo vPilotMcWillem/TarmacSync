@@ -1,7 +1,7 @@
 # S-032 De gekruiste baan is te groot getekend in de taxibalk
 
 - **Product en segment:** TarmacSync, Taxibalk
-- **Status:** plan voorgelegd, wacht op akkoord
+- **Status:** opdracht van de eigenaar 28-12-2026, in aanbouw; eerst een voorbeeld
 - **Gemeld door:** de eigenaar, tijdens het taxiën op EHAM, 28-12-2026
 
 **Wat er gebeurt:** het bord "xRWY 18C/36C" is in verhouding veel breder dan de baan. Het toestel stond 12 m voor het holding point, maar het vliegtuigje stond in de balk al voorbij de gele streep, bij het bord.
