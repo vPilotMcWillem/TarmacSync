@@ -60,7 +60,7 @@ Tekenen: alles wat dit onderdeel in X-Plane op het scherm zet, is getekend met O
 ### 5. De balk op je scherm (P3)
 - Situatie: de balk staat in de weg of is te klein.
 - Actie: je versleept hem, maakt hem groter, klapt hem in of sluit hem.
-- Resultaat: versleep je hem, dan gaat hij mee; de gele strepen rechtsonder vergroten hem (minstens 100 pixels breed), het pictogram maakt er een vierkantje van 60 pixels van, het kruisje zet hem uit; plek, maat en ingeklapt blijven bewaard.
+- Resultaat: versleep je hem, dan gaat hij mee; de gele strepen rechtsonder vergroten hem (minstens 100 pixels breed), het pictogram maakt er een vierkantje van 60 pixels van, het kruisje sluit hem (het vinkje blijft aan); plek, maat en ingeklapt blijven bewaard.
 - Eisen: E5, E10
 - Status: voorlopig
 - Bron: product en code, versie 1.2.16, nagekeken 27-12-2026
