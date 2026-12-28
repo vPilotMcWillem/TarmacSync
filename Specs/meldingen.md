@@ -49,7 +49,7 @@ Tekenen: alles wat dit onderdeel in X-Plane op het scherm zet, is getekend met O
 ## Eisen
 
 - E1: Elke melding klinkt één keer per vlucht.
-- E2: TarmacSync vertelt wat van TarmacSync is: route klaar, holding point nadert, aankomstbaan en stand. TarmacPilot vertelt wat van TarmacPilot is: rijden, stoppen, CLEARANCE, TaxiBot, parkeerrem en wie de controle heeft. Elke melding hoor je één keer, en ze praten nooit door elkaar. (eigenaar, 28-12-2026)
+- E2: TarmacSync vertelt wat van TarmacSync is: route klaar, bochten en taxibaannamen, holding point nadert, aankomstbaan en stand. TarmacPilot vertelt wat van TarmacPilot is: rijden, stoppen, CLEARANCE, TaxiBot, parkeerrem en wie de controle heeft. Elke melding hoor je één keer, en ze praten nooit door elkaar. (eigenaar, 28-12-2026)
 - E3: De meldingen zijn uit te zetten.
 - E4: De vaste stem van Tarmac is Collin_Speak, op Mac en Windows, voor elke gebruiker ter wereld gelijk. Hij leest de tekst live voor, zonder internet, en zit in het pakket van dit product. Er wordt nooit een stem van de computer gebruikt; kan Collin niet starten, dan blijft het stil en staat de reden in het log. (eigenaar, 28-12-2026)
 
