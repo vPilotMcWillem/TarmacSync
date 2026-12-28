@@ -448,6 +448,7 @@ def test_the_process_ends_by_itself_when_the_pipe_closes(tmp_path, monkeypatch):
 
 def test_the_saved_plan_and_the_airports_go_to_the_worker_at_once(tmp_path, monkeypatch, capsys):
     monkeypatch.setattr(ownroute.netcache, "python_exe", lambda root: sys.executable)
+    monkeypatch.setitem(ownroute.findpython._found, str(tmp_path), sys.executable)    # on a Mac: already looked for, no search thread
     p = plugin(tmp_path, monkeypatch)
     p.airports.clear()
     threads = []

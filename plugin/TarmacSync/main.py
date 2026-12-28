@@ -567,6 +567,7 @@ def bar_mouse(gl, wid, grab, tile=False, hits=()):
 
 # -- the list of other taxiways: opens at a taxiway of the taxi bar
 PICK_SCALE, PICK_ROW, PICK_PAD = 1.25, 26, 8
+PICK_SMALL = 0.8                     # smaller letters than this: a list at a taxiway rather keeps its width, beside a tiny bar
 PICK_DIM = (0.40, 0.45, 0.52, 1.0)   # a runway with tailwind: greyed out, but it can be chosen
 PICK_TEXT_S, PICK_WAIT_S = 4.0, 30.0                         # a message stays this long; no answer after this long
 
@@ -591,15 +592,30 @@ def pick_head(pick):
     return str(pick.get("title") or "Instead of %s:" % pick["name"])      # "title": a holding point or an exit list
 
 
+def pick_layout(pick):
+    """The words of a list of rows, in the room its bar gives (choices.row_layout); without a bar as wide as they are."""
+    return choices.row_layout(pick_head(pick), pick_rows(pick), pick.get("room", math.inf), PICK_SCALE, PICK_PAD)
+
+
 def pick_geo(pick, bar, hit, bounds):
-    """Where the list goes (left, top, right, bottom): at its taxiway, below the bar, or above it when there is no room."""
-    rows, stands = pick_rows(pick), pick.get("grid")
-    longest = max([len(pick_head(pick))] + [len(name) + len(extra) + len(cross) + 6 for name, extra, cross in rows])
-    w = int(pick.get("width") or longest * 7 * PICK_SCALE + 2 * PICK_PAD + 12)       # measured when it was drawn
-    h = int(PICK_ROW * (1 + len(rows)) + 2 * PICK_PAD)
-    if stands:
-        w, h = stands.size(PICK_ROW, PICK_PAD)
-    left = int(bar[0] + (hit[0] + hit[2]) / 2.0 - w / 2.0)
+    """Where the list goes (left, top, right, bottom), below the bar, or above it when there is no room: the runways and
+    stands from the middle of the bar outward and never wider than it, the others at their taxiway, within the bar as long
+    as their letters stay readable.  Notes in the list the room it has, so its first picture is already right."""
+    pick["room"] = room = bar[2] - bar[0]
+    own = pick.get("box") in (RUNWAY, STAND)
+    if pick.get("grid"):
+        pick["grid"] = choices.fit(pick["grid"], pick["title"], room, PICK_PAD)
+        w, h = pick["grid"].size(PICK_ROW, PICK_PAD)
+    else:
+        layout = pick_layout(pick)
+        if not own and layout.scale < PICK_SMALL:
+            pick["room"] = math.inf
+            layout = pick_layout(pick)
+        w, h = layout.width, int(PICK_ROW * (len(layout.head) + len(layout.rows)) + 2 * PICK_PAD)
+    if own or w > room:
+        left = bar[0] + (room - w) // 2
+    else:
+        left = max(bar[0], min(int(bar[0] + (hit[0] + hit[2]) / 2.0 - w / 2.0), bar[2] - w))
     top = bar[3] - 4 if bar[3] - 4 - h >= bounds[3] else bar[1] + 4 + h
     return bar_on_screen((left, top, left + w, top - h), bounds)
 
@@ -610,7 +626,7 @@ def pick_row_at(pick, mouse, geo):
         return None
     if pick.get("grid"):
         return choices.cell_at(pick["grid"], pick["scroll"], mouse[0] - geo[0], geo[1] - mouse[1], PICK_ROW, PICK_PAD)
-    row = int((geo[1] - mouse[1] - PICK_PAD) // PICK_ROW) - 1
+    row = int((geo[1] - mouse[1] - PICK_PAD) // PICK_ROW) - len(pick_layout(pick).head)
     return row if 0 <= row < len(pick_rows(pick)) else None
 
 
@@ -625,24 +641,21 @@ def draw_pick(gl, pick, over, opacity=BAR_OPACITY):
     def text(x, y, txt, col):
         gl.set_cursor_screen_pos((x, y))
         gl.text_colored(txt, *col)
-    gl.set_window_font_scale(PICK_SCALE)
+    layout = pick_layout(pick)
+    gl.set_window_font_scale(layout.scale)
     x, y = wx + PICK_PAD + 4, wy + PICK_PAD + 4
-    wide = lambda txt: gl.calc_text_size(txt)[0] if txt else 0.0
-    rows, gap = pick_rows(pick), wide("   ")
-    x2 = x + max([wide(r[0]) for r in rows] or [0.0]) + gap          # columns: taxiway | how much longer | crosses
-    x3 = x2 + max([wide(r[1]) for r in rows] or [0.0]) + gap
-    end = max([x + wide(pick_head(pick)), x3 - gap if rows else x] + [x3 + wide(r[2]) for r in rows if r[2]])
-    pick["width"] = int(end - wx + PICK_PAD + 6)
-    text(x, y, pick_head(pick), BAR_GREY)
-    for i, (name, extra, cross) in enumerate(rows):
+    for line in layout.head:
+        text(x, y, line, BAR_GREY)
         y += PICK_ROW
+    for i, ((name, extra, cross), (_name, short, other)) in enumerate(zip(pick_rows(pick), layout.rows)):    # columns: taxiway | how much longer | crosses
         if i == over:
             dl.add_rect_filled(wx + 4, y - 4, wx + w - 4, y - 4 + PICK_ROW, c(*BAR_SLATE), 5.0)
         dim, head = extra.startswith("tailwind"), extra.startswith("headwind")
         text(x, y, name, BAR_YELLOW if name == pick.get("now") else PICK_DIM if dim else BAR_INK)
-        text(x2, y, extra, PICK_DIM if dim else BAR_INK if head else BAR_GREY)
+        text(x + layout.x2, y, short, PICK_DIM if dim else BAR_INK if head else BAR_GREY)
         if cross:
-            text(x3, y, cross, PICK_DIM if dim else BAR_GREY if cross.startswith("crosswind") else BAR_YELLOW)
+            text(x + layout.x3, y, other, PICK_DIM if dim else BAR_GREY if cross.startswith("crosswind") else BAR_YELLOW)
+        y += PICK_ROW
     gl.set_window_font_scale(1.0)
 
 
@@ -1198,6 +1211,13 @@ class PythonInterface:
         self.sb_cleared, self.sb_pending = self.sb_seen == "", {}
         self.follow_simbrief_id()                   # TarmacPilot's ID, while none was ever given here
 
+    def switch_all_on(self) -> None:
+        """X-Plane has just started: every check box of the settings is on and both bars are open, whatever was switched off
+        or closed before.  A box that cannot be ticked (not installed) stays as it is."""
+        boxes = ["sim_bar", "flight_bar", "real_traffic"] + ["tarmacpilot"] * os.path.isfile(TP_PLUGIN)
+        self.cfg.update(dict.fromkeys(boxes, True), bar_min=False, fbar_min=False)
+        self.save_cfg(bar_min="0", fbar_min="0", **dict.fromkeys(boxes, "1"))
+
     def save_cfg(self, **values):
         try:
             write_prefs(self.prf_path("TarmacSync.prf"), values)
@@ -1363,16 +1383,19 @@ class PythonInterface:
     def sel_path(self):
         return os.path.join(self.root, "Output", "TarmacSync", "selection.json")
 
-    def load_sel(self):
+    def load_sel(self) -> bool:
+        """The choices of before.  True when they were saved since X-Plane started: then only the scripts were reloaded."""
         try:
             with open(self.sel_path(), encoding="utf-8") as f:
                 data = json.load(f)
             if isinstance(data, dict) and isinstance(data.get("dep"), dict) and isinstance(data.get("arr"), dict):
                 self.sel = data
-                if not self.same_run(data.get("run")):
-                    self.new_flight()
+                if self.same_run(data.get("run")):
+                    return True
         except (OSError, ValueError):
             pass
+        self.new_flight()                           # also notes this run of X-Plane, for the next reload
+        return False
 
     def run_mark(self) -> dict[str, float]:
         """This run of X-Plane: its process and how long it has been up.  A reload of the Python scripts keeps both."""
@@ -1866,7 +1889,8 @@ class PythonInterface:
         self.root = xp.getSystemPath()
         self.state.root = self.root
         self.load_cfg()
-        self.load_sel()
+        if not self.load_sel():
+            self.switch_all_on()
         for key, name in (("lat", "sim/flightmodel/position/latitude"), ("lon", "sim/flightmodel/position/longitude"),
                           ("elev", "sim/flightmodel/position/elevation"), ("gs", "sim/flightmodel/position/groundspeed"),
                           ("hdg", "sim/flightmodel/position/true_psi"), ("ias", "sim/flightmodel/position/indicated_airspeed"),
@@ -2433,7 +2457,6 @@ class PythonInterface:
             if pick["state"] in ("ask", "busy"):
                 got = self.own.answer(pick["n"]) if pick.get("own") else read_answer(self.root, pick["n"])
                 if got and got.get("state") != pick["state"]:
-                    pick.pop("width", None)
                     pick.update(state=got.get("state"), text=got.get("text") or "", options=got.get("options") or [], since=now,
                                 title=got.get("title"), hold=bool(got.get("hold")), exit=bool(got.get("exit")))
                     if self.map_options[0] != pick["route"]:
@@ -2478,8 +2501,8 @@ class PythonInterface:
 
     def pick_draw(self, windowID, refCon):
         pick, win = self.pick, self.pick_win
-        if not pick or pick["state"] == "busy" or win is None or not win.ready():
-            return
+        if not pick or pick["state"] == "busy" or "room" not in pick or win is None or not win.ready():
+            return                                  # not yet at its place: the window is still that of the list before
         try:
             geo = tuple(xp.getWindowGeometry(windowID))
             over = pick_row_at(pick, xp.getMouseLocationGlobal(), geo) if win.is_window_hovered() else None
@@ -2488,13 +2511,12 @@ class PythonInterface:
             if stands:
                 pick["scroll"], win.scrolled = stands.first(pick["scroll"] - 2 * win.scrolled), 0
                 win.show(geo, (stands, pick["title"], pick["now"], pick["scroll"], over, opacity),
-                         lambda canvas: choices.draw_grid(canvas, stands, pick["title"], pick["now"], pick["scroll"], over, PICK_SCALE, PICK_ROW, PICK_PAD, opacity))
+                         lambda canvas: choices.draw_grid(canvas, stands, pick["title"], pick["now"], pick["scroll"], over, stands.scale, PICK_ROW, PICK_PAD, opacity))
             else:
                 win.show(geo, (pick_head(pick), pick_rows(pick), pick.get("now"), over, opacity), lambda canvas: draw_pick(canvas, pick, over, opacity))
             clicked, win.clicked = win.clicked, False
             if over is not None and clicked:
                 name = stands.names[over] if stands else pick_rows(pick)[over][0]
-                pick.pop("width", None)
                 self.pick_choose(name)
         except Exception as exc:                    # noqa - never break X-Plane over a list
             win.failed(exc)

@@ -55,6 +55,7 @@ Tekenen: alles wat dit onderdeel in X-Plane op het scherm zet, is getekend met O
 - E5: Standaard aan: beide balken en Real traffic; dekking 92% (10 tot 100), tekst 130% (50 tot 200), Metric. Reset zet een balk op zijn eerste plek en maat.
 - E6: SimBrief Pilot ID alleen cijfers (hooguit 9), met ‘saved’, ‘from TarmacPilot’ of ‘not set’; Fetch met het plan of ‘none’ en een statusregel. Vliegvelden typ je alleen zonder plan; VATSIM en IVAO pilot ID alleen met Real traffic aan.
 - E7: Je SimBrief-ID geldt voor TarmacPilot en TarmacSync samen: invullen, veranderen of wissen in de ene geldt meteen in de andere. Met maar een van de twee werkt het gewoon.
+- E8: Bij elke start van X-Plane staan alle vinkjes aan en zijn beide balken open, ook als ze eerder uit stonden. Na het herladen van de scripts blijven de keuzes staan. (besluit eigenaar, 28-12-2026)
 
 ## Uiterlijk
 

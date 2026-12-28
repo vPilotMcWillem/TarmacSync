@@ -185,3 +185,144 @@ def test_with_tarmacpilots_route_the_signs_are_not_to_click(tmp_path, monkeypatc
     t = p.taxi_now(O.GATE, None)
     assert t["source"] == "tarmacpilot" and [h[4] for h in TS.draw_taxi_bar(T.FakeImgui(), t, 0)] == [TS.PLANE]
     assert os.path.exists(os.path.join(p.root, TS.TAXI_FILE))
+
+
+# -- the lists keep to their own bar: centred on it, never wider, nothing cut off
+NARROW = (100, 400, 733, 1400)
+SCREEN = (0, 1440, 2560, 0)
+WINDY = [{"name": "%02d%s" % (n, side), "middle": "%s %d kt" % ("headwind" if n < 18 else "tailwind", n), "end": "crosswind 12 kt"}
+         for n in (6, 18, 24) for side in ("L", "C", "R", "")]
+TITLE = "RWY EHAM - wind 060/12G25:"
+
+
+def bars(wide: int) -> list[tuple[int, int, int, int]]:
+    """A bar of this width at the left edge, in the middle and at the right edge of the screen."""
+    return [(left, 700, left + wide, 645) for left in (0, 900, 2560 - wide)]
+
+
+class Drawn(TS.barcanvas.Canvas):
+    """The real canvas, noting where every word stands."""
+
+    def __init__(self, geo: tuple) -> None:
+        super().__init__(geo[2] - geo[0], geo[1] - geo[3])
+        self.words: list[tuple[str, float, float, float, float]] = []
+
+    def text_colored(self, words, *colour):
+        (x, y), (w, h) = self._cursor, self.calc_text_size(words)
+        self.words.append((words, x, y, w, h))
+        super().text_colored(words, *colour)
+
+    def inside(self) -> None:
+        for words, x, y, w, h in self.words:
+            assert x >= 0 and y >= 0 and x + w <= self.w + 1 and y + h <= self.h, (words, x, w, self.w)
+            assert h >= TS.barcanvas.LINE_H * 0.6, words                       # still readable
+        for a in self.words:
+            for b in self.words:
+                assert a is b or a[2] != b[2] or a[1] + a[3] <= b[1] + 1 or b[1] + b[3] <= a[1] + 1, (a, b)
+
+
+def keeps_to(geo: tuple, bar: tuple) -> None:
+    assert bar[0] <= geo[0] < geo[2] <= bar[2], (geo, bar)
+    assert abs((geo[0] + geo[2]) - (bar[0] + bar[2])) <= 1, (geo, bar)         # from the middle of the bar outward
+    assert geo[1] == bar[3] - 4 or geo[3] == bar[1] + 4                        # below the bar, or above it
+
+
+def at_row(geo: tuple, row: int, head: int) -> tuple[float, float]:
+    return (geo[0] + geo[2]) / 2.0, geo[1] - TS.PICK_PAD - (head + row + 0.5) * TS.PICK_ROW
+
+
+@pytest.mark.parametrize("wide", NARROW)
+@pytest.mark.parametrize("options", [WINDY[:1], WINDY, [{"name": "09"}]])
+def test_the_runway_list_is_centred_under_its_bar_and_stays_within(wide: int, options: list) -> None:
+    for bar in bars(wide):
+        pick = {"state": "list", "box": TS.RUNWAY, "name": "", "title": TITLE, "options": options, "now": ""}
+        geo = TS.pick_geo(pick, bar, (0, 0, 20, 20, TS.RUNWAY), SCREEN)
+        keeps_to(geo, bar)
+        canvas = Drawn(geo)
+        TS.draw_pick(canvas, pick, None)
+        canvas.inside()
+        written = " ".join(w[0] for w in canvas.words)
+        assert all(part in written for part in TITLE.split()) and all(o["name"] in written for o in options)
+        head = len({w[2] for w in canvas.words}) - len(options)
+        for number in (0, len(options) - 1):
+            assert TS.pick_row_at(pick, at_row(geo, number, head), geo) == number
+            assert any(w[0] == options[number]["name"] and w[2] // TS.PICK_ROW == head + number for w in canvas.words)
+        assert TS.pick_geo(pick, bar, (0, 0, 20, 20, TS.RUNWAY), SCREEN) == geo      # the next tick: no jump
+
+
+def test_a_narrow_list_still_tells_head_tail_and_crosswind_apart() -> None:
+    pick = {"state": "list", "box": TS.RUNWAY, "name": "", "title": TITLE, "options": [WINDY[0], WINDY[-1]], "now": ""}
+    canvas = Drawn(TS.pick_geo(pick, bars(100)[1], (0, 0, 20, 20, TS.RUNWAY), SCREEN))
+    TS.draw_pick(canvas, pick, None)
+    assert {"H6", "T24", "X12"} <= {w[0] for w in canvas.words}
+    pick.pop("room")
+    wide = Drawn(TS.pick_geo(pick, bars(1400)[1], (0, 0, 20, 20, TS.RUNWAY), SCREEN))
+    TS.draw_pick(wide, pick, None)
+    assert {"headwind 6 kt", "tailwind 24 kt", "crosswind 12 kt", TITLE} <= {w[0] for w in wide.words}
+
+
+@pytest.mark.parametrize("wide", NARROW)
+@pytest.mark.parametrize("names", [["C%d" % i for i in range(1, 6)], ["A%d" % i for i in range(1, 231)],
+                                   ["7", "Cargo 7", "International Ramp 7"]])
+@pytest.mark.parametrize("title", ["Stand EHAM for C172:", "Stand ENGM - too small for B77W:"])
+def test_the_stands_are_centred_under_their_bar_and_stay_within(wide: int, names: list[str], title: str) -> None:
+    for bar in bars(wide):
+        natural = choices.grid({"stands": [{"name": n} for n in names]}, TS.PICK_SCALE, 14)
+        pick = {"state": "list", "box": TS.STAND, "name": "", "title": title, "options": [], "now": "", "grid": natural}
+        geo = TS.pick_geo(pick, bar, (0, 0, 20, 20, TS.STAND), SCREEN)
+        keeps_to(geo, bar)
+        g, shown = pick["grid"], []
+        assert g.columns <= natural.columns and g.names == natural.names
+        for scroll in (0, g.first(len(names))):
+            canvas = Drawn(geo)
+            choices.draw_grid(canvas, g, title, "", scroll, None, g.scale, TS.PICK_ROW, TS.PICK_PAD)
+            canvas.inside()
+            assert all(part in " ".join(w[0] for w in canvas.words) for part in title.split())
+            for label, x, y, w, h in canvas.words[g.head:]:
+                number = TS.pick_row_at(dict(pick, scroll=scroll), (geo[0] + x + w / 2.0, geo[1] - y - h / 2.0), geo)
+                assert g.labels[number] == label
+                shown.append(number)
+        assert min(shown) == 0 and max(shown) == len(names) - 1                  # first and last can be clicked
+    if wide >= 1400:
+        assert g.columns == natural.columns and g.scale == TS.PICK_SCALE
+
+
+@pytest.mark.parametrize("wide", NARROW)
+def test_a_list_at_a_taxiway_stays_at_it_but_not_beside_the_bar(wide: int) -> None:
+    for bar in bars(wide):
+        for x in (0, wide - 20):
+            pick = {"state": "list", "box": 300.0, "name": "A", "options": [{"name": "B", "extra": 200, "crosses": ["09/27", "18/36"]}]}
+            geo = TS.pick_geo(pick, bar, (x, 0, x + 20, 20, 1), SCREEN)
+            if wide > 100:                  # on the smallest bar rather readable than inside
+                assert bar[0] <= geo[0] < geo[2] <= bar[2]
+            canvas = Drawn(geo)
+            TS.draw_pick(canvas, pick, None)
+            canvas.inside()
+    bar = bars(1400)[1]
+    geo = TS.pick_geo(pick, bar, (600, 0, 620, 20, 1), SCREEN)
+    assert abs((geo[0] + geo[2]) / 2.0 - (bar[0] + 610)) <= 1
+
+
+@pytest.mark.parametrize("font", [100, 200])
+def test_the_first_picture_of_a_list_is_already_in_its_place(tmp_path, monkeypatch, font: int) -> None:
+    """Nothing is drawn before the list has its place, and drawing it moves nothing."""
+    p = O.plugin(tmp_path, monkeypatch)
+    p.cfg["bar_font"] = font
+    pick = open_list(p, O.taxi(p, O.GATE), TS.STAND, monkeypatch)
+    x, shown = TS.xp, []
+    p.pick_win = type("W", (), {"windowID": 1, "ready": lambda s: True, "show": lambda s, *a: shown.append(a[0]), "scrolled": 0,
+                                "clicked": False, "is_window_hovered": lambda s: False, "failed": lambda s, e: pytest.fail(repr(e))})()
+    p.pick_draw(1, None)
+    assert shown == []                                                          # not at the place of another list
+    p.bar_win, p.bar_shown, p.pick_shown = p.pick_win, True, True
+    bar = x.geo
+    monkeypatch.setattr(p, "bar_win", type("B", (), {"windowID": 2})())
+    x.getWindowGeometry = lambda wid: bar if wid == 2 else x.list
+    x.setWindowGeometry = lambda wid, *geo: setattr(x, "list", geo)
+    x.list = (0, 10, 10, 0)
+    p.pick_tick()
+    first = x.list
+    keeps_to(first, bar)
+    p.pick_draw(1, None)
+    p.pick_tick()
+    assert shown == [first] and x.list == first and pick["grid"].names

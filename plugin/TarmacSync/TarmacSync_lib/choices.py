@@ -3,6 +3,7 @@
 No X-Plane calls: the plugin asks for the rows, draws them on a canvas and says which one the mouse is on."""
 import math
 import re
+import textwrap
 from typing import Any, NamedTuple
 
 from . import airmap, aptdata, barcanvas
@@ -16,6 +17,11 @@ BESIDE_M = 100.0                    # so much further over the aircraft than str
 SURE_TAKEOFFS = 2                   # so many real take-offs tell the runway in use
 SAME_WIND_KT = 2.0                  # parallel runways have the same wind
 GRID_ROWS = 14                      # and this high; the rest comes with the mouse wheel
+# a narrow list: (what is left of the words, letters between the columns), the widest first
+SHORTER: tuple[tuple[dict[str, str], int], ...] = (
+    ({}, 3),
+    ({"headwind ": "head ", "tailwind ": "tail ", "crosswind ": "cross ", "crosses ": "x "}, 2),
+    ({"headwind ": "H", "tailwind ": "T", "crosswind ": "X", " kt": "", "crosses ": "x "}, 1))
 
 
 def wind_of(text: str | None) -> tuple[float, float] | None:
@@ -104,6 +110,55 @@ def runway_title(icao: str, wind: str | None) -> str:
     return "RWY %s - %s:" % (icao, "wind " + wind.lower() if wind == "CALM" else "wind " + wind if wind else "no wind report")
 
 
+def margin(pad: float) -> float:
+    """What a list is wider than the words in it."""
+    return 2 * pad + 10
+
+
+def title_lines(title: str, width: float, scale: float) -> list[str]:
+    """The title of a list, over more lines when it is wider than width."""
+    letter = CHAR_PX * scale
+    return [title] if len(title) * letter <= width + 1e-6 else textwrap.wrap(title, max(1, int(width / letter + 1e-6)))
+
+
+def longest_word(text: str) -> int:
+    return max((len(word) for word in text.split()), default=1)
+
+
+class Layout(NamedTuple):
+    """The words of a list of rows and where its columns stand."""
+
+    scale: float
+    head: list[str]                     # the title or the message, a line each
+    rows: list[tuple[str, str, str]]    # as written: in a narrow list shorter
+    x2: float                           # the second and third column, from where the words begin
+    x3: float
+    width: int                          # of the whole list
+
+
+def row_layout(head: str, rows: list[tuple[str, str, str]], room: float, scale: float, pad: float) -> Layout:
+    """A list of rows in at most room pixels: first with shorter words, then with smaller letters."""
+    avail = room - margin(pad)
+    for words, gap in SHORTER:
+        short = [(row[0], *(_shorten(text, words) for text in row[1:])) for row in rows]
+        first, second, third = (max((len(row[i]) for row in short), default=0) for i in range(3))
+        x2 = first + gap
+        x3 = x2 + second + gap
+        table = x3 + third if third else x2 + second if second else first
+        if table * CHAR_PX * scale <= avail:
+            break
+    scale = min(scale, avail / (CHAR_PX * max(table, longest_word(head))))
+    lines = title_lines(head, avail, scale)
+    wide = max([table] + [len(line) for line in lines]) * CHAR_PX * scale
+    return Layout(scale, lines, short, x2 * CHAR_PX * scale, x3 * CHAR_PX * scale, int(min(room, math.ceil(wide + margin(pad)))))
+
+
+def _shorten(text: str, words: dict[str, str]) -> str:
+    for long, short in words.items():
+        text = text.replace(long, short)
+    return text
+
+
 class Grid(NamedTuple):
     """The stands in rows and columns, and which part of them shows."""
 
@@ -113,6 +168,9 @@ class Grid(NamedTuple):
     rows: int                       # that show
     all_rows: int
     cell: float                     # the width of one, in pixels
+    scale: float                    # of its letters
+    room: int                       # so many rows may show
+    head: int = 1                   # the lines of its title
 
     def first(self, scroll: int) -> int:
         """The first row that shows, never past the end."""
@@ -120,7 +178,7 @@ class Grid(NamedTuple):
 
     def size(self, row: float, pad: float) -> tuple[int, int]:
         """Width and height of the list, with one row for its title."""
-        return int(self.columns * self.cell + 2 * pad + 8), int(row * (1 + self.rows) + 2 * pad)
+        return round(self.columns * self.cell + 2 * pad + 8), int(row * (self.head + self.rows) + 2 * pad)
 
 
 def stand_labels(names: list[str]) -> list[str]:
@@ -136,12 +194,27 @@ def grid(airport: Row, scale: float, room: int = GRID_ROWS) -> Grid:
     letters = max((len(x) for x in labels), default=1) + 2
     columns = max(1, min(GRID_COLUMNS, GRID_LETTERS // letters, len(names) or 1))
     all_rows = -(-len(names) // columns)
-    return Grid(tuple(names), tuple(labels), columns, max(1, min(room, GRID_ROWS, all_rows)), all_rows, letters * CHAR_PX * scale)
+    return Grid(tuple(names), tuple(labels), columns, max(1, min(room, GRID_ROWS, all_rows)), all_rows, letters * CHAR_PX * scale,
+                scale, room)
+
+
+def fit(g: Grid, title: str, width: int, pad: float) -> Grid:
+    """The same stands in a list of at most width pixels: fewer columns, and only when one does not fit smaller letters.
+    It is never narrower than its title; a title that is wider than width goes over more lines."""
+    letters = max((len(x) for x in g.labels), default=1) + 2
+    cells = width - 2 * pad - 8
+    scale = min(g.scale, cells / (letters * CHAR_PX), (width - margin(pad)) / (longest_word(title) * CHAR_PX))
+    columns = max(1, min(g.columns, int(cells / (letters * CHAR_PX * scale) + 1e-6)))
+    wide = max(columns * letters * CHAR_PX * scale + 2 * pad + 8, len(title) * CHAR_PX * scale + margin(pad))
+    wide = min(width, math.ceil(wide - 1e-6))
+    all_rows = -(-len(g.names) // columns)
+    return g._replace(columns=columns, rows=max(1, min(g.room, GRID_ROWS, all_rows)), all_rows=all_rows,
+                      cell=(wide - 2 * pad - 8) / columns, scale=scale, head=len(title_lines(title, wide - margin(pad), scale)))
 
 
 def cell_at(g: Grid, scroll: int, x: float, y: float, row: float, pad: float) -> int | None:
     """The number of the stand at x, y from the top left corner of the list, or None."""
-    column, line = math.floor((x - pad) / g.cell), math.floor((y - pad) / row) - 1
+    column, line = math.floor((x - pad) / g.cell), math.floor((y - pad) / row) - g.head
     if not (0 <= column < g.columns and 0 <= line < g.rows):
         return None
     number = (g.first(scroll) + line) * g.columns + column
@@ -160,15 +233,16 @@ def draw_grid(canvas: Any, g: Grid, title: str, now: str, scroll: int, over: int
         canvas.set_cursor_screen_pos((x, y))
         canvas.text_colored(words, *colour)
 
-    text(pad + 4, pad + 4, title, barcanvas.GREY)
+    for line, words in enumerate(title_lines(title, w - margin(pad), scale)):
+        text(pad + 4, pad + 4 + row * line, words, barcanvas.GREY)
     first = g.first(scroll)
     for number in range(first * g.columns, min(len(g.names), (first + g.rows) * g.columns)):
         x = pad + (number % g.columns) * g.cell
-        y = pad + row * (number // g.columns - first + 1)
+        y = pad + row * (number // g.columns - first + g.head)
         if number == over:
             canvas.add_rect_filled(x, y, x + g.cell, y + row, barcanvas.SLATE, 5.0)
         text(x + CHAR_PX * scale, y + 4, g.labels[number], barcanvas.YELLOW if g.names[number] == now else barcanvas.INK)
     if g.all_rows > g.rows:
-        top, high = pad + row, row * g.rows
+        top, high = pad + row * g.head, row * g.rows
         canvas.add_rect_filled(w - 8, top + high * first / g.all_rows, w - 4, top + high * (first + g.rows) / g.all_rows, barcanvas.SLATE, 2.0)
     canvas.set_window_font_scale(1.0)
