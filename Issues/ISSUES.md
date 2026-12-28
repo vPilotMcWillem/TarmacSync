@@ -35,4 +35,4 @@ Alles wat niet aan de spec voldoet of nog beslist moet worden, staat hier. Eén 
 | [S-031](S-031_keuzes_van_vorige_vlucht.md) | Andere route kiezen | Keuzes van de vorige vlucht komen terug bij hetzelfde SimBrief-plan | NEEDS TEST: getest en gecontroleerd, staat in X-Plane; nog niet in X-Plane gezien |
 | [S-032](S-032_baan_te_groot_in_de_balk.md) | Taxibalk | De gekruiste baan is te groot getekend | NEEDS TEST: getest en gecontroleerd, staat in X-Plane; nog niet in X-Plane gezien |
 | [S-033](S-033_lijsten_midden_binnen_balk.md) | Andere route kiezen | Lijsten van stand en baan vanuit het midden, binnen de breedte van de balk | NEEDS TEST: getest en gecontroleerd, staat in X-Plane; nog niet in X-Plane gezien |
-| [S-034](S-034_punt_tussen_taxibanen.md) | Taxibalk | Streepjes tussen taxibanen lijken op holding points: worden punten | IN PROGRESS: opdracht 28-12, wordt gebouwd |
+| [S-034](S-034_punt_tussen_taxibanen.md) | Taxibalk | Streepjes tussen taxibanen lijken op holding points: worden punten | NEEDS TEST: getest, staat in X-Plane; nog niet in X-Plane gezien; infographic wordt bijgewerkt |

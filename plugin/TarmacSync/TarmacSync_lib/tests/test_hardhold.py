@@ -109,15 +109,41 @@ def stripes(im, plain):
 def test_a_hard_point_is_a_double_yellow_stripe_at_its_place():
     plain, im = drawn(), drawn(hard=[200.0])
     left, right = stripes(im, plain)
-    grey, = [a for a in plain.lines if a[0] == a[2]]              # the mark between A and B, at 400 m
+    ly = next(a[1] for a in plain.lines if a[1] == a[3])
     start, end = bar_line(plain)
     assert abs((left + right) / 2.0 - (start + (end - start) * 0.25)) < 0.01 and 0 < right - left < 12
     new = [a for a in im.lines if a not in plain.lines]
-    assert all(a[0] == a[2] and (a[1], a[3]) == (grey[1], grey[3]) and a[4] == TS.BAR_YELLOW and grey[4] == TS.BAR_GREY for a in new)
-    assert [a for a in im.lines if a in plain.lines] == plain.lines      # grey marks and line unchanged
+    assert all(a[0] == a[2] and (a[1] + a[3]) / 2.0 == ly and a[3] - a[1] == 24 and a[4] == TS.BAR_YELLOW for a in new)
+    assert [a for a in im.lines if a in plain.lines] == plain.lines      # the line itself unchanged
     assert im.texts == plain.texts and im.rects == plain.rects
     assert drawn(hard=[]).lines == plain.lines
     assert TS.taxi_shown(taxi(), 0, 10)[0] != TS.taxi_shown(taxi(hard=[200.0]), 0, 10)[0]
+
+
+class Dots(Recorder):
+    def __init__(self):
+        super().__init__()
+        self.circles = []
+
+    def add_circle_filled(self, *a):
+        self.circles.append(a)
+
+
+def test_a_change_of_taxiway_is_a_small_grey_dot_and_no_stripe():
+    pieces = [{"name": "A", "from_m": 0, "to_m": 300}, {"name": "B", "from_m": 300, "to_m": 500}, {"name": "C", "from_m": 500, "to_m": 800}]
+
+    def dots(**more):
+        im = Dots()
+        TS.draw_taxi_bar(im, taxi(segments=pieces, **more), 10)
+        return im, sorted(c[0] for c in im.circles if c[3] == TS.BAR_GREY and c[2] < 9)
+
+    im, at = dots()
+    start, end = bar_line(im)
+    assert at == pytest.approx([start + (end - start) * m / 800.0 for m in (300, 500)])
+    assert not [a for a in im.lines if a[0] == a[2]]                              # nothing across the line
+    hard, at_hard = dots(hard=[300.0])                                            # a holding point where A becomes B
+    assert at_hard == at[1:] and len([a for a in hard.lines if a[0] == a[2] and a[4] == TS.BAR_YELLOW]) == 2
+    assert dots(xrwy=[["18C/36C", 500.0]])[1] == at[:1]                           # a crossed runway where B becomes C
 
 
 def test_a_stripe_is_never_under_a_sign_or_the_end_dot():

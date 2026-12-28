@@ -883,12 +883,13 @@ def draw_taxi_bar(gl, t, gs_kt, extra_m=0.0, opacity=BAR_OPACITY, font=BAR_FONT,
             else:
                 names[i] = m
                 taken.append((m - half[i], m + half[i]))
+    changes = []                                    # where one taxiway becomes the next: a grey dot on the line
     for i, g in enumerate(pieces):
         ga, gb = spans[i]
         cur = is_now(t, g, prog)
         done = prog >= g["to_m"]
         if i:
-            dl.add_line(ga, ly - 12 * s, ga, ly + 12 * s, c(*BAR_GREY), max(1.0, 2.0 * s))
+            changes.append(ga)
         name = str(g.get("name") or "")
         tw = width(name)
         can = bool(name and g.get("change"))
@@ -907,9 +908,17 @@ def draw_taxi_bar(gl, t, gs_kt, extra_m=0.0, opacity=BAR_OPACITY, font=BAR_FONT,
     half = 3.0 * s + thick / 2.0                    # of the double stripe of a hard holding point
     stripes = [(at, min(x(at), x1 - 9 * s - gap - half)) for at in sorted(t.get("hard") or ())]    # free of the dot at the end of the line
     half_w = max(3.0 * s, 1.5, (x1 - x0) * XRWY_M / total / 2.0)
-    for cx, _lab in cross:                          # the runway itself: asphalt with its white dashed centre line
+    runways = []                                    # the narrow runways on the line: where they lie
+    for cx, _lab in cross:
         a = max([cx - half_w] + [hx + half + 2 * s for _at, hx in stripes if hx < cx])    # never into the stripe before it
-        b = max(cx + half_w, a + half_w)
+        runways.append((cx, a, max(cx + half_w, a + half_w)))
+    marked = [(hx - half, hx + half) for _at, hx in stripes] + [(a, b) for _cx, a, b in runways]
+    marked += [(x0 - 9 * s, x0 + 9 * s), (x1 - 9 * s, x1 + 9 * s)]                        # the end dots
+    for at in changes:                              # no dot on or against a stripe, a runway or an end dot
+        if all(at + 5 * s <= a or at - 5 * s >= b for a, b in marked):
+            dl.add_circle_filled(at, ly, 5.0 * s, c(*BAR_DARK))        # the rim: readable on the blue and on the yellow
+            dl.add_circle_filled(at, ly, 3.8 * s, c(*BAR_GREY))
+    for cx, a, b in runways:                        # the runway itself: asphalt with its white dashed centre line
         dl.add_rect_filled(a, ly - 15 * s, b, ly + 15 * s, c(*BAR_SLATE))
         for k in (-10.0, 0.0, 10.0):
             dl.add_line(cx, ly + (k - 3.0) * s, cx, ly + (k + 3.0) * s, c(*BAR_INK), max(1.0, 1.5 * s))
