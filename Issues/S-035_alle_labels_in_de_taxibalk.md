@@ -1,0 +1,13 @@
+# S-035 Niet alle labels van de route staan in de taxibalk
+
+- **Product en segment:** TarmacSync, Taxibalk
+- **Status:** wordt gebouwd; eerst een plaatje aan de eigenaar laten zien, dan pas in X-Plane
+- **Gemeld door:** eigenaar in X-Plane, 28-12-2026
+
+**Wat er gebeurt:** bij EHAM, B24 naar 36L via B, staan de labels A3, A, A3, C3 en Z er niet. W5 is op 28-12 weggevallen door S-032: de naam van de gekruiste baan neemt zijn plaats in.
+
+**Hoe het hoort:** alle labels zijn te zien, in volgorde.
+
+**Oorzaak:** een label komt er alleen als het binnen zijn eigen stukje past.
+
+**Plan:** een label dat niet past schuift op naar de vrije ruimte ernaast. Vaste test: elk label van voor een wijziging staat er daarna nog.
