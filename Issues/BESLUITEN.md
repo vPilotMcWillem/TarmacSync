@@ -17,3 +17,4 @@ Bron voor de specs. Het laatste besluit geldt.
 | 28-12-2026 | Taxibalk | Een gekruiste baan staat in verhouding in de balk, met de gele streep op zijn echte plek (S-032). |
 | 28-12-2026 | Meldingen | Sync vertelt wat van Sync is, Pilot wat van Pilot is; de vaste stem is Collin_Speak, live, op Mac en Windows, in het pakket van beide. |
 | 28-12-2026 | Wat is wat | TarmacSync is de routeplanner, zoals TomTom, Sygic of Waze op de weg. TarmacPilot is de driver: autonoom taxiën en de tug. |
+| 28-12-2026 | Route | De route begint bij de tug, dus bij het neuswiel. Daar hoeft niets voor onthouden te worden (S-036). |

@@ -75,6 +75,7 @@ Tekenen: alles wat dit onderdeel in X-Plane op het scherm zet, is getekend met O
 - E6: De laatste route staat de volgende keer meteen op de balk.
 - E7: Een baan die je zelf koos wordt nooit vervangen.
 - E8: In de instellingen staat welke bron in gebruik is, bijvoorbeeld ‘airport data only (no traffic)’ of ‘off: airport data only’.
+- E9: De route begint bij de tug: bij het neuswiel, in de richting waarin het toestel staat, op elk vliegveld en ook na herladen. Alleen vóór de pushback, met de neus op de stand, begint hij waar de pushback eindigt. Een taxilijn naast het toestel telt niet als een lijn erachter. Er wordt hiervoor niets onthouden. (eigenaar, 28-12-2026, S-036)
 
 ## Uiterlijk
 
