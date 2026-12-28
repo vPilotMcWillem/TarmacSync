@@ -51,6 +51,7 @@ Tekenen: alles wat dit onderdeel in X-Plane op het scherm zet, is getekend met O
 - E1: Elke melding klinkt één keer per vlucht.
 - E2: Nooit twee stemmen van TarmacSync en TarmacPilot.
 - E3: De meldingen zijn uit te zetten.
+- E4: De vaste stem van Tarmac is Collin_Speak, op Mac en Windows, voor elke gebruiker ter wereld gelijk. Hij leest de tekst live voor, zonder internet, en zit in het pakket van dit product. Er wordt nooit een stem van de computer gebruikt; kan Collin niet starten, dan blijft het stil en staat de reden in het log. (eigenaar, 28-12-2026)
 
 ## Klaar als
 
