@@ -31,3 +31,4 @@ Alles wat niet aan de spec voldoet of nog beslist moet worden, staat hier. Eén 
 | [S-027](S-027_simbrief_id_een_keer.md) | Instellingen | SimBrief-ID een keer invullen voor alle producten | NEEDS TEST: gebouwd en getest, nog niet uitgebracht |
 | [S-028](S-028_holding_points_en_xrwy.md) | Taxibalk en kaart | Holding point direct voor een baan geel, gekruiste baan als xRWY | IN PROGRESS: taxibalk goedgekeurd door de eigenaar 27-12; controle op andere vliegvelden niet geslaagd; herstel wacht op ja |
 | [S-029](S-029_ander_holding_point_balk_begint_opnieuw.md) | Taxibalk | Ander holding point tijdens het taxien: de balk begint opnieuw | NEEDS TEST: in X-Plane op de test-Mac; B24 naar 36L klopt in de proef; controle niet geslaagd in 3 van 50 ritten; eigenaar moet het nog zien |
+| [S-030](S-030_balk_toont_v4_pilot_rijdt_v3.md) | Taxibalk | De balk toont V4, TarmacPilot rijdt naar V3 | TO DO: Claude zoekt de oorzaak |
