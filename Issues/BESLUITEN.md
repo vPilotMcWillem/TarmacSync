@@ -12,3 +12,4 @@ Bron voor de specs. Het laatste besluit geldt.
 | 27-12-2026 | Tekenen | Alles wat in X-Plane op het scherm komt is getekend met OpenGL, op Mac en Windows gelijk; nooit kale tekst of een kader van X-Plane zelf. Staat in elke spec. |
 | 27-12-2026 | Instellingen | Je SimBrief-ID vul je een keer in; hij geldt meteen in alle Tarmac-producten die hem gebruiken. |
 | 28-12-2026 | Taxihandling | Hoofdeis: als piloot de hele taxihandling volledig kunnen managen, zodat de taxiprocedure met de minste ingrepen vlot en efficiënt verloopt als in de real world. |
+| 28-12-2026 | Andere route kiezen | Een nieuwe vlucht begint schoon, ook met hetzelfde SimBrief-plan; keuzes van de vorige vlucht komen niet terug. |

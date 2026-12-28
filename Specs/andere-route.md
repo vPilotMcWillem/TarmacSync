@@ -107,6 +107,7 @@ Hoofdeis: `taxibalk.md`, E12.
 - E5: Kan het niet, dan staat er een korte zin (‘No other way here’, ‘Too close to turn’, ‘The route has changed’, ‘No answer’) die na 4 s verdwijnt; op antwoord wordt hooguit 30 s gewacht.
 - E6: Een klik ergens op de balk sluit de open lijst; nog een klik op hetzelfde bord houdt hem dicht.
 - E7: De banenlijst noemt de wind in de titel (‘RWY <vliegveld> - wind 230/15:’, ‘wind calm’ of ‘no wind report’); de standenlijst heet ‘Stand <vliegveld> for <type>:’ of zegt ‘too small for <type>’, is hooguit 10 breed en 14 hoog en schuift met het muiswiel.
+- E8: Een nieuwe vlucht begint schoon: keuzes van baan, holding point, taxibaan, afrit en stand van de vorige vlucht komen niet terug, ook niet met hetzelfde SimBrief-plan. Alleen de Python-scripts herladen is geen nieuwe vlucht (eigenaar, 28-12-2026).
 
 ## Uiterlijk
 
@@ -119,7 +120,7 @@ Hoofdeis: `taxibalk.md`, E12.
 
 - Bestanden: `main.py` (`choice_open`, `choice_fill`, `pick_open`, `pick_tick`, `pick_choose`, `draw_pick`), `TarmacSync_lib/choices.py` (`runway_rows`, `grid`, `draw_grid`), `aptdata.py` (`suited`), `ownroute.py` (`ask`, `answer`).
 - Tekenen: OpenGL in een eigen venster van X-Plane zonder kader.
-- Keuzes staan in `Output/TarmacSync/selection.json` en gelden na een herstart; een nieuw vluchtplan begint met een schone lei.
+- Keuzes staan in `Output/TarmacSync/selection.json` en blijven staan als je tijdens een vlucht alleen de Python-scripts herlaadt; een nieuwe vlucht of een nieuw vluchtplan begint met een schone lei.
 - Een nieuwe baan wist het gekozen holding point of de afrit.
 - Met een route van TarmacPilot gaat de vraag om een andere taxibaan via bestanden in `Output/TarmacPilot`.
 - Fouten: een tekenfout van de lijst komt één keer in het logboek; de balk blijft werken.
