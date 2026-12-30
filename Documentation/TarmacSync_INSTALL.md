@@ -46,7 +46,7 @@ You need X-Plane 12 with the free [XPPython3](https://xppython3.readthedocs.io/)
 2. **In Chrome, Edge or Opera:** click **Choose X-Plane folder** on the install page, choose your X-Plane 12 folder and click **Install TarmacSync** in step 4.
    **In another browser:** download the zip in step 4 and unpack it in your X-Plane 12 folder.
 3. Start X-Plane and load your aircraft at a gate. The taxi bar appears at the top of the screen.
-4. Open **Plugins → TarmacSync → Settings... → Flight → SimBrief** and type your SimBrief Pilot ID.
+4. Open **Plugins → TarmacSync → Settings... → Integration → SimBrief** and type your SimBrief Pilot ID.
 
 **On a Mac with an Apple chip:** also install the free Python (3.10 or newer) from [python.org](https://www.python.org/downloads/). TarmacSync then reads airports much faster.
 

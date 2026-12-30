@@ -8,10 +8,11 @@
 #     http://127.0.0.1:8737/state.json   the data itself
 #   Another computer (OBS elsewhere): put  host 192.168.1.150  (this computer's address) in TarmacSync.prf.
 #
-# Settings: menu Plugins -> TarmacSync -> Settings... Saved in Output/preferences/TarmacSync.prf. The runway, stand, exit and
+# Settings: menu Plugins -> TarmacXP -> TarmacSync. Saved in Output/preferences/TarmacSync.prf. The runway, stand, exit and
 # holding point are chosen with a click in the bars and saved in Output/TarmacSync/selection.json.
-# Without TarmacPilot the taxi bar shows the route TarmacSync plans itself (TarmacSync_lib/ownroute.py).
-# With TarmacPilot on, TarmacPilot leads while it shows a route (Output/TarmacPilot/taxi_route.json).
+# The taxi bar, the map and the voice show the route TarmacSync plans itself (TarmacSync_lib/ownroute.py); it is given to
+# TarmacPilot in Output/TarmacSync/route.json.  From Output/TarmacPilot/taxi_route.json the clearance and the TaxiBot's
+# red dot are taken.  The blue line on the ground (TarmacSync_lib/groundline.py, line/) lies over that same route line.
 # SimBrief Pilot ID: our own; when empty and TarmacPilot is on, the one TarmacPilot saved. Without a Pilot ID the newest
 # SimBrief OFP in Output/FMS plans is read. Nothing here changes TarmacPilot or the flight.
 import gzip
@@ -32,8 +33,8 @@ try:
 except ImportError:                                 # outside X-Plane (tests)
     xp = None
 
-from .TarmacSync_lib import airmap, aptdata, barcanvas, callouts, choices, glui, ownroute, standalone, settings_ui, units, weather, webmap
-from .TarmacSync_lib.route import gearlayout, localtraffic, presence, trafficsource
+from .TarmacSync_lib import airmap, aptdata, barcanvas, callouts, choices, crosscheck, glui, groundline, night, osm, ownroute, standalone, settings_ui, units, weather, webmap, xpmenu
+from .TarmacSync_lib.route import gearlayout, localtraffic, presence, pushback, taxiexport, trafficsource
 from .TarmacSync_lib.route.config import FLOW_FOLLOW_MIN_PIECES
 
 VERSION = "1.2.16"
@@ -51,6 +52,7 @@ JUMP_M, JUMP_SIM_SPEED, JUMP_MAX_S, JUMP_LAND_S = 200.0, 16, 5.0, 3.0
 FBAR_S = 0.4                    # the flight bar's data: again at every live position (the loop, LOOP_S)
 AHEAD_S = 2.0                   # between two samples its aircraft goes on with the ground speed, at most this long
 WEATHER_S = 60.0                # the weather under the maps is asked again this often
+GROUND_S = 0.4                  # the blue line on the ground: every pass of the loop, never faster than this
 HERE = os.path.dirname(os.path.abspath(__file__))
 WEB = os.path.join(HERE, "TarmacSync_web")
 NM = 1852.0
@@ -60,7 +62,9 @@ CLEARANCE_CMD = "tarmacpilot/clearance"             # TarmacPilot's own command;
 TP_PLUGIN = next((p for p in (os.path.join(os.path.dirname(HERE), *d, "PI_TarmacPilot.py") for d in ((), ("PythonPlugins",))) if os.path.isfile(p)),
                  os.path.join(os.path.dirname(HERE), "PI_TarmacPilot.py"))     # next to this folder, or in PythonPlugins
 OWN_KEYS = ("simbrief_id", "port", "host", "sim_bar", "tarmacpilot", "real_traffic", "vatsim_id", "ivao_id", "bar_opacity", "bar_geo", "bar_font",
-            "flight_bar", "fbar_opacity", "fbar_geo", "fbar_font", "bar_min", "fbar_min", "map_zoom", "units", "sections", "callouts")
+            "flight_bar", "fbar_opacity", "fbar_geo", "fbar_font", "bar_min", "fbar_min", "map_zoom", "units", "sections", "callouts", "ground_line",
+            "ball_day", "ball_night", "ball_size", "ball_dist", "ball_bright",
+            "ball_glow", "ball_speed")
 
 
 # ---------------------------------------------------------------- flight plan (SimBrief OFP)
@@ -152,6 +156,8 @@ def parse_ofp(data):
         "arr_picked": bool(arr_gate) and picked.get("ARR") == arr_gate,
         "arr_term": remark(rmk, "ARRTERM"),
         "points": pts,
+        "metars": {(_txt(n, "icao_code") or "").upper(): _txt(n, "metar")           # the weather reports in the OFP
+                   for n in [org, dst] + root.findall("alternate") if _txt(n, "metar")},
     }
 
 
@@ -180,6 +186,7 @@ def progress(plan, lat, lon):
 
 # ---------------------------------------------------------------- shared state (flight loop <-> web server)
 TAXI_FILE = os.path.join("Output", "TarmacPilot", "taxi_route.json")     # written by TarmacPilot while it shows a route
+ROUTE_FILE = os.path.join("Output", "TarmacSync", "route.json")          # our route, for TarmacPilot
 TAXI_FRESH_S = 5.0
 
 
@@ -195,6 +202,17 @@ def read_taxi(root):
             return None
         return data
     except (OSError, ValueError, TypeError):
+        return None
+
+
+def read_dot(root):
+    """TarmacPilot's TaxiBot dot: metres before the end of the route, or None.  Its own time: the rest of the file is left
+    stale by TarmacPilot while this taxi bar is on."""
+    try:
+        with open(os.path.join(root, TAXI_FILE), encoding="utf-8") as f:
+            dot = json.load(f)["taxibot_dot"]
+        return float(dot["m"]) if time.time() - float(dot["t"]) <= TAXI_FRESH_S else None
+    except (OSError, ValueError, TypeError, KeyError):
         return None
 
 
@@ -259,7 +277,8 @@ PLANE = -1                          # the number of the aircraft among the thing
 CLEARANCE = -2                      # the CLEARANCE button
 SETTINGS = -3                       # the line of the waiting bar that says what is missing: a click opens the settings
 RUNWAY, STAND, EXIT = -4, -5, -6     # the blue signs of the runway, the stand and the exit: a click lists the others
-CHOICE = {RUNWAY: "rwy", STAND: "stand", EXIT: "exit"}
+GO = -7                              # the label GO with a list: the lines behind the stand
+CHOICE = {RUNWAY: "rwy", STAND: "stand", EXIT: "exit", GO: "line"}
 
 
 def on_bar_grip(mouse, geo):
@@ -589,7 +608,8 @@ def pick_rows(pick):
 def pick_head(pick):
     if pick.get("state") != "list":
         return str(pick.get("text") or "")
-    return str(pick.get("title") or "Instead of %s:" % pick["name"])      # "title": a holding point or an exit list
+    title = pick.get("title")           # of a holding point or an exit list; "" (under GO): only the names
+    return str("Instead of %s:" % pick["name"] if title is None else title)
 
 
 def pick_layout(pick):
@@ -678,7 +698,7 @@ def taxi_shown(t, extra_m, gs_kt):
         return repr([t.get(k) for k in ("waiting", "icao", "stand", "rwy", "ask", "kind", "wrong_stand")]), 0.0
     total = float(t["total_m"])
     prog = min(total, float(t.get("progress_m") or 0) + extra_m)
-    said = repr([t.get(k) for k in ("kind", "icao", "start", "end", "wrong_stand", "bare", "times", "clearance", "total_m", "choose", "xrwy", "hard")])
+    said = repr([t.get(k) for k in ("kind", "icao", "start", "end", "wrong_stand", "bare", "times", "clearance", "total_m", "choose", "xrwy", "hard", "engine_dot_m", "lines")])
     pieces = tuple((g.get("name"), g["from_m"], g["to_m"], bool(g.get("change")), is_now(t, g, prog), prog >= g["to_m"])
                    for g in t.get("segments") or ())
     far = () if t.get("bare") else (metres(total - prog), metres(prog), gs_kt)
@@ -796,6 +816,8 @@ def draw_taxi_bar(gl, t, gs_kt, extra_m=0.0, opacity=BAR_OPACITY, font=BAR_FONT,
     wrong = t.get("wrong_stand")                    # (the stand the aircraft is on, the stand of the SimBrief plan)
     if wrong:
         st = [wrong[0], "PLAN " + wrong[1]]
+    if st[1] == "START":                            # no stand or runway there: the label GO at the start says it
+        st[1] = ""
     stands = [bool(e[0]) and not e[0].startswith("RWY ") for e in (st, en)]
     for e, is_stand in zip((st, en), stands):       # only the number, as on the map
         e[0] = airmap.stand_number(e[0]) if is_stand else e[0]
@@ -885,6 +907,7 @@ def draw_taxi_bar(gl, t, gs_kt, extra_m=0.0, opacity=BAR_OPACITY, font=BAR_FONT,
     for j, (cx, lab) in enumerate(cross):           # a sign wants to stay under its runway: key -1, -2, ...
         labels[-1 - j] = [cx, width(lab) + edges, 100.0]
     apart = 2 * s                                   # room between two boxes
+    go = width("GO") + 16 * s                       # the label GO under the start of the route, always there
     # where each starts on the route: that gives the order in the row (cross and crossed_at run the same way)
     crossed_at = sorted(at for _rwy, at in t.get("xrwy") or ())
     starts = {n: g["from_m"] for n, g in enumerate(shown)}
@@ -894,35 +917,55 @@ def draw_taxi_bar(gl, t, gs_kt, extra_m=0.0, opacity=BAR_OPACITY, font=BAR_FONT,
     current = [any(is_now(t, pieces[i], prog) for i in g["parts"]) for g in shown]
     todo = [n for n, g in enumerate(shown) if prog < g["to_m"]]
     now = next((n for n in todo if current[n]), todo[0] if todo else len(shown) - 1)
-    room, row = x1 - x0 + apart, []
-    for n in [*range(now, len(shown)), *range(now - 1, -1, -1)]:
-        if n in labels:
-            if labels[n][1] + apart > room + 0.01:
-                break
-            room -= labels[n][1] + apart
+    order = [n for n in [*range(now, len(shown)), *range(now - 1, -1, -1)] if n in labels]
+    order.insert(2, None)                           # None = GO: only the taxiway of now and the next one go before it
+    room, row, has_go = x1 - x0 + apart, [], False
+    for n in order:
+        wide = go if n is None else labels[n][1]
+        if wide + apart > room + 0.01:
+            if n is None:
+                continue
+            break
+        room -= wide + apart
+        if n is None:
+            has_go = True
+        else:
             row.append(n)
     row.sort()
     for n in sorted((n for n in labels if n < 0), key=lambda n: abs(labels[n][0] - px)):
         if labels[n][1] + apart <= room + 0.01:     # each runway before the first piece that starts after it
             room -= labels[n][1] + apart
             row.insert(next((i for i, o in enumerate(row) if starts[o] > starts[n]), len(row)), n)
-    mids = dict(zip(row, place_row(*([labels[n][k] for n in row] for k in range(3)), x0, x1, apart)))
+    boxes = [[x0, go, 1e9]] * has_go + [labels[n] for n in row]     # GO stays put, the others make room for it
+    placed = place_row(*([b[k] for b in boxes] for k in range(3)), x0, x1, apart)
+    go_mid = placed.pop(0) if has_go else None
+    mids = dict(zip(row, placed))
     names = {n: m for n, m in mids.items() if n >= 0}
     signs = [(m - labels[n][1] / 2.0, labels[n][1], cross[-1 - n][1]) for n, m in mids.items() if n < 0]
     changes = [ga for ga, _gb in spans[1:]]         # where one taxiway becomes the next: a grey dot on the line
+
+    def name_box(mid, wide, name, cur=False, done=False, can=False, lit=False):      # a label in the row of the taxiway names
+        dl.add_rect_filled(mid - wide / 2, y0, mid + wide / 2, y1, c(*(BAR_YELLOW if cur else BAR_SLATE if lit else BAR_DARK)), 5.0 * s)
+        if not cur:
+            dl.add_rect(mid - wide / 2, y0, mid + wide / 2, y1, c(*(BAR_BLUE if can else BAR_SLATE)), 5.0 * s, 0, max(1.0, 2.0 * s))
+        text(mid - (wide - 16 * s) / 2, y0 + 4 * s, name, BAR_DARK if cur else (BAR_INK if done else BAR_GREY))
+
+    if has_go:
+        can = bool(t.get("lines"))                  # a line behind the stand with a choice: GO has a list
+        name_box(go_mid, go, "GO", can=can, lit=can and over == GO)
+        left, right = go_mid - go / 2.0, go_mid + go / 2.0
+        if can or any(p.get("change") and a < right and b > left for p, (a, b) in zip(pieces, lines)):      # GO without a list
+            hits.insert(first_piece_hit, (left - wx, y0 - wy, right - wx, y1 - wy, GO if can else None))    # is no button
     for n, m in names.items():
         g, (ga, gb), wide = shown[n], spans[n], labels[n][1]
-        name, tw = g["name"], wide - 16 * s
+        name = g["name"]
         # on the name: the longest piece of the route with that name that can be changed
         number = max((i for i in g["parts"] if str(pieces[i].get("name") or "") == name and pieces[i].get("change")),
                      key=lambda i: pieces[i]["to_m"] - pieces[i]["from_m"], default=None)
         can = number is not None
         cur, done = current[n], prog >= g["to_m"]
         lit = can and over in g["parts"]
-        dl.add_rect_filled(m - wide / 2, y0, m + wide / 2, y1, c(*(BAR_YELLOW if cur else BAR_SLATE if lit else BAR_DARK)), 5.0 * s)
-        if not cur:
-            dl.add_rect(m - wide / 2, y0, m + wide / 2, y1, c(*(BAR_BLUE if can else BAR_SLATE)), 5.0 * s, 0, max(1.0, 2.0 * s))
-        text(m - tw / 2, y0 + 4 * s, name, BAR_DARK if cur else (BAR_INK if done else BAR_GREY))
+        name_box(m, wide, name, cur, done, can, lit)
         # a name over more than its own piece of the route is clicked at its box first; one that cannot be changed
         # keeps the click from the piece under it
         left, right = m - wide / 2.0, m + wide / 2.0
@@ -958,6 +1001,13 @@ def draw_taxi_bar(gl, t, gs_kt, extra_m=0.0, opacity=BAR_OPACITY, font=BAR_FONT,
             stops.append((x(at), max(x0, hx - half - r - s)))    # never left of the line
         for dx in (-3.0 * s, 3.0 * s):
             dl.add_line(hx + dx, ly - 12 * s, hx + dx, ly + 12 * s, c(*BAR_YELLOW), thick)
+    if t.get("engine_dot_m") is not None:           # TaxiBot: start the engines from here; no button
+        at, rr = x(t["engine_dot_m"]), 5.0 * s
+        for a, b in sorted([(hx - half, hx + half) for _at, hx in stripes] + [(a, b) for _cx, a, b in runways], reverse=True):
+            if at + rr > a and at - rr < b:         # never over a holding point stripe or a runway: just before it
+                at = a - rr - 2 * s
+        dl.add_circle_filled(at, ly, rr, c(*BAR_DARK))        # the rim and the dot: as big as the grey one
+        dl.add_circle_filled(at, ly, 3.8 * s, c(*BAR_RED))
     if hold and en[1] == "HOLD " + hold and len(shown) - 1 in names:    # the sign of the holding point says it already
         en[1] = ""
     for (lab, sub), right_align in ((st, False), (en, True)):       # on the margins, sub text on the row of the taxiway names
@@ -1062,7 +1112,7 @@ class Handler(BaseHTTPRequestHandler):
 def _int(v, default, lo, hi):
     try:
         return max(lo, min(hi, int(float(v))))
-    except (TypeError, ValueError):
+    except (TypeError, ValueError, OverflowError):
         return default
 
 
@@ -1212,10 +1262,20 @@ class PythonInterface:
         self.cfg = {}
         self.sel = empty_selection()
         self.weather = {}                           # the map: ICAO -> (when asked, what its report says)
+        self.weather_reading = set()                # ICAOs whose report is being looked up in X-Plane's files
         self.airports = {}                          # ICAO -> airport dict, "loading" or None (not in apt.dat)
+        self.osm = {}                               # ICAO -> the taxiways of OpenStreetMap, None while there are none
+        self.scenery = {}                           # ICAO -> the lines of the scenery (crosscheck.py), for when there are none
+        self.behind = None                          # ... behind the last stand asked for: ((ICAO, stand), lines, found)
+        self.go_lines = None                        # the list under GO: {"icao", "stand", "at": {text: (name, (lat, lon)[, way])}, "now": the chosen text}
         self.warmed = set()                         # arrival airports already prepared for later
         self.alone = standalone.Standalone()
-        self.own = ownroute.Planner()               # our own route; TarmacPilot's leads while it shows one
+        self.own = ownroute.Planner()               # our own route, the only one the bars show
+        self.route_given = None                     # what route.json holds now (give_route)
+        self.ground = groundline.GroundLine()       # the blue line on the ground, over that route
+        self.lines = night.Wheel(self.ground)        # ... shown as a ball that rolls along it
+        self.ground_start, self.ground_next, self.bot_seen, self.tug_seen = None, 0.0, None, None
+        self.tnw_back = False                       # the choices of before a reload that had the line on the ground shown
         self.sim_traffic, self.set_wanted = None, False
         self.clock = standalone.Clock()
         self.enabled, self.on_ref = False, None
@@ -1240,15 +1300,33 @@ class PythonInterface:
                     "fbar_font": _int(own.get("fbar_font"), BAR_FONT, BAR_FONT_MIN, BAR_FONT_MAX),
                     "bar_min": own.get("bar_min", "0") == "1", "fbar_min": own.get("fbar_min", "0") == "1",
                     "map_open": False, "map_zoom": _int(own.get("map_zoom"), 0, 0, int(airmap.MAX_M)),
+                    "ball_speed": own.get("ball_speed", "1") != "0",
                     "units": units.use(own.get("units")), "callouts": own.get("callouts", "1") != "0",
                     "real_traffic": own.get("real_traffic", "1") != "0",        # on, as in TarmacPilot
                     "vatsim_id": own.get("vatsim_id", ""), "ivao_id": own.get("ivao_id", ""),
                     "sections": settings_ui.read_sections(own.get("sections", ""))}
+        ground = own.get("ground_line") or read_prefs(self.prf_path("TarmacPilot.prf"), ("ground_line",)).get("ground_line")
+        self.cfg["ground_line"] = ground != "0"    # none of our own yet: as it was set in TarmacPilot
+        for key, choices, default in (("ball_day", night.COLOURS, night.DAY_COLOUR),
+                                      ("ball_night", night.COLOURS, night.NIGHT_COLOUR)):
+            self.cfg[key] = own.get(key) if own.get(key) in choices else default
+        for key, (default, lo, hi) in night.RANGES.items():
+            try:
+                value = type(default)(float(own.get(key)))
+            except (TypeError, ValueError, OverflowError):
+                value = default
+            self.cfg[key] = value if lo <= value <= hi else default      # "not a number" too
+        self.ball_look()
         self.sb_seen = read_simbrief_id(self.prf_path("TarmacSync.prf"))[1]
         self.sb_cleared, self.sb_pending = self.sb_seen == "", {}
         self.follow_simbrief_id()                   # TarmacPilot's ID, while none was ever given here
 
-    def save_cfg(self, **values):
+    def ball_look(self):
+        """The ball on the ground takes the colours, size, brightness, glow and Speed dependent of the settings."""
+        self.lines.look(*(self.cfg[key] for key in ("ball_day", "ball_night", "ball_size", "ball_bright", "ball_glow", "ball_speed")))
+
+    def save_cfg(self, **values) -> bool:
+        """True: written."""
         try:
             write_prefs(self.prf_path("TarmacSync.prf"), values)
             seen = self.__dict__.get("prf_seen")
@@ -1258,6 +1336,8 @@ class PythonInterface:
                         seen[key] = str(values[key])
         except OSError as exc:
             print("TarmacSync: settings not saved:", exc)
+            return False
+        return True
 
     def tp_simbrief_id(self):
         if self.__dict__.get("sb_cleared"):         # cleared by the pilot: never filled in again from there
@@ -1273,8 +1353,8 @@ class PythonInterface:
         if not write_simbrief_id(path, value):
             self.sb_pending[path] = value           # locked: tried again
 
-    def pilot_simbrief_id(self, value):
-        """The pilot typed or cleared it here: the last thing done wins, in both."""
+    def pilot_simbrief_id(self, value) -> bool:
+        """The pilot typed or cleared it here: the last thing done wins, in both.  True: written in both."""
         self.cfg["simbrief_id"], self.sb_cleared, self.sb_pending = value, not value, {}
         own = self.prf_path("TarmacSync.prf")
         self.put_simbrief_id(own, value)
@@ -1282,7 +1362,9 @@ class PythonInterface:
         other = self.tp_prf()
         if other and os.path.isfile(other):         # without its file it takes ours at its first start
             self.put_simbrief_id(other, value)
+        written = not self.sb_pending
         self.simbrief_id_changed(value)
+        return written
 
     def follow_simbrief_id(self):
         """What TarmacPilot wrote in our settings file, or its ID while we never had one.  Returns the new ID, else None."""
@@ -1359,8 +1441,6 @@ class PythonInterface:
         """The grey words beside the switch: the source in use (TarmacPilot's trafficsource)."""
         if not self.cfg.get("real_traffic", True):
             return "off: airport data only"
-        if self.cfg.get("tarmacpilot") and (read_taxi(self.root) or {}).get("total_m"):
-            return "TarmacPilot's while it leads"
         seen = self.own.seen
         if not seen:
             return "looked at when you are at an airport"
@@ -1421,10 +1501,38 @@ class PythonInterface:
             if isinstance(data, dict) and isinstance(data.get("dep"), dict) and isinstance(data.get("arr"), dict):
                 self.sel = data
                 if self.same_run(data.get("run")):
+                    if data.get("tnw") is True:     # the line was there before the reload: back without waiting
+                        self.tnw_back = data
+                    self.load_driven()
                     return
         except (OSError, ValueError):
             pass
         self.new_flight()                           # also notes this run of X-Plane, for the next reload
+
+    def driven_path(self):
+        return os.path.join(self.root, "Output", "TarmacSync", "driven.json")
+
+    def load_driven(self) -> None:
+        """The stand and what was driven, of before a reload of the scripts; read once."""
+        try:
+            with open(self.driven_path(), encoding="utf-8") as f:
+                data = json.load(f)
+            os.remove(self.driven_path())
+            if self.same_run(data.get("run")) and data.get("flight") == self.sel.get("key"):
+                self.own.saved = ownroute.read_memo(data)
+        except (OSError, ValueError, AttributeError):
+            pass                                    # missing or damaged: as without it
+
+    def save_driven(self) -> None:
+        """Only when the plugin stops: nothing is written while taxiing."""
+        try:
+            data = self.own.memo()
+            if data:
+                os.makedirs(os.path.dirname(self.driven_path()), exist_ok=True)
+                with open(self.driven_path(), "w", encoding="utf-8") as f:
+                    json.dump(dict(data, run=self.run_mark(), flight=self.sel.get("key")), f)
+        except Exception as exc:                    # noqa - the plugin must still stop
+            print("TarmacSync: driven part not saved:", exc)
 
     def run_mark(self) -> dict[str, float]:
         """This run of X-Plane: its process and how long it has been up.  A reload of the Python scripts keeps both."""
@@ -1447,10 +1555,15 @@ class PythonInterface:
         self.alone = standalone.Standalone()
         self.at, self.looked = None, None
         self.own.reset()
+        self.own.saved = None
+        self.lines.clear_line()
+        self.route_given, self.ground_start, self.bot_seen, self.tug_seen = None, None, None, None
+        self.bar_closed.discard("sim_bar")          # a taxi bar closed with its x is back
         self.save_sel()                             # at once: TarmacPilot reads the file
         self.bar_next = 0.0                         # and the plan is filled in again in this pass of the loop
 
-    def save_sel(self) -> None:
+    def save_sel(self) -> bool:
+        """True: written."""
         try:
             os.makedirs(os.path.dirname(self.sel_path()), exist_ok=True)
             self.sel["run"] = self.run_mark()
@@ -1460,6 +1573,8 @@ class PythonInterface:
             os.replace(tmp, self.sel_path())
         except OSError as exc:
             print("TarmacSync: choices not saved:", exc)
+            return False
+        return True
 
     def own_file(self):
         return os.path.join(self.root, "Output", "TarmacSync", "simbrief_latest.xml")
@@ -1500,7 +1615,7 @@ class PythonInterface:
         pid = self.pilot_id()
         if not pid.isdigit():
             with self.state.lock:
-                self.state.status = "no SimBrief Pilot ID: type it in Plugins > TarmacSync > Settings"
+                self.state.status = "no SimBrief Pilot ID: type it in Plugins > TarmacXP > TarmacSync"
             self.fetching = False
             return
         err = None
@@ -1690,11 +1805,13 @@ class PythonInterface:
             self.alone = standalone.Standalone()
             self.at, self.looked = None, None
             self.own.reset()
+            self.own.saved = None
             self.save_sel()
         elif not plan and self.sel.get("key") and not self.pilot_id().isdigit():     # what an old plan had chosen goes with it
             self.sel = empty_selection()
             self.at, self.looked = None, None
             self.own.reset()
+            self.own.saved = None
             self.save_sel()
 
     def follow_plan(self):
@@ -1820,6 +1937,11 @@ class PythonInterface:
         except Exception:                           # noqa - then the usual sizes
             found = None
         self.own.wheelbase, self.own.nose_off = found or (ownroute.DEFAULT_WHEELBASE, ownroute.DEFAULT_NOSE_OFFSET)
+        try:
+            steer = xp.getDataf(self.refs["steerdeg"])
+        except Exception:                           # noqa - then the usual angle
+            steer = 0.0
+        self.own.steer_max = steer if steer > 5.0 else ownroute.STEER_MAX_DEG
 
     def prefetch(self):
         """When the departure is ready and the planner has nothing to do: the arrival airport with its network and map
@@ -1837,15 +1959,47 @@ class PythonInterface:
             self.warmed.add("index")
             self.own.backend.send({"do": "index", "root": self.root, "icao": ""}, lambda message: None)
 
-    def own_route(self, live, leading):
-        """Today's simple bar, or our own planned route when there is one.  leading: TarmacPilot shows its route."""
+    def route_path(self):
+        return os.path.join(self.root, ROUTE_FILE)
+
+    def give_route(self):
+        """Our route for others: written only when it changes; its time of change says once a second that we are here."""
+        try:                                        # nothing leaves the flight loop; what failed is tried again
+            data = self.own.handover()
+            path = self.route_path()
+            if data is None:                        # a plan is being made: the last route stays. At the start there
+                data = {} if self.route_given is None else self.route_given     # is none: an earlier run's is emptied
+            if data == self.route_given and os.path.exists(path):
+                os.utime(path)
+                return
+            os.makedirs(os.path.dirname(path), exist_ok=True)
+            tmp = path + ".tmp"
+            with open(tmp, "w", encoding="utf-8") as f:
+                json.dump(data, f)
+            os.replace(tmp, path)
+            self.route_given = data
+        except Exception as exc:                    # noqa
+            if not getattr(self, "route_err_logged", False):
+                self.route_err_logged = True
+                print("TarmacSync: route not saved:", exc)
+
+    def take_route_back(self):
+        self.route_given = None
+        try:
+            os.remove(self.route_path())
+        except OSError:
+            pass
+
+    def own_route(self, live):
+        """Today's simple bar, or our own planned route when there is one."""
         dep = self.ready_airport("dep")
         arr = self.ready_airport("arr", bool(live and not live.get("on_ground")) or self.alone.airborne_seen)
         simple = self.alone.update(live, self.sel, dep, arr)     # also notes that we have flown
-        if leading:
-            self.prefetch()
-            return None
         self.own.root = self.root
+        self.own.osm_lines = self.osm
+        for apt in (dep, arr):                       # for the crosscheck of the route (crosscheck.py)
+            if isinstance(apt, dict) and apt.get("stands") and apt.get("icao") and apt["icao"] not in self.osm:
+                osm.load_in_background(self.root, apt, self.osm, lambda text: print("TarmacSync: " + text))
         t = self.own.update(live, {"dep": self.sel.get("dep"), "arr": self.sel.get("arr")}, dep, arr, self.alone.airborne_seen)
         self.prefetch()
         if t == ownroute.HIDE:
@@ -1854,22 +2008,69 @@ class PythonInterface:
             here = aptdata.stands_here(dep, live["lat"], live["lon"], live.get("hdg") or 0.0)
             if here:
                 simple["start"] = {"label": here[0][1], "sub": "STAND"}
+        self.line_choices(t, live, dep)
         return t or simple
+
+    def line_choices(self, t, live, apt):
+        """Parked for departure: t["lines"] = the rows of the lines behind the stand, from L to R, when there are two or
+        more; with one line its two directions.  A line chosen for another stand is forgotten."""
+        self.go_lines = None
+        side, here = self.sel.get("dep") or {}, self.own.stand
+        chosen = side.get("line")
+        if chosen and apt and here and (chosen["icao"], chosen["stand"]) != (apt.get("icao"), here):
+            del side["line"]
+            self.save_sel()
+        if not apt or not live or self.alone.airborne_seen or self.own.pushed or self.own.push.busy:
+            return
+        if apt.get("icao") not in self.osm:
+            osm.load_in_background(self.root, apt, self.osm, lambda text: print("TarmacSync: " + text))
+        if not t or t.get("kind") != "departure":
+            return
+        on = {name for _d, name in aptdata.stands_here(apt, live["lat"], live["lon"], live.get("hdg") or 0.0)}
+        stand = next((s for s in apt.get("stands") or () if s["name"] == here and here in on and s.get("kind") != "tie_down"), None)
+        if not stand:
+            return
+        at_stand = (stand["lat"], stand["lon"], stand["hdg"])
+        lines = self.osm.get(apt.get("icao"))
+        if lines:
+            found = ownroute.lines_behind(lines, at_stand)
+        else:
+            lines, found = self.scenery_behind(apt, at_stand)
+        heads = self.own.heads([at for _name, _d, at in found]) if len(found) > 1 else None
+        rows = ownroute.line_rows(found, heads, stand["hdg"]) if heads else []
+        chosen = side.get("line") or {}
+        if len(found) == 1 and (self.own.plan or "way" in chosen):     # also without a route: the other direction stays open
+            rows = ownroute.way_rows(lines, found[0][0], found[0][2])
+        if rows:
+            now = next((text for text, name, at, *way in rows
+                        if name == chosen.get("name") and aptdata.distance_m(*at, *chosen["at"]) <= ownroute.OWN_GAP_M
+                        and (not way or "way" in chosen and abs((way[0] - chosen["way"] + 180.0) % 360.0 - 180.0) < 90.0)), "")
+            self.go_lines = {"icao": apt["icao"], "stand": here, "at": {row[0]: row[1:] for row in rows}, "now": now}
+            t["lines"] = [row[0] for row in rows]
+
+    def scenery_behind(self, apt, stand):
+        """(lines, found) without OpenStreetMap: from the scenery, read once in the background; once per stand."""
+        icao = apt.get("icao")
+        if icao not in self.scenery:
+            crosscheck.load_in_background(self.root, apt, self.scenery, lambda text: print("TarmacSync: " + text))
+        sources = self.scenery.get(icao)
+        if sources is None:
+            return [], []
+        key = (icao, stand, len(sources))           # the planner's lines come in later
+        if not self.behind or self.behind[0] != key:
+            self.behind = (key, *crosscheck.behind(sources, stand))
+        return self.behind[1:]
 
     def taxi_now(self, live, local_s):
         tp = read_taxi(self.root) if self.cfg.get("tarmacpilot") else None
-        if tp and tp.get("total_m"):
-            t = dict(tp, source="tarmacpilot")
-            self.own_route(live, True)
-        else:
-            t = self.own_route(live, False)         # also when the file only holds a clearance
-        if tp and "clearance" in tp:                # TarmacPilot's clearance, whoever's route is shown
+        t = self.own_route(live)                    # always our own route
+        if tp and "clearance" in tp:                # TarmacPilot's clearance on it
             if t and t.get("total_m"):
                 t["clearance"] = tp["clearance"]
+                if tp.get("clearance_rwy"):
+                    t["clearance_rwy"] = tp["clearance_rwy"]
             elif tp["clearance"] in ("needed", "given"):
                 t = bare_bar(tp)
-        if tp and t and t.get("total_m") and t.get("source") == "tarmacpilot":   # our own route brings its own marks
-            self.route_marks(t, tp)
         wrong = self.stand_check(live)
         if not t or not t.get("total_m"):
             return None
@@ -1877,7 +2078,10 @@ class PythonInterface:
             return t
         if wrong and t.get("kind") == "departure":
             t["wrong_stand"] = wrong
-        t["choose"] = t.get("source") != "tarmacpilot"      # our own route: the sign at its end can be changed
+        t["choose"] = True                          # the sign at the end of our route can be changed
+        dot = read_dot(self.root) if self.cfg.get("tarmacpilot") else None
+        if dot is not None and t.get("kind") == "departure":     # metres along the bar; a shorter route: at its start
+            t["engine_dot_m"] = max(0.0, float(t["total_m"]) - dot)
         left = max(0.0, float(t["total_m"]) - float(t.get("progress_m") or 0.0))
         key = (t.get("kind"), t.get("icao"), (t.get("end") or {}).get("label"))
         t["times"] = self.clock.times(key, left, float(live.get("gs_kt") or 0) if live else 0.0, local_s)
@@ -1913,6 +2117,89 @@ class PythonInterface:
         except (KeyError, TypeError, ValueError):
             pass
 
+    # -- the blue line on the ground
+    def ground_points(self, live, nose):
+        """The route line to draw now [[lat, lon]], or None.  A departure waits for the pushback."""
+        route = self.route_given or {}
+        if not self.cfg.get("ground_line", True) or not live or not live.get("on_ground") or not route.get("line"):
+            return None
+        if route.get("kind") == "arrival":
+            return None if self.own.key in self.own.done else route["line"]          # parked on the stand: over
+        return None if self.line_waits_for_pushback(live, nose) else route["line"]
+
+    def line_waits_for_pushback(self, live, nose):
+        """The departure line planned at the gate is drawn only when the pushback is over: drawn at the gate it starts
+        behind the aircraft.  Standing with the engines off, nothing is drawn, unless TarmacPilot's TaxiBot is on (it
+        drives with the engines off).  Leaving the gate forwards shows it as soon as the aircraft is off the stand."""
+        tp = read_taxi(self.root)
+        now = time.monotonic()
+        if tp and tp.get("taxibot") in ("ready", "on"):
+            self.bot_seen = now
+        if tp and tp.get("taxibot") == "on":        # the tug pulls
+            self.tug_seen = now
+        if self.bot_seen is not None and now - self.bot_seen <= TAXI_FRESH_S:    # TarmacPilot writes a stale file in between
+            self.tnw_back = False                                               # from here on as always
+            return False
+        engines = self.engines_running()
+        if self.tnw_back is self.sel:               # not for a new flight or plan: those have new choices
+            if not engines and not self.own.push.busy:
+                return False
+            self.tnw_back = False
+        if engines is False and float(live.get("gs_kt") or 0.0) < 1.0:
+            return True
+        if self.own.push.busy:
+            return True
+        plan = self.own.plan
+        if plan and plan.get("given") is self.route_given:      # where this line was planned
+            self.ground_start = plan
+        start = self.ground_start
+        if not start or not start.get("from_push") or self.own.pushed:
+            return False
+        net = start["net"]
+        apt = self.ready_airport("dep", False)
+        stands = [(*net.proj(s["lat"], s["lon"]), s["hdg"]) for s in (apt or {}).get("stands") or () if s.get("kind") != "tie_down"]
+        if pushback.at_gate(*net.proj(*nose), float(live.get("hdg") or 0.0), stands):
+            return True
+        if engines:
+            return False
+        x, y = net.proj(live["lat"], live["lon"])
+        return math.hypot(x - start["origin"][0], y - start["origin"][1]) < 10.0
+
+    def engines_running(self):
+        """True / False, None when X-Plane does not say."""
+        try:
+            n = max(1, min(8, xp.getDatai(self.refs["neng"])))
+            run = [0] * 16
+            xp.getDatavi(self.refs["running"], run, 0, 16)
+            return sum(run[:n]) > 0
+        except Exception:                           # noqa
+            return None
+
+    def ground_tick(self, live):
+        now = time.monotonic()
+        if live.get("on_ground") and now < self.ground_next:       # in the air: gone at once
+            return
+        self.ground_next = now + GROUND_S
+        try:
+            h = math.radians(float(live.get("hdg") or 0.0))
+            north, east = self.own.nose_off * math.cos(h), self.own.nose_off * math.sin(h)
+            nose = (live["lat"] + north / groundline.M_PER_DEG,
+                    live["lon"] + east / (groundline.M_PER_DEG * math.cos(math.radians(live["lat"]))))
+            self.ground.root = self.root
+            points = self.ground_points(live, nose)
+            route = self.route_given or {}
+            if route.get("line") and route.get("kind") != "arrival":   # no route yet after a reload: nothing to note
+                if bool(self.sel.get("tnw")) != bool(points):
+                    self.sel["tnw"] = bool(points)
+                    self.save_sel()
+            self.lines.tug = self.tug_seen is not None and now - self.tug_seen <= TAXI_FRESH_S
+            self.lines.line_tick(points, nose, self.cfg.get("ball_dist", night.RANGES["ball_dist"][0]))
+        except Exception as exc:                    # noqa - the bars go on without the line
+            if not getattr(self, "ground_err_logged", False):
+                self.ground_err_logged = True
+                print("TarmacSync: line on the ground:", repr(exc))
+            self.lines.clear_line()
+
     # -- X-Plane
     def XPluginStart(self):
         self.root = xp.getSystemPath()
@@ -1921,12 +2208,14 @@ class PythonInterface:
         self.load_sel()
         for key, name in (("lat", "sim/flightmodel/position/latitude"), ("lon", "sim/flightmodel/position/longitude"),
                           ("elev", "sim/flightmodel/position/elevation"), ("gs", "sim/flightmodel/position/groundspeed"),
-                          ("hdg", "sim/flightmodel/position/true_psi"), ("ias", "sim/flightmodel/position/indicated_airspeed"),
+                          ("hdg", "sim/flightmodel/position/true_psi"), ("mag", "sim/flightmodel/position/mag_psi"), ("ias", "sim/flightmodel/position/indicated_airspeed"),
                           ("vs", "sim/flightmodel/position/vh_ind_fpm"), ("gnd", "sim/flightmodel/failures/onground_any"),
                           ("local", "sim/time/local_time_sec"), ("paused", "sim/time/paused"), ("acf", "sim/aircraft/view/acf_ICAO"),
                           ("track", "sim/flightmodel/position/hpath"), ("wind_from", "sim/weather/aircraft/wind_now_direction_degt"),
                           ("wind_ms", "sim/weather/aircraft/wind_now_speed_msc"), ("gear", "sim/aircraft/parts/acf_gear_znodef"),
-                          ("replay", "sim/time/is_in_replay")):
+                          ("steerdeg", "sim/aircraft/gear/acf_nw_steerdeg1"),
+                          ("replay", "sim/time/is_in_replay"),
+                          ("running", "sim/flightmodel/engine/ENGN_running"), ("neng", "sim/aircraft/engine/acf_num_engines")):
             self.refs[key] = xp.findDataRef(name)
         self.own.traffic_env = self.traffic_env
         self.on_ref = xp.registerDataAccessor(BAR_ON_REF, dataType=xp.Type_Int, writable=0, readInt=self.read_bar_on)
@@ -1934,10 +2223,8 @@ class PythonInterface:
         xp.registerCommandHandler(self.cmd, self.cmd_cb, 1, None)
         self.cmd_set = xp.createCommand("tarmacsync/settings", "TarmacSync: settings window")
         xp.registerCommandHandler(self.cmd_set, self.cmd_cb, 1, None)
-        pm = xp.findPluginsMenu()
-        self.menu_item = xp.appendMenuItem(pm, NAME, 0)
-        self.menu = xp.createMenu(NAME, pm, self.menu_item, self.menu_cb, None)
-        xp.appendMenuItem(self.menu, "Settings...", 4)       # everything else is in the settings window
+        self.menu = xpmenu.Entry(xp, NAME, self.cmd_set, lambda text: print("TarmacSync: " + text))
+        self.menu.join()                            # Plugins > TarmacXP > TarmacSync: opens the settings window
         return self.Name, self.Sig, self.Desc
 
     def bar_wanted(self):
@@ -2278,6 +2565,11 @@ class PythonInterface:
         r = self.refs
         return xp.getDatad(r["lat"]), xp.getDatad(r["lon"]), xp.getDataf(r["hdg"])
 
+    def map_mag(self):
+        """The magnetic heading, as in the cockpit, for the foot of the map."""
+        ref = self.refs.get("mag")
+        return None if ref is None else xp.getDataf(ref)
+
     def map_zoomed(self, half_m):
         self.cfg["map_zoom"] = int(half_m)                 # saved when the map closes, not at every step of the wheel
 
@@ -2302,26 +2594,40 @@ class PythonInterface:
         return self.maps.get(icao)
 
     def map_weather(self, icao):
-        """Wind, temperature and QNH of this airport, longest line first; asked again once a minute (never every frame)."""
+        """Wind, temperature and QNH of this airport, longest line first; asked again once a minute (never every frame).
+        The newest report of X-Plane, its real weather files and the SimBrief plan; the last known one stays."""
         at, items = self.weather.get(icao, (0.0, {}))
         now = time.monotonic()
-        if not icao or (icao in self.weather and now - at < WEATHER_S):
-            return weather.texts(items)
-        metar = ""
-        try:
-            get = getattr(xp, "getMETARForAirport", None)
-            metar = get(icao) if get else ""
-        except Exception:                           # noqa - then X-Plane's own files
-            pass
-        if isinstance(metar, str) and weather.fresh(metar):
-            items = weather.parse(metar)
-        self.weather[icao] = (now, items)
-        if not (isinstance(metar, str) and weather.fresh(metar)) and self.root:                             # none, or an old one: X-Plane's own files have a newer report perhaps
-            def got(message):
-                asked = self.weather.get(icao, (now, {}))[0]
-                self.weather[icao] = (asked, weather.parse(message.get("answer") or ""))
-            self.own.backend.send({"do": "metar", "root": self.root, "icao": icao}, got)
-        return weather.texts(self.weather[icao][1])
+        told = ((self.state.plan or {}).get("metars") or {}).get(icao)
+        if icao and (icao not in self.weather or now - at >= WEATHER_S):
+            metar = ""
+            try:
+                get = getattr(xp, "getMETARForAirport", None)
+                metar = get(icao) if get else ""
+            except Exception:                           # noqa - then X-Plane's own files
+                pass
+            self.weather[icao] = (now, items)
+            if not self.root:
+                self.take_weather(icao, metar)
+            else:
+                if weather.fresh(metar if isinstance(metar, str) else ""):
+                    self.take_weather(icao, metar)      # at once; an old one waits, the files may have a newer report
+                def got(message):
+                    self.weather_reading.discard(icao)
+                    self.take_weather(icao, message.get("answer"), metar, told)
+                self.weather_reading.add(icao)
+                self.own.backend.send({"do": "metar", "root": self.root, "icao": icao}, got)
+        if icao not in self.weather_reading:            # also a plan that came in after the last asking
+            self.take_weather(icao, told)
+        return weather.texts(self.weather.get(icao, (0.0, {}))[1])
+
+    def take_weather(self, icao, *reports):
+        """Keep the newest of these reports and the one already known."""
+        at, items = self.weather.get(icao, (0.0, {}))
+        known = items.get("metar", "")
+        metar = weather.newest((known,) + reports)
+        if metar != known:
+            self.weather[icao] = (at, dict(weather.parse(metar), metar=metar))
 
     def map_route(self, t):
         """The line of the route on the bar: our own from memory, TarmacPilot's from its file (read again only when new)."""
@@ -2348,7 +2654,7 @@ class PythonInterface:
         if win is None:
             win = self.map_win = airmap.MapWindow(
                 self.map_geo(), self.map_here, self.map_zoomed, self.cfg.get("map_zoom") or None,
-                lambda: self.cfg.get("bar_opacity", BAR_OPACITY), self.map_size)
+                lambda: self.cfg.get("bar_opacity", BAR_OPACITY), self.map_size, self.map_mag)
         win.place(self.map_geo())
         icao = (t.get("icao") or "").strip().upper()
         data = self.airport_map(icao)
@@ -2428,6 +2734,11 @@ class PythonInterface:
             pick.update(state="no", text="Reading %s..." % icao if icao else "No airport yet")
             return
         what, sel = pick["box"], self.sel.get(side) or {}
+        if what == GO:                              # only the rows, from L to R
+            names = (self.bar_taxi or {}).get("lines")
+            if names:
+                pick.update(title="", options=[{"name": n} for n in names], now=(self.go_lines or {}).get("now", ""))
+            return
         pick["now"] = sel.get("gate" if what == STAND and side == "dep" else CHOICE[what]) or ""
         if what == RUNWAY:
             self.map_weather(icao)                  # asks for the report when it is not there yet
@@ -2521,7 +2832,16 @@ class PythonInterface:
             field = "gate" if pick["box"] == STAND and pick["side"] == "dep" else CHOICE[pick["box"]]
             if field == "gate":
                 self.sel["dep"]["gate_chosen"] = True       # from now on this one is the planned stand, not that of SimBrief
-            self.settings_act("%s.%s" % (pick["side"], field), "" if name == "auto" else name)
+            value = "" if name == "auto" else name
+            if field == "line":                             # kept with its stand and its place
+                found = self.go_lines
+                if not found or name not in found["at"]:
+                    return
+                line, at, *way = found["at"][name]
+                value = {"icao": found["icao"], "stand": found["stand"], "name": line, "at": list(at)}
+                if way:
+                    value["way"] = way[0]
+            self.settings_act("%s.%s" % (pick["side"], field), value)
             self.bar_next = self.fbar_next = 0.0    # the bar shows it at once
             return
         if pick.get("own") and (pick.get("hold") or pick.get("exit")):    # the same as choosing it in the settings
@@ -2632,6 +2952,7 @@ class PythonInterface:
                 import traceback
                 print("TarmacSync: taxi route failed:\n" + traceback.format_exc())
             t = None
+        self.give_route()
         with self.state.lock:
             self.state.taxi = t
         self.call_out(t, live)
@@ -2669,7 +2990,7 @@ class PythonInterface:
             return PORT
 
     def set_label(self):
-        """The plan is shown in the settings window; the menu only has Settings..."""
+        """The plan is shown in the settings window; the menu only opens that window"""
         return
 
     # -- the settings window
@@ -2682,6 +3003,7 @@ class PythonInterface:
         try:
             left, top, right, bottom = xp.getScreenBoundsGlobal()
             w, h = settings_ui.WINDOW_W, settings_ui.WINDOW_H
+            settings_ui.opened()
             x, y = (left + right) // 2 - w // 2, top - 120
             self.set_win = glui.Window(xp, (x, y, x + w, y - h), "TarmacSync settings", self.settings_layout,
                                        self.settings_look, self.settings_waiting)
@@ -2708,10 +3030,13 @@ class PythonInterface:
         return repr((fields, [plan.get(k) for k in ("origin", "destination", "callsign")]))
 
     def settings_waiting(self):
-        """A typed field that is still to be saved (settings_ui saves it after a short pause)."""
-        return any(not key.endswith(".filter") for key in settings_ui._draft)
+        """A typed field that is still to be saved (settings_ui saves it after a short pause), or a "saved!" that is
+        still to go."""
+        return settings_ui.fading() or any(not key.endswith(".filter") for key in settings_ui._draft)
 
     def settings_act(self, name, value):
+        """True: the change was written to its file."""
+        written = False
         if name == "close":                         # pressed while ImGui is drawing this window: deleting it here crashes X-Plane
             self.set_closing = True
             try:
@@ -2725,43 +3050,71 @@ class PythonInterface:
             self.cfg.setdefault("sections", {})[section] = shown
             self.save_cfg(sections=settings_ui.write_sections(self.cfg["sections"]))
         elif name == "simbrief_id":
-            self.pilot_simbrief_id(value)
+            written = self.pilot_simbrief_id(value)
         elif name == "real_traffic":
             self.cfg["real_traffic"] = bool(value)
-            self.save_cfg(real_traffic="1" if value else "0")
+            written = self.save_cfg(real_traffic="1" if value else "0")
             self.own.traffic_on = self.own.traffic_on and bool(value)
             self.own.traffic_changed()
         elif name in ("vatsim_id", "ivao_id"):
             value = str(value or "").strip()
             if not value or (presence.command("%s %s" % (name[:-3], value)) or ("", "", "bad"))[2] is None:
                 self.cfg[name] = value
-                self.save_cfg(**{name: value})
+                written = self.save_cfg(**{name: value})
                 self.own.traffic_changed()
         elif name == "tarmacpilot":
             self.cfg["tarmacpilot"] = bool(value) and os.path.isfile(TP_PLUGIN)
-            self.save_cfg(tarmacpilot="1" if self.cfg["tarmacpilot"] else "0")
+            written = self.save_cfg(tarmacpilot="1" if self.cfg["tarmacpilot"] else "0")
         elif name == "sim_bar":
             self.cfg["sim_bar"] = bool(value)
             self.bar_closed.discard(name)
-            self.save_cfg(sim_bar="1" if value else "0")
+            written = self.save_cfg(sim_bar="1" if value else "0")
             self.bar_next = 0.0
+        elif name == "ground_line":
+            self.cfg["ground_line"] = bool(value)
+            written = self.save_cfg(ground_line="1" if value else "0")
+            if not value:
+                self.lines.clear_line()            # gone at once
+            self.ground_next = 0.0
+        elif name == "ball_speed":
+            self.cfg["ball_speed"] = bool(value)
+            written = self.save_cfg(ball_speed="1" if value else "0")
+            self.ball_look()
+            self.ground_next = 0.0
+        elif name in ("ball_day", "ball_night"):
+            if value in night.COLOURS:
+                self.cfg[name] = value
+                written = self.save_cfg(**{name: value})
+                self.ball_look()
+                self.ground_next = 0.0              # seen at the next loop
+        elif name == "ball_dist":                   # a slider being dragged, any fraction
+            default, lo, hi = night.RANGES[name]
+            self.cfg[name] = max(lo, min(hi, float(value))) if value == value else default
+            self.ground_next = 0.0
+        elif name in night.RANGES:                  # a slider being dragged
+            self.cfg[name] = _int(value, *night.RANGES[name])
+        elif name in ("ball_size_save", "ball_dist_save", "ball_bright_save", "ball_glow_save"):
+            key = name[:-len("_save")]
+            written = self.save_cfg(**{key: str(self.cfg[key])})
+            self.ball_look()                        # size, brightness, glow: taken over when let go
+            self.ground_next = 0.0
         elif name == "callouts":
             self.cfg["callouts"] = bool(value)
             if not value and self.voice is not None:
                 self.voice.hush()                   # silent at once
-            self.save_cfg(callouts="1" if value else "0")
+            written = self.save_cfg(callouts="1" if value else "0")
         elif name == "units":
             self.cfg["units"] = units.use(value)
-            self.save_cfg(units=self.cfg["units"])
+            written = self.save_cfg(units=self.cfg["units"])
             self.bar_next = self.fbar_next = 0.0
         elif name == "bar_opacity":
             self.cfg["bar_opacity"] = _int(value, BAR_OPACITY, 10, 100)
         elif name == "bar_opacity_save":
-            self.save_cfg(bar_opacity=str(self.cfg.get("bar_opacity", BAR_OPACITY)))
+            written = self.save_cfg(bar_opacity=str(self.cfg.get("bar_opacity", BAR_OPACITY)))
         elif name == "bar_font":
             self.cfg["bar_font"] = _int(value, BAR_FONT, BAR_FONT_MIN, BAR_FONT_MAX)
         elif name == "bar_font_save":
-            self.save_cfg(bar_font=str(self.cfg.get("bar_font", BAR_FONT)))
+            written = self.save_cfg(bar_font=str(self.cfg.get("bar_font", BAR_FONT)))
         elif name == "bar_reset":
             self.cfg.update(bar_geo="", bar_min=False)
             self.save_cfg(bar_geo="", bar_min="0")
@@ -2770,16 +3123,16 @@ class PythonInterface:
         elif name == "flight_bar":
             self.cfg["flight_bar"] = bool(value)
             self.bar_closed.discard(name)
-            self.save_cfg(flight_bar="1" if value else "0")
+            written = self.save_cfg(flight_bar="1" if value else "0")
             self.fbar_next = 0.0
         elif name == "fbar_opacity":
             self.cfg["fbar_opacity"] = _int(value, BAR_OPACITY, 10, 100)
         elif name == "fbar_opacity_save":
-            self.save_cfg(fbar_opacity=str(self.cfg.get("fbar_opacity", BAR_OPACITY)))
+            written = self.save_cfg(fbar_opacity=str(self.cfg.get("fbar_opacity", BAR_OPACITY)))
         elif name == "fbar_font":
             self.cfg["fbar_font"] = _int(value, BAR_FONT, BAR_FONT_MIN, BAR_FONT_MAX)
         elif name == "fbar_font_save":
-            self.save_cfg(fbar_font=str(self.cfg.get("fbar_font", BAR_FONT)))
+            written = self.save_cfg(fbar_font=str(self.cfg.get("fbar_font", BAR_FONT)))
         elif name == "fbar_reset":
             self.cfg.update(fbar_geo="", fbar_min=False)
             self.save_cfg(fbar_geo="", fbar_min="0")
@@ -2795,11 +3148,12 @@ class PythonInterface:
                 if field in ("rwy", "hp"):          # the pilot's own choice: real data does not change it any more
                     s.pop("rwy_now", None)
                 if field == "icao":
-                    for k in ("gate", "gate_chosen", "rwy", "rwy_now", "hp", "exit", "stand"):
+                    for k in ("gate", "gate_chosen", "rwy", "rwy_now", "hp", "exit", "stand", "line"):
                         s.pop(k, None)
                 self.alone.reset()
                 self.own.soon()
-                self.save_sel()
+                written = self.save_sel()
+        return written
 
     def XPluginEnable(self):
         Handler.state = self.state
@@ -2826,7 +3180,12 @@ class PythonInterface:
 
     def XPluginDisable(self):
         self.enabled = False
+        self.save_driven()
         self.stop_worker()                          # the separate planner process ends with us
+        self.take_route_back()
+        self.ground.close()
+        self.lines.close()
+        self.ground_start, self.bot_seen, self.tug_seen = None, None, None
         if self.voice is not None:
             self.voice.stop()
             self.once = self.voice = None
@@ -2866,12 +3225,8 @@ class PythonInterface:
         xp.unregisterCommandHandler(self.cmd, self.cmd_cb, 1, None)
         xp.unregisterCommandHandler(self.cmd_set, self.cmd_cb, 1, None)
         if self.menu is not None:
-            xp.destroyMenu(self.menu)
+            self.menu.leave()
             self.menu = None
-            try:
-                xp.removeMenuItem(xp.findPluginsMenu(), self.menu_item)
-            except Exception:                       # noqa - older XPPython3
-                pass
 
     def XPluginReceiveMessage(self, inFrom, inMessage, inParam):
         """Another airport or another aircraft: read the newest SimBrief plan at once."""
@@ -2891,11 +3246,9 @@ class PythonInterface:
                 self.start_fetch()
         return 1
 
-    def menu_cb(self, menuRef, itemRef):
-        if itemRef == 4:
-            self.open_settings()
-
     def loop(self, since, elapsed, counter, ref):
+        if self.menu is not None:
+            self.menu.tick()                        # the TarmacXP menu is made anew when the plugin that made it left
         if self.set_closing or (self.set_win is not None and not xp.getWindowIsVisible(self.set_win.windowID)):
             self.close_settings()                   # also closed with the x of its title bar: the keyboard goes back
         if self.set_wanted:
@@ -2934,6 +3287,7 @@ class PythonInterface:
         self.follow_move(live)
         self.follow_phase(live)
         self.bar_tick(live)
+        self.ground_tick(live)
         self.fbar_tick(live)
         try:
             self.map_tick()
@@ -2969,6 +3323,9 @@ class SettingsView:
         self.tp_simbrief_id = pi.tp_simbrief_id() if pi.cfg.get("tarmacpilot") and not self.simbrief_id else ""
         self.tarmacpilot = bool(pi.cfg.get("tarmacpilot"))
         self.real_traffic = bool(pi.cfg.get("real_traffic", True))
+        self.ground_line = bool(pi.cfg.get("ground_line", True))
+        for key in ("ball_day", "ball_night", "ball_size", "ball_dist", "ball_bright", "ball_glow", "ball_speed"):
+            setattr(self, key, pi.cfg[key])
         self.traffic_text = pi.traffic_text()
         self.vatsim_id, self.ivao_id = pi.cfg.get("vatsim_id", ""), pi.cfg.get("ivao_id", "")
         self.sections = dict(pi.cfg.get("sections") or {})

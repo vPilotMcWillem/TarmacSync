@@ -345,7 +345,11 @@ class Ui:
         self._hit(ident, "field", rect, skip=skip, **info)
         return changed, text
 
-    def slider_int(self, label, value, low, high, form="%d"):
+    def slider_float(self, label, value, low, high, form="%.1f"):
+        """As slider_int, without steps."""
+        return self.slider_int(label, value, low, high, form, whole=False)
+
+    def slider_int(self, label, value, low, high, form="%d", whole=True):
         ident = label
         new = self.slid[1] if self.slid and self.slid[0] == ident else value
         self.gone = self.ended.get(ident) is not None
@@ -358,7 +362,7 @@ class Ui:
         self._box((at, y + 2, at + GRAB_W, y + FRAME_H - 2), bc.BLUE, None, 3)
         said = form % new
         self._text(x + (w - len(said) * FONT_W) / 2.0, y + 3, said, bc.INK)
-        self._hit(ident, "slider", rect, low=low, high=high, value=new)
+        self._hit(ident, "slider", rect, low=low, high=high, value=new, whole=whole)
         return new != value, new
 
     def begin_combo(self, label, preview, *flags):
@@ -649,7 +653,8 @@ class Window(bc.Window):
             if hit is None:
                 return
             x0, x1 = hit.rect[0] + 2 + GRAB_W / 2.0, hit.rect[2] - 2 - GRAB_W / 2.0
-            v = int(round(hit.low + (hit.high - hit.low) * max(0.0, min(1.0, (x - x0) / max(1.0, x1 - x0)))))
+            v = hit.low + (hit.high - hit.low) * max(0.0, min(1.0, (x - x0) / max(1.0, x1 - x0)))
+            v = int(round(v)) if hit.whole else round(v, 2)
             if v != hit.value:
                 hit.value = v
                 g[2].text = str(v)

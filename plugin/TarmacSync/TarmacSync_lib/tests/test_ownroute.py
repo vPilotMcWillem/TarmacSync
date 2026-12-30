@@ -73,6 +73,11 @@ def at(lat, lon, gs=0.0, hdg=270.0, ground=True):
     return {"lat": lat, "lon": lon, "gs_kt": gs, "hdg": hdg, "on_ground": ground, "track": hdg}
 
 
+def in_process(p):
+    """The work done here, not in a separate Python: what a test replaces in the planner counts on every machine."""
+    p.own.backend.find_exe = lambda root: None
+
+
 def taxi(p, live):
     """Once a second in the flight loop, until the background work is done."""
     for _ in range(6):
@@ -262,13 +267,13 @@ def tp_route(p, **more):
                         "segments": [{"name": "Z", "from_m": 0, "to_m": 900}]}, **more), f)
 
 
-def test_tarmacpilot_leads_only_while_installed_and_fresh(tmp_path, monkeypatch):
+def test_a_tarmacpilot_route_file_never_takes_the_place_of_ours(tmp_path, monkeypatch):
     p = plugin(tmp_path, monkeypatch)
     taxi(p, GATE)
     tp_route(p)                                                          # left behind by a removed TarmacPilot
     assert names(p.taxi_now(GATE, None)) == ["A", "A3"]
     p.cfg["tarmacpilot"] = True
-    assert names(p.taxi_now(GATE, None)) == ["Z"]
+    assert names(p.taxi_now(GATE, None)) == ["A", "A3"]
     tp_route(p, t=time.time() - 60)
     assert names(p.taxi_now(GATE, None)) == ["A", "A3"]
 
@@ -620,3 +625,181 @@ def test_a_stand_name_that_is_there_twice_is_the_stand_of_the_bar() -> None:
     """Sydney has two stands 11, 669 m apart."""
     net = ownroute.same_stands(Strip(), {"stands": [{"name": "11", "lat": 2.0, "lon": 3.0, "hdg": 7.0, "kind": "gate"}]})
     assert net.stands == {"11": (2.0, 3.0, 7.0, "gate"), "12": (1.0, 1.0, 5.0, "gate")}
+
+
+def test_the_line_given_away_is_the_line_on_the_map_and_our_own(tmp_path, monkeypatch):
+    def no_other_generator(*a, **k):
+        raise AssertionError("our own line can be driven: no other one is made")
+    monkeypatch.setattr(ownroute.driveline, "make", no_other_generator)
+    p = plugin(tmp_path, monkeypatch)
+    in_process(p)
+    taxi(p, GATE)
+    plan = p.own.plan
+    assert plan["drive"]["how"] == "own"
+    assert plan["drive"]["points"] == [tuple(pt) for pt in plan["points"]]           # one line, one end: the holding position
+
+
+def test_the_route_is_given_away_without_and_with_a_chosen_line(tmp_path, monkeypatch):
+    p = plugin(tmp_path, monkeypatch)
+    in_process(p)
+    taxi(p, GATE)
+    given = p.own.handover()
+    assert given["pieces"] and given["line"]
+    p.sel["dep"]["line"] = {"icao": "EHAM", "stand": "C8", "at": [52.0050, 3.9980]}
+    taxi(p, GATE)
+    assert p.own.key[-1] == (52.0050, 3.9980)
+    given = p.own.handover()
+    assert given["pieces"] and given["line"]
+
+
+@pytest.mark.parametrize("onto_it", [True, False])
+def test_after_landing_the_prepared_route_stays_unless_we_cannot_get_onto_it(tmp_path, monkeypatch, onto_it):
+    p = plugin(tmp_path, monkeypatch, ofp("EKCH", "EHAM", arr_rwy="24", gate="", arr_gate="12"))
+    in_process(p)
+    for _ in range(5):
+        taxi(p, at(52.05, 4.0, 140.0, hdg=180.0, ground=False))
+    searched, real = [], ownroute.candidates._bg_route_candidates
+    monkeypatch.setattr(ownroute.candidates, "_bg_route_candidates", lambda *a: searched.append(a) or real(*a))
+    if not onto_it:                                  # it begins far from the nose and its exit is behind us
+        monkeypatch.setattr(ownroute, "AT_NOSE_M", -1.0)
+        monkeypatch.setattr(ownroute, "exit_ahead", lambda *a: False)
+    assert taxi(p, at(52.0185, 4.0000, 40.0, hdg=180.0))["kind"] == "arrival"
+    assert bool(searched) != onto_it
+
+
+def test_a_route_that_cannot_be_saved_keeps_the_last_one(tmp_path, monkeypatch):
+    p = plugin(tmp_path, monkeypatch)
+    taxi(p, GATE)
+    p.give_route()
+    read = lambda: json.load(open(p.route_path(), encoding="utf-8"))
+    last = read()
+    assert last.get("line")
+
+    def locked(*a):
+        raise PermissionError("in use")
+    with monkeypatch.context() as m:
+        m.setattr(TS.os, "replace", locked)
+        m.setattr(p.own, "handover", lambda: dict(last, route_id="next"))
+        p.give_route()
+        m.setattr(p.own, "handover", lambda: None)          # a new one is being made
+        p.give_route()
+    assert read() == last
+
+    def broken():
+        raise KeyError("x")
+    monkeypatch.setattr(p.own, "handover", broken)
+    p.give_route()                                          # nothing leaves the flight loop
+    assert read() == last
+
+
+def test_an_own_line_that_starts_backwards_is_not_taken(tmp_path, monkeypatch):
+    real = ownroute.build_line
+
+    def behind(net, path, nose, *a, **k):
+        smooth, pts = real(net, path, nose, *a, **k)
+        return smooth, pts and [nose, (nose[0], nose[1] - 40.0)] + list(pts)       # heading north: south first
+    monkeypatch.setattr(ownroute, "build_line", behind)
+    p = plugin(tmp_path, monkeypatch)
+    in_process(p)
+    taxi(p, at(52.0050, 3.9980, hdg=0.0))                                           # on taxiway A, facing north
+    pts = p.own.plan["drive"]["points"]
+    assert p.own.plan["drive"]["how"] != "own" and pts[1][1] >= pts[0][1] - 1.0
+
+
+def test_after_landing_the_line_starts_at_the_nose_wheel(tmp_path, monkeypatch):
+    p = plugin(tmp_path, monkeypatch, ofp("EKCH", "EHAM", arr_rwy="24", gate="", arr_gate="12"))
+    for _ in range(5):
+        taxi(p, at(52.05, 4.0, 140.0, hdg=180.0, ground=False))
+    t = taxi(p, at(52.0185, 4.0000, 40.0, hdg=180.0))
+    plan = p.own.plan
+    nose = plan["net"].proj(52.0185, 4.0000)
+    first = plan["drive"]["points"][0]
+    assert t["kind"] == "arrival" and abs(first[0] - nose[0]) < 3.0 and abs(first[1] - nose[1]) < 30.0
+    assert plan["total"] >= ownroute.length_of(plan["drive"]["points"]) - 60.0      # the bar counts the same way
+
+
+# gate D1 lies 205 m from taxiway A, too far for a pushback onto the network; a yellow line runs 137 m behind it, north
+# and then north-east onto A
+PAINTED_GATE = APT.replace("1300 52.0150", "1300 52.0050 3.9950 270 gate jets D1\n1300 52.0150").replace("\n99\n", """
+120 behind D1
+111 52.0030 3.9970 1
+111 52.0080 3.9970 1
+111 52.0100 3.9980 1
+115 52.0115 3.9980
+99
+""")
+
+
+def painted(tmp_path, monkeypatch):
+    monkeypatch.setattr(sys.modules[__name__], "APT", PAINTED_GATE)
+    p = plugin(tmp_path, monkeypatch, ofp(gate="D1"))
+    in_process(p)
+    return p
+
+
+def line_of(p):
+    """The route line as [(lat, lon)]."""
+    net = p.own.plan["net"]
+    return [(net.lat0 + y / net.ky, net.lon0 + x / net.kx) for x, y in p.own.plan["drive"]["points"]]
+
+
+def push_back(p, start, end, crept=0.0):
+    """Tail first from `start` to `end`, then standing there.  crept: metres the bar counted on the old route."""
+    taxi(p, start)
+    p.own.plan["s"] += crept
+    for ago in (20.0, 15.0):
+        p.own.push.update(time.monotonic() - ago, 2.0, (end["hdg"] + 180.0) % 360.0, end["hdg"])
+    assert p.own.push.busy
+    p.own.push.update(time.monotonic() - 10, 0.0, end["hdg"], end["hdg"])
+    p.own.next_at = 0.0
+    return taxi(p, end)
+
+
+D1 = at(52.0050, 3.9950)
+
+
+def test_nose_in_far_from_the_taxiway_the_route_starts_on_the_yellow_line_behind(tmp_path, monkeypatch):
+    p = painted(tmp_path, monkeypatch)
+    t = taxi(p, D1)
+    line = line_of(p)
+    assert t["start"]["label"] == "D1" and min(lon for _lat, lon in line) > 3.99595          # never ahead, into the building
+    assert abs(line[0][1] - 3.9970) < 0.0001 and abs(line[0][0] - 52.0050) < 0.0002          # where the pushback ends
+
+
+@pytest.mark.parametrize("beside", [0.0, 0.00018])
+def test_after_the_pushback_from_the_nose_wheel_onto_the_yellow_line(tmp_path, monkeypatch, beside):
+    p = painted(tmp_path, monkeypatch)
+    there = at(52.0052, 3.9970 - beside, hdg=0.0)                                           # nose north, beside: 12 m
+    t = push_back(p, D1, there, crept=40.0)
+    net, line = p.own.plan["net"], p.own.plan["drive"]["points"]
+    x, y = net.proj(there["lat"], there["lon"])
+    nose = (x, y + p.own.nose_off)
+    assert ownroute._metres(nose, line[0]) < 1.0 and ownroute.cut(line, 0.0, 6.0)[-1][1] > nose[1] + 3.0
+    assert all(abs(lon - 3.9970) < 0.00003 for lat, lon in line_of(p) if 52.0062 < lat < 52.0078)    # on the paint
+    assert t["progress_m"] == 0
+
+
+def test_the_stand_number_stays_after_the_pushback(tmp_path, monkeypatch):
+    p = plugin(tmp_path, monkeypatch)
+    in_process(p)
+    t = push_back(p, GATE, at(52.0048, 3.9980, hdg=0.0))
+    assert p.own.pushed and t["start"] == {"label": "C8", "sub": "STAND"} and t["progress_m"] == 0
+
+
+def test_reload_after_a_straight_push_guesses_no_second_pushback(tmp_path, monkeypatch):
+    p = plugin(tmp_path, monkeypatch)
+    in_process(p)
+    there = at(52.0050, 3.9977, hdg=270.0)                                  # 48 m behind C8, nose to it, A behind the tail
+    push_back(p, GATE, there)
+    p = plugin(tmp_path, monkeypatch)                                       # the Python scripts reloaded
+    in_process(p)
+    taxi(p, there)
+    net = p.own.plan["net"]
+    x, y = net.proj(there["lat"], there["lon"])
+    assert not p.own.plan["from_push"] and ownroute._metres(p.own.plan["drive"]["points"][0], (x - p.own.nose_off, y)) < 1.0
+
+
+def test_plain_taxiing_on_a_taxiway_never_steers_over_to_a_painted_line(tmp_path, monkeypatch):
+    p = painted(tmp_path, monkeypatch)
+    taxi(p, at(52.0040, 3.9980, 10.0, hdg=0.0))                             # on A, the paint 68 m to the left
+    assert all(abs(lon - 3.9980) < 0.0001 for lat, lon in line_of(p) if 52.0045 < lat < 52.0095)

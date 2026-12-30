@@ -200,14 +200,14 @@ def test_without_the_live_map_livetraffic_is_used(tmp_path, monkeypatch, feeds):
     assert p.own.seen["source"] == "local" and "LIVETRAFFIC" in p.traffic_text()
 
 
-def test_tarmacpilot_leading_means_no_traffic_of_our_own(tmp_path, monkeypatch, feeds):
+def test_a_tarmacpilot_route_file_does_not_stop_our_own_traffic(tmp_path, monkeypatch, feeds):
     p = rig(tmp_path, monkeypatch)
     p.cfg["tarmacpilot"] = True
     for _ in range(3):
         tp_route(p)
         p.taxi_now(GATE, None)
         p.own.wait()
-    assert feeds[1] == [] and p.traffic_text() == "TarmacPilot's while it leads"
+    assert feeds[1] and "while it leads" not in p.traffic_text()
 
 
 def test_requests_carry_a_neutral_name_and_only_the_place(monkeypatch):

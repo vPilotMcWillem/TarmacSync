@@ -158,7 +158,7 @@ def test_simbrief_id_of_tarmacpilot_only_when_tarmacpilot_is_on(tmp_path):
     assert p.pilot_id() == "111222"
 
 
-def test_tarmacpilot_leads_while_it_shows_a_route(tmp_path):
+def test_the_bar_shows_our_own_route_also_while_tarmacpilot_shows_one(tmp_path):
     p = plugin(tmp_path)
     wait_airport(p, "TEST")
     p.sel = {"key": None, "dep": {"icao": "TEST", "rwy": "36", "hp": "A1"}, "arr": {}, "remarks_done": True}
@@ -170,8 +170,8 @@ def test_tarmacpilot_leads_while_it_shows_a_route(tmp_path):
     json.dump(tp, open(path, "w"))
     p.cfg["tarmacpilot"] = True
     t = p.taxi_now(live(52.01, 3.998, 10.0), 50000.0)
-    assert t["source"] == "tarmacpilot" and t["times"]["ttg"] and t["times"]["eta"]
-    p.cfg["tarmacpilot"] = False                                                         # off: our own bar
+    assert t["source"] == "tarmacsync" and t["end"]["sub"] == "HOLD A1" and t["times"]["ttg"] and t["times"]["eta"]
+    p.cfg["tarmacpilot"] = False
     t = p.taxi_now(live(52.01, 3.998, 10.0), 50000.0)
     assert t["source"] == "tarmacsync" and t["end"]["sub"] == "HOLD A1"
 
@@ -195,6 +195,8 @@ class FakeImgui:
 
     def slider_int(self, label, value, *a):
         return False, value
+
+    slider_float = slider_int
 
     def input_text(self, label, value, *a):
         return False, value
@@ -282,13 +284,14 @@ def test_the_menu_has_only_settings(tmp_path, monkeypatch):
 
         def appendMenuItemWithCommand(self, menu, name, cmd):
             items.append(name)
+            return len(items)
 
         def createMenu(self, *a):
             return "menu"
 
     monkeypatch.setattr(TS, "xp", FakeXp())
     TS.PythonInterface().XPluginStart()
-    assert items == ["TarmacSync", "Settings..."]
+    assert items == ["TarmacXP", "TarmacSync"]      # one click: the settings window
 
 
 def test_close_never_deletes_the_window_while_it_is_drawn(tmp_path, monkeypatch):
@@ -1030,8 +1033,7 @@ def test_warning_icon_while_parked_on_another_stand_than_simbrief(tmp_path, monk
     p.state.plan = {"origin": "EHAM", "destination": "EGLL", "generated": "1", "dep_gate": "D25"}
     route = {"kind": "departure", "icao": "EHAM", "total_m": 900.0, "progress_m": 0.0, "start": {"label": "E24", "sub": "STAND"},
              "end": {"label": "RWY 18L", "sub": "HOLD E6"}, "segments": [{"name": "A", "from_m": 0.0, "to_m": 900.0}]}
-    monkeypatch.setattr(TS, "read_taxi", lambda root: dict(route))
-    p.cfg["tarmacpilot"] = True
+    monkeypatch.setattr(p, "own_route", lambda live: dict(route, source="tarmacsync"))
     live = {"lat": 52.0, "lon": 4.0, "hdg": 303, "gs_kt": 0, "on_ground": True}
     icons = []
     monkeypatch.setattr(TS, "draw_warning_icon", lambda *a: icons.append("warning"))
@@ -1211,6 +1213,52 @@ def test_a_short_last_piece_keeps_its_holding_point_sign_to_click() -> None:
     assert s4[2] - s4[0] > 10 and b[2] <= s4[0]             # its own sign, and the one before it stays clear of it
     middle = ((s4[0] + s4[2]) / 2, (s4[1] + s4[3]) / 2)
     assert next(h[4] for h in hits if h[0] <= middle[0] <= h[2] and h[1] <= middle[1] <= h[3]) == 2
+
+
+@pytest.mark.parametrize("size", [(1600.0, 170.0), (700.0, 100.0)])
+@pytest.mark.parametrize("label", ["", "C8"])
+def test_every_route_has_a_go_label_below_its_start(label: str, size: tuple[float, float]) -> None:
+    def draw(**extra):
+        texts, boxes, dots = {}, [], []
+
+        class Im(FakeImgui):
+            at = (0.0, 0.0)
+            def get_window_size(self): return size
+            def set_cursor_screen_pos(self, p): self.at = p
+            def text_colored(self, s, *c): texts.setdefault(s, []).append((self.at[0], self.at[1], c))
+
+        im = Im()
+        im.get_color_u32_rgba = lambda *c: c
+        im.add_rect_filled = lambda *a, **k: boxes.append(a[:5])
+        im.add_circle_filled = lambda *a, **k: dots.append(a[:3])
+        t = {"kind": "departure", "icao": "TEST", "total_m": 1000.0, "progress_m": 0.0, "choose": True,
+             "start": {"label": label, "sub": "STAND" if label else "START"}, "end": {"label": "RWY 24"},
+             "segments": [{"name": "A1", "from_m": 0.0, "to_m": 20.0, "change": True},
+                          {"name": "B", "from_m": 20.0, "to_m": 1000.0, "change": True}], **extra}
+        before = json.dumps(t)
+        hits = TS.draw_taxi_bar(im, t, 0)
+        assert json.dumps(t) == before                      # only the drawing
+        return texts, boxes, dots, hits
+
+    def box_of(boxes, texts, name):
+        x, y, _c = texts[name][0]
+        return min((b for b in boxes if b[0] < x < b[2] and b[1] <= y < b[3]), key=lambda b: (b[2] - b[0]) * (b[3] - b[1]))
+
+    texts, boxes, dots, hits = draw()
+    assert len(texts["GO"]) == 1 and "START" not in texts
+    go, a1, b = (box_of(boxes, texts, n) for n in ("GO", "A1", "B"))
+    start_x, line_y, _r = min(d for d in dots if abs(d[2] - 9.0 * size[1] / 118.0) < 0.01)      # the yellow dot where the route starts
+    assert abs(go[0] - start_x) < 0.01 and go[1] > line_y        # from the very start of the line
+    assert (go[1], go[3]) == (a1[1], a1[3]) and go[2] <= a1[0] and a1[2] <= b[0]      # one row, in order, apart
+    assert go[4] == TS.BAR_DARK and texts["GO"][0][2] == TS.BAR_GREY       # a plain label, no sign
+    x, y = (go[0] + go[2]) / 2.0, (go[1] + go[3]) / 2.0
+    assert TS.on_taxiway((x, -y), (0.0, 0.0), hits) is None                # no button
+    if label:
+        assert label in texts and "STAND" in texts
+        sx, _y, _c = texts["STAND"][0]
+        assert sx + 7.0 * len("STAND") <= go[0]             # clear of the text on the left
+    for none in ({"waiting": "Choose a runway"}, {"bare": True, "start": {}, "end": {}, "clearance": "needed"}):
+        assert "GO" not in draw(**none)[0]
 
 
 def test_the_hold_text_under_the_runway_goes_when_the_last_sign_says_the_same() -> None:

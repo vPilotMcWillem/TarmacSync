@@ -1,18 +1,17 @@
 next version
-- A taxi line beside your aircraft no longer counts as behind it: after a pushback the route starts at your nose wheel, however far beside the line you stand, also right after reloading the Python scripts (seen at KLAS D53)
-- Spoken call-outs in the TarmacXP voice Collin Speak (offline, folder 'voice'), also with TarmacPilot; TarmacSync now also tells the taxiway you are on and the turn ahead
-- Taxi bar: every taxiway of the route now shows its name, in driving order: a name that does not fit in its own piece moves into free room beside it, also beside the name of a crossed runway. A few metres of another taxiway that you only cross are no longer shown apart (A3, A, A3 is one A3). Only on a very small bar the furthest names are left out
-- The airport map is hidden at every start, also after reloading the Python scripts: only the taxi bar shows until you click the aircraft
-- The x on the taxi bar or flight bar only closes that bar, it no longer switches it off: it is back after reloading the Python scripts or restarting X-Plane, or at once when you switch it off and on in the settings
-- Taxi bar, also in the browser: where one taxiway becomes the next is now a grey dot, no longer a grey stripe that looked like a holding point
-- The lists for stand and runway open from the middle of their bar and stay within its width. On a narrow bar the stands get fewer columns and the wind is written shorter (H = headwind, T = tailwind, X = crosswind). The other lists stay within the bar too, unless it is very small
-- A new flight starts clean: the runway, holding point, taxiway, exit and stand of the last flight do not come back, also with the same SimBrief plan. Reloading the Python scripts keeps them
-- Taxi bar: a crossed runway is a narrow runway at its real place, its name below it; the holding point stripe stands at its own place and the aircraft stays before it until it is there
-- The lists for stand and runway are as transparent as their own bar
-- The taxi bar shows every runway your route crosses, as xRWY with its name
-- Taxi bar and map: the holding point on your route right before a runway, where you need a clearance, is a thin double yellow line. All others stay red on the map
-- Another holding point chosen while you taxi: the aircraft in the taxi bar goes on where it was, the bar no longer starts over
-- Your SimBrief Pilot ID is typed once: typed in TarmacSync or TarmacPilot, the other one has it at once
+
+New
+- Tarmac Navigation Wheel: a small light on the ground that rolls along your route, ahead of your aircraft. Just follow it to your runway or stand. It is blue by day and green at night, looks further ahead when you taxi faster and gets brighter in poor visibility. You choose the colour, size, distance, brightness and glow
+- Choose your pushback: click GO in the taxi bar at your stand and pick the taxiway and direction ATC gives you. Your route then starts there
+- Spoken guidance by Collin: a voice tells you which taxiway you are on and where to turn, so you can keep your eyes outside
+- Preparation for TaxiBot and ATD, coming with TarmacPilot
+
+Improved
+- Yellow line in bends, for a more realistic taxi
+- Taxi bar, so you always know where you are
+- Airport map, to see more of what is ahead
+- Settings, to find everything faster
+- Small bug fixes for a better experience
 
 TarmacSync 1.2.16
 - A new, simpler user guide: how to use TarmacSync and what to do when something is wrong. Installing has its own guide

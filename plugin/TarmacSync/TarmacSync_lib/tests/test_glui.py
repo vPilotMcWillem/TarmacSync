@@ -204,24 +204,72 @@ def test_airports_are_typed_only_without_a_flight_plan(rig):
 
 
 def test_the_first_time_everything_is_closed(first: Rig) -> None:
-    assert headings(first) == ["flight", "bars", "route", "connections"]
-    first.click("head:flight")
-    assert headings(first) == ["flight", "simbrief", "bars", "route", "connections"]
+    assert headings(first) == ["integration", "flight", "screen", "sound", "connections"]
+    first.click("head:integration")
+    assert headings(first) == ["integration", "simbrief", "vatsim", "ivao", "navigraph", "flight", "screen", "sound",
+                               "connections"]
     assert "##simbrief_id" not in first.win.ui.hits
 
 
+# the headings of TarmacPilot's settings (GROUPS in its settings.py) without DRIVING and SUPPORT, which TarmacSync does
+# not have; the flight bar and the wheel are TarmacSync's own parts
+AS_PILOT = [(0, "ACCOUNTS", "connections"), (1, "SimBrief", "simbrief"), (1, "VATSIM", "traffic"), (1, "IVAO", "traffic"),
+            (1, "Navigraph", "map"),
+            (0, "FLIGHT", "simbrief"), (1, "Plan and destination", "simbrief"), (1, "Real traffic", "traffic"),
+            (0, "SCREEN", "bar"), (1, "Taxi bar", "taxi_bar"), (1, "Flight bar", "flight_bar"),
+            (1, "Tarmac Navigation Wheel", "map"), (1, "Units", "units"),
+            (0, "SOUND", "voice"), (1, "Voice", "voice"),
+            (0, "CONNECTIONS", "connections"), (1, "TarmacPilot", "tarmacpilot"), (1, "OBS", "camera")]
+
+
+def test_headings_and_order_are_as_in_tarmacpilot(rig: Rig) -> None:
+    assert [(level, *settings_ui.SECTIONS[n][:2]) for n, level in
+            ((n, settings_ui.SECTIONS[n][2]) for n in headings(rig))] == AS_PILOT
+    assert headings(rig) == list(settings_ui.SECTIONS)
+    hits, texts = rig.win.ui.hits, rig.win.ui.canvas.texts
+    top = {name: hits[name].rect[1] for name in hits}
+    assert top["head:simbrief"] < top["##simbrief_id"] < top["head:vatsim"] < top["##vatsim_id"] < top["head:ivao"]
+    assert top["head:ivao"] < top["##ivao_id"] < top["head:navigraph"] < top["head:flight"] < top["Fetch##fetch"]
+    assert top["head:flightplan"] < top["head:traffic"] < top["##real_traffic"] < top["head:screen"]
+    assert top["head:flight_bar"] < top["head:wheel"] < top["##ground_line"] < top["head:units"]
+    assert top["head:sound"] < top["head:voice"] < top["##callouts"] < top["head:connections"]
+    assert "not available yet" in texts
+
+
+def test_the_pilot_ids_stay_without_real_traffic(rig: Rig) -> None:
+    rig.click("##real_traffic")
+    assert rig.p.cfg["real_traffic"] is False
+    assert {"##vatsim_id", "##ivao_id"} <= set(rig.win.ui.hits)
+
+
 def test_open_sections_are_kept_for_the_next_time(first: Rig) -> None:
-    for name in ("bars", "units", "flight", "simbrief", "bars"):
+    for name in ("screen", "units", "integration", "simbrief", "screen"):
         first.click("head:" + name)
-    assert "sections flight:1 simbrief:1 bars:0 units:1" in first.prf()
+    assert "sections integration:1 simbrief:1 screen:0 units:1" in first.prf()
     first.p.close_settings()
     first.p.load_cfg()
     first.p.open_settings()
     first.win = first.p.set_win
     first.draw()
     assert "##simbrief_id" in first.win.ui.hits and "##units" not in first.win.ui.hits
-    first.click("head:bars")
+    first.click("head:screen")
     assert "##units" in first.win.ui.hits
+
+
+def test_a_settings_file_with_the_old_groups_does_no_harm(first: Rig) -> None:
+    first.p.cfg["vatsim_id"] = "12345"
+    first.p.save_cfg(vatsim_id="12345", units="imperial",
+                     sections="integration:1 flight:1 screen:1 units:1 voice:1 route:1 traffic:1")
+    first.p.close_settings()
+    first.p.load_cfg()
+    assert first.p.cfg["sections"] == dict.fromkeys(("integration", "flight", "screen", "units", "voice", "traffic"), True)
+    first.p.open_settings()
+    first.win = first.p.set_win
+    first.draw()
+    assert {"##units", "##real_traffic"} <= set(first.win.ui.hits) and "##callouts" not in first.win.ui.hits
+    first.click("head:sound")
+    assert "##callouts" in first.win.ui.hits
+    assert "vatsim_id 12345" in first.prf() and "units imperial" in first.prf()
 
 
 def test_the_word_saved_is_yellow(rig: Rig, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -230,10 +278,11 @@ def test_the_word_saved_is_yellow(rig: Rig, monkeypatch: pytest.MonkeyPatch) -> 
     monkeypatch.setattr(glui.Ui, "text_colored", lambda ui, text, *col: (seen.__setitem__(text, col), real(ui, text, *col))[1])
     rig.p.cfg["simbrief_id"] = "123456"
     rig.draw(1.0)
-    assert seen["saved"] == settings_ui.WARN and seen["not needed with xPilot"] == settings_ui.NOTE
+    assert seen["saved!"] == settings_ui.WARN and seen["not needed with xPilot"] == settings_ui.NOTE
 
 
-@pytest.mark.parametrize("text, kept", [("", {}), ("bars:1 obs:0", {"bars": True, "obs": False}), ("nonsense bars:x old:1", {})])
+@pytest.mark.parametrize("text, kept", [("", {}), ("screen:1 obs:0", {"screen": True, "obs": False}), ("bars:1 flight:1", {"flight": True}),
+                                        ("nonsense screen:x old:1", {})])
 def test_a_strange_line_of_sections_does_no_harm(text: str, kept: dict[str, bool]) -> None:
     assert settings_ui.read_sections(text) == kept
     assert settings_ui.read_sections(settings_ui.write_sections(kept)) == kept
@@ -442,6 +491,32 @@ def test_a_slider_applies_while_dragged_and_saves_when_released(rig):
     assert "bar_opacity 100" in rig.prf()
 
 
+def test_the_blue_line_has_a_distance_slider_without_steps(rig):
+    hits = lambda: rig.win.ui.hits
+    assert "##ball_dist" in hits() and "##ball_mode" not in hits()
+    _, y = rig.centre("##ball_dist")
+    r = hits()["##ball_dist"].rect
+    rig.mouse(rig.x.MouseDown, r[0] + 1, y)
+    rig.draw()
+    assert rig.p.cfg["ball_dist"] == 10.0 and "ball_dist" not in rig.prf()
+    rig.mouse(rig.x.MouseDrag, r[0] + (r[2] - r[0]) * 0.4137, y)
+    rig.draw()
+    value = rig.p.cfg["ball_dist"]
+    assert 10.0 < value < 100.0 and value != int(value)
+    rig.mouse(rig.x.MouseUp, r[0] + (r[2] - r[0]) * 0.4137, y)
+    rig.draw()
+    assert "ball_dist %s\n" % value in rig.prf()
+    rig.mouse(rig.x.MouseDown, r[0] + 20, y)
+    rig.draw()
+    rig.mouse(rig.x.MouseDrag, r[2] + 500, y)
+    rig.draw()
+    rig.mouse(rig.x.MouseUp, r[2] + 500, y)
+    rig.draw()
+    assert rig.p.cfg["ball_dist"] == 100.0 and "ball_dist 100.0" in rig.prf()
+    rig.click("##ground_line")
+    assert rig.p.cfg["ground_line"] is False and not any(k.startswith("##ball_") for k in hits())
+
+
 def test_drop_down_lists_one_open_inside_the_window_and_closed_by_a_click_elsewhere(rig, gates):
     rig.click("##units")
     ui = rig.win.ui
@@ -560,3 +635,229 @@ def test_nothing_uses_dear_imgui():
     for name in ("main.py", "TarmacSync_lib/glui.py", "TarmacSync_lib/barcanvas.py", "TarmacSync_lib/settings_ui.py"):
         with open(os.path.join(top, name), encoding="utf-8") as f:
             assert not re.search(r"^\s*(from|import)\b.*imgui", f.read(), re.M), name
+
+
+# ---------------------------------------------------------------- "saved!" behind a field that was changed
+class Marks:
+    """Where "saved!" stands in the last laying out: [(x, y, colour)]."""
+
+    def __init__(self, rig: Rig, monkeypatch: pytest.MonkeyPatch) -> None:
+        self.rig, self.at = rig, []
+        begin, say = glui.Ui.begin, glui.Ui.text_colored
+
+        def started(ui, *a):
+            self.at.clear()
+            begin(ui, *a)
+
+        def said(ui, text, *col):
+            if text == "saved!":
+                self.at.append((ui.x, ui.y, col))
+                assert ui.x + len(text) * glui.FONT_W <= ui._right(), "outside the window"
+            say(ui, text, *col)
+        monkeypatch.setattr(glui.Ui, "begin", started)
+        monkeypatch.setattr(glui.Ui, "text_colored", said)
+        monkeypatch.setattr(rig.p, "start_fetch", lambda: None)     # never the real SimBrief
+        self.again()
+
+    def again(self, later: float = 1.0) -> None:
+        self.rig.win.dirty = True
+        self.rig.draw(later)
+
+    def fields(self) -> list[str]:
+        """The controls with "saved!" on their line, one entry for each word."""
+        hits = self.rig.win.ui.hits
+        assert all(col == settings_ui.WARN for _, _, col in self.at)
+        out = []
+        for x, y, _ in self.at:
+            line = [k for k, h in hits.items() if not k.startswith("head:") and abs(h.rect[1] - y) < 2 and h.rect[2] < x]
+            assert len(line) == 1, (line, x, y)
+            out += line
+        return sorted(out)
+
+
+@pytest.fixture
+def marks(rig: Rig, monkeypatch: pytest.MonkeyPatch, tmp_path) -> Marks:
+    plugin = tmp_path / "PI_TarmacPilot.py"
+    plugin.write_text("")
+    monkeypatch.setattr(TS, "TP_PLUGIN", str(plugin))
+    return Marks(rig, monkeypatch)
+
+
+def slide(rig: Rig, ident: str, part: float, release: bool = True) -> None:
+    """Press on a slider and drag to this part of it."""
+    _, y = rig.centre(ident)
+    left, _, right, _ = rig.win.ui.hits[ident].rect
+    rig.now[0] += 1.0
+    rig.mouse(rig.x.MouseDown, left + 10, y)
+    rig.draw()
+    rig.mouse(rig.x.MouseDrag, left + (right - left) * part, y)
+    rig.draw()
+    if release:
+        rig.mouse(rig.x.MouseUp, left + (right - left) * part, y)
+        rig.draw()
+
+
+def fill(rig: Rig, ident: str, text: str) -> None:
+    rig.click(ident)
+    rig.key(rig.x.VK_A, flags=rig.x.ControlFlag)
+    rig.type(text)
+    rig.draw(2.0)                                   # a pause: written
+
+
+CHECKS = ["##sim_bar", "##callouts", "##flight_bar", "##ground_line", "##real_traffic", "##tarmacpilot"]
+SLIDERS = ["##bar_opacity", "##bar_font", "##fbar_opacity", "##fbar_font", "##ball_size", "##ball_dist",
+           "##ball_bright", "##ball_glow"]
+LISTS = [("##units", "Imperial##units"), ("##ball_day", "Yellow##ball_day"),
+         ("##ball_night", "White##ball_night")]
+TYPED = [("##vatsim_id", "1234567"), ("##ivao_id", "654321"), ("##simbrief_id", "123456"), ("##dep.icao", "EHAM"),
+         ("##arr.icao", "KJFK")]
+
+
+def change(rig: Rig, ident: str) -> None:
+    if ident in CHECKS:
+        rig.click(ident)
+    elif ident in SLIDERS:
+        slide(rig, ident, 0.9)
+    elif ident in dict(LISTS):
+        rig.click(ident)
+        rig.row(dict(LISTS)[ident])
+    else:
+        fill(rig, ident, dict(TYPED)[ident])
+
+
+EVERY = CHECKS + SLIDERS + [i for i, _ in LISTS] + [i for i, _ in TYPED]
+
+
+@pytest.mark.parametrize("ident", EVERY)
+def test_a_changed_field_says_saved_behind_it(rig: Rig, marks: Marks, ident: str) -> None:
+    without_plan(rig)
+    assert marks.fields() == []                     # nothing changed yet
+    change(rig, ident)
+    marks.again()
+    assert marks.fields() == [ident]
+
+
+@pytest.mark.parametrize("ident", EVERY)
+def test_no_saved_when_writing_fails(rig: Rig, marks: Marks, monkeypatch: pytest.MonkeyPatch, tmp_path, ident: str) -> None:
+    def locked(*a):
+        raise OSError("locked")
+    without_plan(rig)
+    (tmp_path / "a_file").write_text("")
+    monkeypatch.setattr(TS, "write_prefs", locked)
+    monkeypatch.setattr(TS, "write_simbrief_id", lambda *a: False)
+    monkeypatch.setattr(rig.p, "sel_path", lambda: str(tmp_path / "a_file" / "sel.json"))
+    change(rig, ident)
+    marks.again()
+    assert marks.fields() == []
+
+
+@pytest.mark.parametrize("ident", ["##simbrief_id", "##vatsim_id", "##ivao_id"])
+def test_a_cleared_id_says_saved_behind_the_grey_words(rig: Rig, marks: Marks, ident: str) -> None:
+    fill(rig, ident, "123456")
+    rig.key(rig.x.VK_A, flags=rig.x.ControlFlag)
+    rig.key(rig.x.VK_DELETE)
+    rig.draw(2.0)
+    marks.again()
+    words = {"##simbrief_id": "not set", "##vatsim_id": "not needed with xPilot", "##ivao_id": "when you fly on IVAO"}
+    assert words[ident] in rig.win.ui.canvas.texts and marks.fields() == [ident]
+
+
+def test_a_slider_says_saved_only_when_it_is_let_go(rig: Rig, marks: Marks) -> None:
+    slide(rig, "##bar_font", 0.9, release=False)
+    assert marks.fields() == []
+    x, y = rig.x.mouse
+    rig.mouse(rig.x.MouseUp, x - rig.x.geo[0], rig.x.geo[1] - y)
+    rig.draw()
+    assert marks.fields() == ["##bar_font"]
+    slide(rig, "##bar_font", 0.3, release=False)    # dragged again: gone until it is written
+    assert marks.fields() == []
+    x, y = rig.x.mouse
+    rig.mouse(rig.x.MouseUp, x - rig.x.geo[0], rig.x.geo[1] - y)
+    rig.draw()
+    assert marks.fields() == ["##bar_font"]
+
+
+def test_saved_goes_by_itself_and_comes_back_with_a_new_change(rig: Rig, marks: Marks) -> None:
+    change(rig, "##callouts")
+    marks.again(2.5)
+    assert marks.fields() == ["##callouts"]
+    rig.draw(0.6)                                   # X-Plane just draws on: no click, nothing changed
+    assert marks.fields() == []
+    change(rig, "##callouts")
+    marks.again()
+    assert marks.fields() == ["##callouts"]
+    rig.draw(3.0)
+    assert marks.fields() == [] and not settings_ui.fading()
+
+
+def test_each_saved_goes_at_its_own_time(rig: Rig, marks: Marks) -> None:
+    change(rig, "##callouts")
+    rig.draw(2.0)
+    change(rig, "##units")
+    rig.draw(1.5)
+    assert marks.fields() == ["##units"]
+    rig.draw(2.0)
+    assert marks.fields() == []
+
+
+def test_the_wheel_label_fits_before_its_box(rig: Rig) -> None:
+    shown = rig.win.ui.canvas.texts
+    assert "Tarmac Navigation Wheel" in shown and "Blue line on ground" not in shown
+    end = glui.PAD + glui.INDENT + len("Tarmac Navigation Wheel") * glui.FONT_W       # it stands under a group
+    assert end + glui.GAP_X <= settings_ui.CONTROL_X
+    assert rig.win.ui.hits["##ground_line"].rect[0] == settings_ui.CONTROL_X
+
+
+def test_saved_is_gone_after_the_window_is_closed(rig: Rig, marks: Marks) -> None:
+    change(rig, "##callouts")
+    marks.again()
+    assert marks.fields() == ["##callouts"]
+    rig.p.close_settings()
+    rig.p.open_settings()
+    rig.win = rig.p.set_win
+    rig.draw()
+    assert marks.fields() == []
+
+
+def test_saved_stands_after_the_grey_words(rig: Rig, marks: Marks) -> None:
+    for ident, words in (("##callouts", "each once per flight"), ("##real_traffic", "looked at when you are at an airport")):
+        change(rig, ident)
+        if ident == "##real_traffic":               # on again: the longest words, still inside the window
+            change(rig, ident)
+        marks.again()
+        assert words in rig.win.ui.canvas.texts and ident in marks.fields()
+    change(rig, "##tarmacpilot")                    # it was off: TarmacPilot was not there at the start
+    marks.again()
+    assert "leads while it shows a route" in rig.win.ui.canvas.texts and "##tarmacpilot" in marks.fields()
+
+
+def test_buttons_and_headings_say_nothing(rig: Rig, marks: Marks) -> None:
+    rig.click("Reset##bar_reset")
+    rig.click("Fetch##fetch")
+    rig.click("head:obs")
+    rig.click("head:obs")
+    marks.again()
+    assert marks.fields() == []
+
+
+# every act name the settings window had before the groups were laid out as TarmacPilot's
+ACTS = {"real_traffic", "vatsim_id", "ivao_id", "simbrief_id", "fetch", "tarmacpilot", "sim_bar", "bar_opacity",
+        "bar_opacity_save", "bar_font", "bar_font_save", "bar_reset", "callouts", "ground_line", "ball_dist",
+        "ball_dist_save", "ball_day", "ball_night", "ball_size", "ball_size_save", "ball_bright", "ball_bright_save", "ball_glow", "ball_glow_save", "flight_bar", "fbar_opacity", "fbar_opacity_save", "fbar_font", "fbar_font_save", "fbar_reset",
+        "units", "dep.icao", "arr.icao", "close", "section"}
+
+
+def test_every_act_is_still_reached(rig: Rig, marks: Marks, monkeypatch: pytest.MonkeyPatch) -> None:
+    without_plan(rig)
+    seen = set()
+    real = rig.p.settings_act
+    monkeypatch.setattr(rig.p, "settings_act", lambda name, value: seen.add(name) or real(name, value))
+    marks.again()
+    for ident in SLIDERS + [i for i, _ in LISTS] + [i for i, _ in TYPED]:       # first: a box switched off hides them
+        change(rig, ident)
+    for ident in ("Reset##bar_reset", "Reset##fbar_reset", "Fetch##fetch", "head:obs"):
+        rig.click(ident)
+    for ident in CHECKS:
+        rig.click(ident)
+    rig.click("Close")
+    assert seen == ACTS

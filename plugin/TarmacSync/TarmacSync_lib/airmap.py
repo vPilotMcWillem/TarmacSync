@@ -15,6 +15,7 @@ import os
 import re
 import time
 from array import array
+from bisect import bisect_left, bisect_right
 from ctypes import CFUNCTYPE, c_float, c_int, c_uint, c_void_p
 from itertools import chain as joined
 
@@ -38,6 +39,7 @@ NAME_APART_PX, STAND_FROM = 220, 0.45               # the same name again after 
 LOD_M = (0.0, 3.0, 8.0, 20.0, 60.0, 150.0)          # point spacing of the prepared detail levels
 POINT_PX, CLICK_PX = 3.0, 5
 HEAD_PX, FOOT_PX, SIDE_PX = 26, 25, 8               # head and foot grow with the letters
+AHEAD_AT = 0.33                                     # [C]: the aircraft this far up the map, from below
 LETTER_PX, LETTER_MIN, LETTER_MAX = 8.5, 0.8, 3.0  # height of a capital at size 1; the size follows the bar and its text setting
 ZOOM_FROM_M, ZOOM_MAX = 600.0, 1.7                  # zoomed in closer than this the names grow too
 
@@ -176,12 +178,44 @@ def simplify(ring, tol):
     return out if len(out) >= 3 else list(ring)
 
 
-SEAM_M = 0.1                # a strip this far to both sides of where two pieces of asphalt meet: no hairline between them
-
-
 def fill_rings(rings, union=False, pause=lambda: None):
     """Triangles [(p, q, r)] that fill what lies inside rings[0] and in none of the other rings (union=True: inside any
     of the rings).  Even-odd per ring, cut into trapezoids from south to north, so a ring may cross itself or another."""
+    def kind(inside):
+        return 0 if (inside if union else len(inside) == 1 and 0 in inside) else None
+    return _trapezoids(rings, lambda: kind, 1, pause)[0]
+
+
+def pavement(polys, pause=lambda: None):
+    """(asphalt, unpaved) triangles of all areas together, no two on the same spot: a see-through map then has no dark
+    spots or lines where areas overlap.  polys = [[outer ring, holes...]]: asphalt is inside an area and in none of its
+    holes; unpaved is the rest of what lies in a hole (one area's holes never cover another's asphalt)."""
+    of = [(a, i > 0) for a, rings in enumerate(polys) for i in range(len(rings))]     # per ring: its area, a hole or not
+
+    def kind(inside):
+        outers, holed = set(), set()
+        for n in inside:
+            area, hole = of[n]
+            (holed if hole else outers).add(area)
+        return 0 if not outers <= holed else 1 if holed else None
+    return _trapezoids([r for rings in polys for r in rings], lambda: kind, 2, pause)
+
+
+def _zip(out, south, north, y0, y1):
+    """The triangles of a trapezoid with points (x, west to east) along its south and its north side."""
+    i = j = 0
+    while i < len(south) - 1 or j < len(north) - 1:
+        if j == len(north) - 1 or (i < len(south) - 1 and south[i + 1] <= north[j + 1]):
+            out.append(((south[i], y0), (south[i + 1], y0), (north[j], y1)))
+            i += 1
+        else:
+            out.append(((south[i], y0), (north[j + 1], y1), (north[j], y1)))
+            j += 1
+
+
+def _trapezoids(rings, rule, kinds, pause):
+    """One list of triangles per kind.  rule()(the rings a spot is inside) = its kind, or None for nothing.  Trapezoids
+    that lie against each other share their corners, so there is no hairline between them and no overlap."""
     edges = []                                      # (south y, north y, x at the south end, dx per metre north, ring)
     for n, ring in enumerate(rings):
         for (ax, ay), (bx, by) in zip(ring, ring[1:] + ring[:1]):
@@ -191,31 +225,29 @@ def fill_rings(rings, union=False, pause=lambda: None):
                 edges.append((ay, by, ax, (bx - ax) / (by - ay), n))
     edges.sort()
     levels = sorted({y for e in edges for y in e[:2]}, reverse=True)     # the lowest is taken first
-    out, active, opened, k = [], [], {}, 0
+    out, active, opened, k = [[] for _ in range(kinds)], [], {}, 0
+    kind_of = rule()
 
     def x(i, y):
         e = edges[i]
         return e[2] + (y - e[0]) * e[3]
 
-    def close(pair, south, north):
-        a, b = (x(pair[0], south), south), (x(pair[1], south), south)
-        c, d = (x(pair[1], north), north), (x(pair[0], north), north)
-        if b[0] > a[0]:
-            out.append((a, b, c))
-        if c[0] > d[0]:
-            out.append((a, c, d))
+    def side(pair, y, points):
+        """One side of the trapezoid at height y: its corners, and those of its neighbours that lie between."""
+        west, east = x(pair[0], y), x(pair[1], y)
+        if east <= west:
+            return [west]
+        return [west] + points[bisect_right(points, west):bisect_left(points, east)] + [east]
 
-    def seam(y):
-        """Where an ending and a beginning piece lie against each other at height y."""
-        ending = [(x(l, y), x(r, y)) for l, r in opened if (l, r) not in here]
-        for l, r in here:
-            if (l, r) in opened or not ending:
-                continue
-            west, east = x(l, y), x(r, y)
-            for w, e in ending:
-                a, b = max(w, west), min(e, east)
-                if b > a:
-                    out.extend((((a, y - SEAM_M), (b, y - SEAM_M), (b, y + SEAM_M)), ((a, y - SEAM_M), (b, y + SEAM_M), (a, y + SEAM_M))))
+    def turn(y, here):
+        """The trapezoids that end at y are made, those that begin there get their south side."""
+        ending = [pair for pair in opened if pair not in here]
+        starting = [pair for pair in here if pair not in opened]
+        points = sorted({x(i, y) for pair in ending + starting for i in pair[:2]})
+        for pair in ending:
+            south, below = opened[pair]
+            _zip(out[pair[2]], below, side(pair, y, points), south, y)
+        return {pair: opened[pair] if pair in opened else (y, side(pair, y, points)) for pair in here}
 
     y0 = levels.pop() if levels else 0.0
     while levels:
@@ -237,23 +269,16 @@ def fill_rings(rings, union=False, pause=lambda: None):
         if cut < y1:
             levels += [y1, cut]
             continue
-        inside, here, left = set(), {}, None
+        inside, here, left, now = set(), [], None, None
         for i in active:
             inside ^= {edges[i][4]}
-            filled = bool(inside) if union else len(inside) == 1 and 0 in inside
-            if filled and left is None:
-                left = i
-            elif not filled and left is not None:
-                here[left, i] = opened.get((left, i), y0)       # between the same two edges: one trapezoid goes on
-                left = None
-        for pair, south in opened.items():
-            if pair not in here:
-                close(pair, south, y0)
-        if not union:
-            seam(y0)
-        opened, y0 = here, y1
-    for pair, south in opened.items():
-        close(pair, south, y0)
+            new = kind_of(inside) if inside else None
+            if new != now:
+                if now is not None:
+                    here.append((left, i, now))     # between the same two edges: one trapezoid goes on
+                left, now = i, new
+        opened, y0 = turn(y0, dict.fromkeys(here)), y1
+    turn(y0, {})
     return out
 
 
@@ -321,12 +346,11 @@ def build(root, airport, pause=lambda: None):
         polys, lines = polys + own_polys, own_lines or lines
     layers = {}
     for name, tol in (("fine", FINE_M), ("coarse", COARSE_M)):
-        asphalt, unpaved = [], []
+        thin = []
         for rings in polys:
-            thin = [simplify(r, tol) for r in rings]
-            asphalt += fill_rings(thin, pause=pause)
-            unpaved += fill_rings(thin[1:], True, pause)
+            thin.append([simplify(r, tol) for r in rings])
             pause()
+        asphalt, unpaved = pavement(thin, pause)
         layers[name] = (tiles(asphalt), tiles(unpaved))
     runways = []
     for q in rows:
@@ -357,7 +381,7 @@ def projection(mid):
     return lambda lat, lon: ((lon - lon0) * kx, (lat - lat0) * KY)
 
 
-MAP_LAYERS = 2              # raise when the layers are made or drawn differently: an older map is then never shown
+MAP_LAYERS = 3              # raise when the layers are made or drawn differently: an older map is then never shown
 
 
 def _made_from(root, airport):
@@ -763,9 +787,10 @@ def _draw(GL, mode, packed):
 class MapWindow:
     """The window under a bar.  data = read(); here() -> (lat, lon, heading); remember(half_m) saves the zoom."""
     low, high = MIN_M, MAX_M                        # as far as one zooms in and out (half of the shortest side)
+    mag = staticmethod(lambda: None)                # the magnetic heading for the footer; none = not shown
 
-    def __init__(self, geo, here, remember, half_m=None, opacity=lambda: 92, size=lambda: 1.0):
-        self.here, self.remember, self.opacity, self.size = here, remember, opacity, size
+    def __init__(self, geo, here, remember, half_m=None, opacity=lambda: 92, size=lambda: 1.0, mag=lambda: None):
+        self.here, self.remember, self.opacity, self.size, self.mag = here, remember, opacity, size, mag
         self.half, self.auto = half_m or START_M, half_m is None
         self.data, self.text = None, "Reading the airport..."
         self.weather, self.foot = (), (None, None)      # the weather lines, longest first; the footer as laid out
@@ -773,6 +798,7 @@ class MapWindow:
         self.hard, self.hard_at = (), []            # hard holding points as given, and in metres
         self.moved, self.drag, self.now = (0.0, 0.0), None, (1.0, 0.0)
         self.key, self.ready, self.failed = None, None, False
+        self.ahead = False                          # [C]: the aircraft low on the map, more of what is ahead
         self.names, self.current = [], ""
         self.packed, self.route_flat = {}, None     # the arrays of the airport (made once), and of the route line
         self.quick = None
@@ -902,7 +928,7 @@ class MapWindow:
             GL.glDisable(GL.GL_CULL_FACE)
         GL.glEnableClientState(GL.GL_VERTEX_ARRAY)
         try:
-            a = max(0.0, min(1.0, self.opacity() / 100.0))
+            a = self.see_through()
             GL.glColor4f(*(_hex("#16243F") + (a,)))
             back = _packed([(left, bottom), (right, bottom), (right, top), (left, bottom), (right, top), (left, top)])
             _draw(GL, GL.GL_TRIANGLES, back)
@@ -915,6 +941,10 @@ class MapWindow:
                 GL.glEnable(GL.GL_CULL_FACE)
             GL.glLineWidth(1.0)
 
+    def see_through(self):
+        """The Opacity slider of the settings, 0..1: for the background and the pavement."""
+        return max(0.0, min(1.0, self.opacity() / 100.0))
+
     def write(self, GL, verts, color, high):
         """Letters: smooth lines, thicker when they are higher."""
         GL.glEnable(GL.GL_LINE_SMOOTH)
@@ -924,27 +954,30 @@ class MapWindow:
         GL.glDisable(GL.GL_LINE_SMOOTH)
 
     def paint_frame(self, GL, left, top, right, bottom, k):
-        """The airport at the top, [+] [-] and the scale."""
+        """The airport at the top, [+] [C] [-] and the scale."""
         high = LETTER_PX * k
         self.write(GL, _packed(letters.lines(self.data["icao"] if self.data is not None else self.text, left + 10, top - 8 * k - high, high)), GREY, high)
         if self.data is not None:
             y = top - 8 * k - high
-            self.write(GL, _packed(letters.lines("[+]", right - 60 * k, y, high) + letters.lines("[-]", right - 30 * k, y, high)),
-                       WHITE, high)
+            self.write(GL, _packed(letters.lines("[+]", right - 90 * k, y, high) + letters.lines("[C]", right - 60 * k, y, high)
+                               + letters.lines("[-]", right - 30 * k, y, high)), WHITE, high)
             self.write(GL, self.footer(left, right, bottom, k, high), WHITE, high)
 
     def scale_text(self):
         return units.distance(int(self.half), 1, down=True)
 
     def footer(self, left, right, bottom, k, high):
-        """The weather at the bottom left, the scale at the bottom right; laid out only when something changed."""
+        """The weather and the magnetic heading at the bottom left, the scale at the bottom right; laid out only when something changed."""
         scale = self.scale_text()
-        key = (scale, self.weather, left, right, bottom, k)
+        mag = self.mag()
+        hdg = "" if mag is None else "HDG %03d" % (int(mag + 0.5) % 360 or 360)      # whole degrees, 360 for north
+        key = (scale, self.weather, hdg, left, right, bottom, k)
         if self.foot[0] != key:
             at = right - 10 - letters.width(scale, high)
             found = letters.lines(scale, at, bottom + 8 * k, high)
             room = at - (left + 10) - 2 * high          # never over the scale
-            line = next((t for t in self.weather if letters.width(t, high) <= room), "")
+            fits = ("  ".join(p for p in (t, hdg) if p) for t in self.weather + ("",))     # the weather gives way first
+            line = next((t for t in fits if letters.width(t, high) <= room), "")
             if line:
                 found = found + letters.lines(line, left + 10, bottom + 8 * k, high)
             self.foot = key, _packed(found)
@@ -953,7 +986,13 @@ class MapWindow:
     def paint_map(self, GL, bounds):
         lat, lon, heading = self.here()
         x, y = self.data["proj"](lat, lon)
-        view = View((x + self.moved[0], y + self.moved[1]), heading, self.half, bounds)
+        ex, ey = self.moved
+        if self.ahead:                              # worked out each frame: it holds when turning and zooming
+            tall = bounds[3] - bounds[1]
+            scale = min(bounds[2] - bounds[0], tall) / (2.0 * self.half)
+            ax, ay = pan(0.0, (AHEAD_AT - 0.5) * tall, scale, heading)
+            ex, ey = ex + ax, ey + ay
+        view = View((x + ex, y + ey), heading, self.half, bounds)
         self.now = (view.scale, heading)
         at = view.point((x, y))
         names, high, tall = self.labels(view, at + (self.aircraft_size(view.scale),))
@@ -992,8 +1031,9 @@ class MapWindow:
         try:
             self.turn(GL, view)
             asphalt, unpaved = self.arrays("layers", "fine" if self.half <= COARSE_FROM_M else "coarse")
-            for part, color in ((unpaved, UNPAVED), (asphalt, ASPHALT)):    # one area's holes never cover another's asphalt
-                GL.glColor4f(*color)
+            see = self.see_through()
+            for part, color in ((unpaved, UNPAVED), (asphalt, ASPHALT)):    # they never lie on each other: pavement()
+                GL.glColor4f(*(color[:3] + (color[3] * see,)))
                 squares(part, GL.GL_TRIANGLES)
             step = max(v for v in LOD_M if v <= POINT_PX / max(view.scale, 1e-6))
             width(NETWORK, 2.0)
@@ -1053,7 +1093,7 @@ class MapWindow:
             color = LETTERS_NOW if kind == "now" else WHITE if kind == "stand" else YELLOW
             put(x, y, lambda: self.write(GL, text, color, high))
 
-    # -- mouse: wheel or [+] [-] = zoom, drag = move, a click = the aircraft in the middle again
+    # -- mouse: wheel or [+] [-] = zoom, [C] = the aircraft low on the map, drag = move, a click = the aircraft in the middle again
     def zoom(self, steps):
         self.auto = False
         self.half = max(self.low, min(self.high, self.half * 0.82 ** steps))
@@ -1067,8 +1107,11 @@ class MapWindow:
         if status == xp.MouseDown:
             left, top, right, bottom = xp.getWindowGeometry(wid)
             k = self.grown()
-            if y >= top - HEAD_PX * k and x >= right - 64 * k:
-                self.zoom(1 if x < right - 33 * k else -1)
+            if y >= top - HEAD_PX * k and x >= right - 94 * k:
+                if right - 63 * k <= x < right - 33 * k:
+                    self.moved, self.ahead = (0.0, 0.0), True
+                else:
+                    self.zoom(1 if x < right - 63 * k else -1)
             else:
                 self.drag = (x, y, False)
         elif self.drag is not None and status == xp.MouseDrag:
@@ -1079,6 +1122,6 @@ class MapWindow:
                 self.drag = (x, y, True)
         elif self.drag is not None:
             if not self.drag[2]:
-                self.moved = (0.0, 0.0)
+                self.moved, self.ahead = (0.0, 0.0), False
             self.drag = None
         return 1

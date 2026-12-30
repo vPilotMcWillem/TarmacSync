@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """Wind, temperature and QNH of an airport from its real METAR, for the foot of the map.  Only what the report says: a group
-that is missing or unreadable is left out, a report older than two hours is not used.  No X-Plane calls, no network."""
+that is missing or unreadable is left out, of several reports the newest counts, however old.  No X-Plane calls, no network."""
 import datetime
 import glob
 import os
@@ -13,32 +13,44 @@ KNOTS = {"KT": 1.0, "MPS": 1.943844, "KMH": 0.539957}
 WIND = re.compile(r"^(\d{3}|VRB|///)(\d{2,3}|//)(?:G(\d{2,3}))?(KT|MPS|KMH)$")
 TEMP = re.compile(r"^(M?\d{2})/(M?\d{2}|//)?$")
 FILES = os.path.join("Output", "real weather")
-NEWEST_FILES = 4                # an airport that is not in the newest file (a late report) is looked for in these
+NEWEST_FILES = 4                # an airport can be late: these are all read, older files only while none has it
 
 
 def _now():
     return datetime.datetime.now(datetime.timezone.utc)
 
 
-def fresh(metar, now=None):
-    """True when the report's own time (ddhhmmZ) is at most two hours old."""
+def when(metar, now=None):
+    """The moment of the report's own time (ddhhmmZ), the last one that is not ahead of now; None without one."""
     hit = re.search(r"\b(\d{2})(\d{2})(\d{2})Z\b", metar or "")
     if not hit:
-        return False
+        return None
     now = now or _now()
     day, hour, minute = (int(v) for v in hit.groups())
-    for back in (0, 1):                             # this month, else the one before (just after the first)
-        year, month = now.year, now.month - back
-        if month < 1:
-            year, month = year - 1, 12
+    for back in (0, 1, 2):                          # this month, else an earlier one (just after the first)
+        year, month = divmod(now.year * 12 + now.month - 1 - back, 12)
+        month += 1
         try:
             then = datetime.datetime(year, month, day, hour, minute, tzinfo=datetime.timezone.utc)
         except ValueError:
             continue
-        age = (now - then).total_seconds()
-        if age >= -600.0:                           # a report stamped a few minutes ahead is of now
-            return age <= MAX_AGE_S
-    return False
+        if (now - then).total_seconds() >= -600.0:  # a report stamped a few minutes ahead is of now
+            return then
+    return None
+
+
+def fresh(metar, now=None):
+    """True when the report's own time is at most two hours old."""
+    now = now or _now()
+    then = when(metar, now)
+    return then is not None and (now - then).total_seconds() <= MAX_AGE_S
+
+
+def newest(reports, now=None):
+    """The report with the latest time of its own (the first of equal ones), or ""."""
+    now = now or _now()
+    timed = [(when(r, now), r) for r in reports if isinstance(r, str)]
+    return max((t for t in timed if t[0]), key=lambda t: t[0], default=(None, ""))[1]
 
 
 def parse(metar):
@@ -81,16 +93,18 @@ def texts(items):
 
 
 def from_files(root, icao, now=None):
-    """The newest report of this airport in X-Plane's own real-weather files, or ""."""
+    """The last known report of this airport in X-Plane's own real-weather files, or ""."""
     head = re.compile(r"^(?:METAR |SPECI )?%s \d{6}Z .*$" % re.escape(icao or "-"), re.M)
     files = sorted(glob.glob(os.path.join(glob.escape(root), FILES, "metar-*.txt")), reverse=True)
-    for path in files[:NEWEST_FILES]:
+    found = []
+    for number, path in enumerate(files):
+        if found and number >= NEWEST_FILES:
+            break
         try:
             with open(path, encoding="utf-8", errors="replace") as f:
-                found = head.findall(f.read())
+                text = f.read()
         except OSError:
             continue
-        usable = [line.strip() for line in found if fresh(line, now)]
-        if usable:
-            return max(usable, key=lambda line: re.search(r"\b(\d{6})Z", line).group(1))
-    return ""
+        if "%s " % icao in text:
+            found += [line.strip() for line in head.findall(text)]
+    return newest(found, now)

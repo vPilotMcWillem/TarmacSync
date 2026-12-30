@@ -66,9 +66,9 @@ def test_own_route_never_takes_marks_from_tarmacpilots_file(tmp_path, monkeypatc
     monkeypatch.setattr(p, "stand_check", lambda live: None)
     for tp in (file, None, dict(file, total_m=500.0)):
         monkeypatch.setattr(TS, "read_taxi", lambda root, tp=tp: tp)
-        monkeypatch.setattr(p, "own_route", lambda live, leading: None if leading else dict(own))
+        monkeypatch.setattr(p, "own_route", lambda live: dict(own))
         assert p.taxi_now(None, 0.0)
-    assert called == ["tarmacpilot"]
+    assert called == []                                  # the bar is always our own route
 
 
 def test_marks_are_computed_once_per_route(monkeypatch):

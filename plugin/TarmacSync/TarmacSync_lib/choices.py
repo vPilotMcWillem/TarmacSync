@@ -148,7 +148,7 @@ def row_layout(head: str, rows: list[tuple[str, str, str]], room: float, scale: 
         if table * CHAR_PX * scale <= avail:
             break
     scale = min(scale, avail / (CHAR_PX * max(table, longest_word(head))))
-    lines = title_lines(head, avail, scale)
+    lines = title_lines(head, avail, scale) if head else []      # no title: only the rows
     wide = max([table] + [len(line) for line in lines]) * CHAR_PX * scale
     return Layout(scale, lines, short, x2 * CHAR_PX * scale, x3 * CHAR_PX * scale, int(min(room, math.ceil(wide + margin(pad)))))
 

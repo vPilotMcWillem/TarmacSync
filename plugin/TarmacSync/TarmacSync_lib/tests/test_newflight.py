@@ -120,6 +120,13 @@ def test_the_same_plan_after_a_newly_loaded_flight_starts_clean(sim) -> None:
     assert_clean(p)
 
 
+def test_a_taxi_bar_closed_with_its_x_is_back_after_a_new_flight(sim) -> None:
+    p = sim.start()
+    p.bar_closed.add("sim_bar")
+    p.new_flight()
+    assert p.bar_wanted()
+
+
 def test_the_message_that_comes_after_the_start_of_x_plane(sim) -> None:
     choose(sim, sim.start())
     p = sim.restart()

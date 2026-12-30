@@ -55,7 +55,7 @@ def test_only_real_airport_data(tmp_path):
     d = read(tmp_path)
     asphalt, unpaved = d["layers"]["fine"]
     w, h = max(q[2] for q in asphalt) - min(q[0] for q in asphalt), max(q[3] for q in asphalt) - min(q[1] for q in asphalt)
-    assert abs(area(corners(asphalt)) - w * h * 15.0 / 16.0) / (w * h) < 1e-3      # round the hole; the seam strips count double
+    assert abs(area(corners(asphalt)) - w * h * 15.0 / 16.0) / (w * h) < 1e-5      # round the hole
     assert abs(area(corners(unpaved)) - w * h / 16.0) / (w * h) < 1e-5
     assert d["lines"][0.0] and not d["network"][0.0]                 # the painted and green lines, not the other one
     assert len(d["runways"]) == 1 and len(d["stands"]) == 2
@@ -64,7 +64,7 @@ def test_only_real_airport_data(tmp_path):
 
 def test_triangles_cover_a_ring_that_is_not_convex():
     ring = [(0, 0), (100, 0), (100, 100), (60, 100), (60, 40), (40, 40), (40, 100), (0, 100)]
-    assert abs(area(A.fill_rings([ring])) - (100 * 100 - 20 * 60)) < 100 * 3 * A.SEAM_M    # the seam strips count double
+    assert abs(area(A.fill_rings([ring])) - (100 * 100 - 20 * 60)) < 1e-6
     circle = [(50 * math.cos(k / 20.0), 50 * math.sin(k / 20.0)) for k in range(126)]
     small = A.simplify(circle, 1.5)
     assert len(small) < 40 and abs(area(A.fill_rings([small])) - math.pi * 2500) < 250
@@ -286,6 +286,46 @@ def test_zoom_move_recentre(tmp_path, monkeypatch):
     assert abs(m.half - before) < 1e-6
 
 
+def test_c_puts_the_aircraft_low_on_the_map(tmp_path, monkeypatch):
+    p, x, frame, click = rig(tmp_path, monkeypatch)
+    click()
+    ready(p)
+    m = p.map_win
+    left, top, right, bottom = x.wins[7]
+    k = m.grown()
+    bounds = (left + A.SIDE_PX, bottom + A.FOOT_PX * k, right - A.SIDE_PX, top - A.HEAD_PX * k)
+    got = []
+    monkeypatch.setattr(m, "paint_ground", lambda GL, view: got.append(view))
+    monkeypatch.setattr(m, "paint_names", lambda *a: None)
+    monkeypatch.setattr(A, "native_box", lambda *a: (0, 0, 1, 1))
+
+    class GL:
+        def __getattr__(self, name):
+            return 0 if name.startswith("GL_") else lambda *a: None
+    monkeypatch.setattr(A, "_draw", lambda *a: None)
+
+    def aircraft(heading):
+        monkeypatch.setattr(m, "here", lambda: (52.0105, 3.998, heading))
+        m.paint_map(GL(), bounds)
+        px, py = got[-1].point(m.data["proj"](52.0105, 3.998))
+        return (px - bounds[0]) / (bounds[2] - bounds[0]), (py - bounds[1]) / (bounds[3] - bounds[1])
+
+    def near(heading, up):
+        across, high = aircraft(heading)
+        return abs(across - 0.5) < 1e-6 and abs(high - up) < 1e-6
+
+    assert near(90.0, 0.5)
+    m.click(7, right - 45 * k, top - 10, 1, None)                    # [C]
+    assert m.moved == (0.0, 0.0) and near(90.0, 0.33) and near(228.0, 0.33)
+    m.wheel(7, 0, 0, 0, 2, None)
+    assert near(228.0, 0.33)
+    m.click(7, right - 15 * k, top - 10, 1, None)                    # [-]
+    assert near(47.0, 0.33)
+    m.click(7, 800, 700, 1, None)
+    m.click(7, 800, 700, 3, None)
+    assert near(47.0, 0.5)
+
+
 def test_drawing_uses_every_layer(tmp_path, monkeypatch):
     p, x, frame, click = rig(tmp_path, monkeypatch)
     click()
@@ -308,8 +348,8 @@ def test_drawing_uses_every_layer(tmp_path, monkeypatch):
     real = A.letters.lines
     monkeypatch.setattr(A.letters, "lines", lambda text, *a: (texts.append(text), real(text, *a))[1])
     p.map_win.draw(7, None)
-    assert not p.map_win.failed and texts[-4:] == ["TEST", "[+]", "[-]", "%d m" % int(p.map_win.half)]
-    assert "A" in texts[:-4] and "36" not in texts                  # the taxiway on the bar; the runway is out of view
+    assert not p.map_win.failed and texts[-5:] == ["TEST", "[+]", "[C]", "[-]", "%d m" % int(p.map_win.half)]
+    assert "A" in texts[:-5] and "36" not in texts                  # the taxiway on the bar; the runway is out of view
     drawn = [a[0] for name, a in calls if name == "glDrawArrays"]
     assert drawn.count("GL_TRIANGLES") >= 2 and drawn.count("GL_LINES") >= 2
     names = [name for name, a in calls]
@@ -379,7 +419,7 @@ def test_the_letters_grow_with_the_bar_its_text_setting_and_zooming_in(tmp_path,
     assert abs(m.name_high() - 2.0 * A.LETTER_PX * 4.0 ** 0.35) < 1e-6            # zoomed in: the names grow too
     before = m.half
     left, top, right, bottom = x.wins[7]
-    m.click(7, right - 45 * 2, top - 20 * 2, 1, None)                             # [+] and [-] are found where they are drawn
+    m.click(7, right - 75 * 2, top - 20 * 2, 1, None)                             # [+] and [-] are found where they are drawn
     assert m.half < before
     m.click(7, right - 15 * 2, top - 20 * 2, 1, None)
     assert abs(m.half - before) < 1e-6
@@ -434,3 +474,96 @@ def test_the_runway_sign_stays_on_the_map_and_is_yellow_on_blue():
     assert A.along_runway(v, (100.0, 50.0), (100.0, -300.0)) == (100.0, 50.0)     # its start is on the map: there
     assert A.along_runway(v, (9000.0, 3000.0), (9000.0, -300.0)) == (9000.0, 3000.0)      # nowhere on the map
     assert A.SIGN_RUNWAY[:3] == tuple(barcanvas.SIGN_BLUE[:3])
+
+
+def times(tris, x, y):
+    """How many triangles lie on this point: more than one shows as a dark spot or a seam on a see-through map."""
+    side = lambda a, b: (b[0] - a[0]) * (y - a[1]) - (b[1] - a[1]) * (x - a[0])
+    return sum(min(s) > 0 or max(s) < 0 for s in ((side(a, b), side(b, c), side(c, a)) for a, b, c in tris))
+
+
+# a second apron over the first one and over its unpaved island
+OVER = """110 1 0.25 0 second
+111 52.008 3.997
+111 52.025 3.997
+111 52.025 4.015
+113 52.008 4.015
+"""
+
+
+def test_no_pavement_lies_twice_on_the_same_spot(tmp_path):
+    d = read(tmp_path, GROUND + OVER)
+    for detail in ("fine", "coarse"):
+        asphalt, unpaved = (corners(part) for part in d["layers"][detail])
+        xs, ys = [p[0] for t in asphalt for p in t], [p[1] for t in asphalt for p in t]
+        for i in range(97):
+            for j in range(89):
+                x, y = min(xs) + (i + 0.37) / 97 * (max(xs) - min(xs)), min(ys) + (j + 0.53) / 89 * (max(ys) - min(ys))
+                assert times(asphalt + unpaved, x, y) <= 1
+        for lat, lon, paved in ((52.006, 3.996, False), (52.009, 3.998, True), (52.022, 4.012, True), (52.003, 3.992, True)):
+            x, y = d["proj"](lat, lon)
+            assert (times(asphalt, x, y), times(unpaved, x, y)) == ((1, 0) if paved else (0, 1))
+
+
+def test_the_pavement_follows_the_opacity_slider(tmp_path, monkeypatch):
+    p, x, frame, click = rig(tmp_path, monkeypatch)
+    click()
+    ready(p)
+    colours = []
+
+    class GL:
+        def __getattr__(self, name):
+            if name == "glColor4f":
+                return lambda *c: colours.append(c)
+            return 0 if name.startswith("GL_") else lambda *a: None
+    monkeypatch.setattr(A, "_draw", lambda *a: None)
+    view = A.View(p.map_win.data["proj"](52.0105, 3.998), 0.0, 500.0, (0, 0, 800, 600))
+
+    def painted(percent):
+        p.cfg["bar_opacity"] = percent
+        colours.clear()
+        p.map_win.paint_ground(GL(), view)
+        return list(colours)
+
+    full = painted(100)
+    assert full[:2] == [A.UNPAVED, A.ASPHALT]
+    kept = dict(p.map_win.packed)
+    for percent in (50, 10):
+        got = painted(percent)
+        assert got[:2] == [c[:3] + (c[3] * percent / 100.0,) for c in (A.UNPAVED, A.ASPHALT)]
+        assert got[2:] == full[2:]                                  # lines, runways, route and stands as they were
+    assert all(p.map_win.packed[key] is value for key, value in kept.items())       # nothing made again
+
+
+def test_the_footer_shows_the_magnetic_heading_live(tmp_path, monkeypatch):
+    p, x, frame, click = rig(tmp_path, monkeypatch)
+    mag = [273.6]
+    p.refs["mag"] = "mag"
+    monkeypatch.setattr(x, "getDataf", lambda ref: mag[0] if ref == "mag" else {"hdg": 90.0}.get(ref, 0.0))
+    click()
+    ready(p)
+    m, texts, real = p.map_win, [], A.letters.lines
+    monkeypatch.setattr(A.letters, "lines", lambda text, *a: (texts.append(text), real(text, *a))[1])
+    high = A.LETTER_PX
+
+    def foot(right=900, weather=("QNH 1015  TEMP 10  WIND 230/15", "WIND 230/15")):
+        m.weather, m.foot = weather, (None, None)
+        texts.clear()
+        m.footer(0, right, 0, 1.0, high)
+        return texts[1:]
+
+    assert foot() == ["QNH 1015  TEMP 10  WIND 230/15  HDG 274"]
+    assert foot(weather=()) == ["HDG 274"]                            # no weather report: the heading stays
+    wide = lambda t: 20 + 2 * high + A.letters.width(t, high) + A.letters.width(m.scale_text(), high) + 1
+    assert foot(wide("WIND 230/15  HDG 274")) == ["WIND 230/15  HDG 274"]
+    assert foot(wide("HDG 274")) == ["HDG 274"]                       # the weather gives way first
+    assert foot(wide("HDG 274") - 3) == []                            # never over the scale
+    for value, shown in ((359.6, "HDG 360"), (0.2, "HDG 360"), (0.6, "HDG 001"), (44.4, "HDG 044")):
+        mag[0] = value
+        assert foot(weather=()) == [shown]
+    texts.clear()
+    for value, again in ((44.0, False), (43.6, False), (45.0, True)):  # laid out again only for another whole degree
+        mag[0] = value
+        texts.clear()
+        m.footer(0, 900, 0, 1.0, high)
+        assert bool(texts) is again

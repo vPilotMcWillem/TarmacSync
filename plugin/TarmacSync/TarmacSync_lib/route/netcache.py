@@ -83,6 +83,7 @@ def build(root, icao):
             drawn = painted.scenery_centerlines(path, *first)
             lamps = painted.scenery_green_lights(path, *first)
             net.scenery_lines = LightLines(net, drawn + lamps) if drawn or lamps else None
+            net.scenery_paint = LightLines(net, drawn) if drawn else None      # the yellow lines alone (yellowarc.py)
         if yellow:
             net.paint = LightLines(net, yellow)
         net.green_count = len(net.lights.lines) if net.lights else 0

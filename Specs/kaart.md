@@ -72,10 +72,11 @@ Tekenen: alles wat dit onderdeel in X-Plane op het scherm zet, is getekend met O
 - E3: Zoomen en rondkijken kan, en je komt met een klik terug.
 - E4: Het weer van het vliegveld staat op de kaart.
 - E5: De kaart heeft één vaste standaard, op elk vliegveld gelijk.
-- E6: Boven links staat de ICAO-code, rechts [+] en [-]; zolang er geen kaart is staat er ‘Reading the airport...’ of ‘No map of this airport’. De balk inklappen sluit de kaart.
+- E6: Boven links staat de ICAO-code, rechts [+], [C] en [-]; zolang er geen kaart is staat er ‘Reading the airport...’ of ‘No map of this airport’. De balk inklappen sluit de kaart.
 - E7: Namen alleen van je baan, je route en de zijwegen; de taxibaan van nu donker op geel; standnummers alleen van de terminal waar je bent en pas als je ver genoeg ingezoomd bent; namen bedekken elkaar en het toestel niet.
 - E8: Zonder weerbericht van hooguit 2 uur oud blijft het weer leeg.
 - E9: De taxibalk staat aan, de kaart is verborgen: bij elke start en na elk herladen verschijnt alleen de balk. De kaart gaat pas open met een klik op het vliegtuigje. (besluit eigenaar, 28-12-2026)
+- E10: [C] zet je toestel op 33% van onderen en in het midden tussen links en rechts; daar blijft het bij draaien en zoomen. (eigenaar, 29-12-2026)
 
 ## Uiterlijk
 

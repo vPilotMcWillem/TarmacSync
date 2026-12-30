@@ -178,12 +178,13 @@ def test_the_flight_bar_chooses_the_arrival_runway_exit_and_stand(tmp_path, monk
         assert p.sel["arr"]["exit"] == ""
 
 
-def test_with_tarmacpilots_route_the_signs_are_not_to_click(tmp_path, monkeypatch) -> None:
+def test_with_a_tarmacpilot_route_file_our_signs_stay_clickable(tmp_path, monkeypatch) -> None:
     p = O.plugin(tmp_path, monkeypatch)
     p.cfg["tarmacpilot"] = True
     O.tp_route(p, end={"label": "RWY 24"}, start={"label": "C8", "sub": "STAND"})
+    O.taxi(p, O.GATE)
     t = p.taxi_now(O.GATE, None)
-    assert t["source"] == "tarmacpilot" and [h[4] for h in TS.draw_taxi_bar(T.FakeImgui(), t, 0)] == [TS.PLANE]
+    assert t["source"] == "tarmacsync" and len(TS.draw_taxi_bar(T.FakeImgui(), t, 0)) > 1
     assert os.path.exists(os.path.join(p.root, TS.TAXI_FILE))
 
 

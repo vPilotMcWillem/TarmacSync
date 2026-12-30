@@ -41,7 +41,7 @@ Tekenen: alles wat dit onderdeel in X-Plane op het scherm zet, is getekend met O
 - Situatie: je staat of rijdt op de grond, voor vertrek of na de landing.
 - Actie: je zet de taxibalk aan.
 - Resultaat: je ziet de hele route van stand tot holding point en na de landing van baan tot stand, met afstanden, snelheid en tijden; is er nog geen route, dan staat dezelfde balk er met één regel die zegt wat ontbreekt.
-- Eisen: E3, E6, E7, E8
+- Eisen: E3, E6, E7, E8, E16
 - Status: voorlopig
 - Bron: product en code, versie 1.2.16, nagekeken 27-12-2026
 - Controles: S-TAXIBALK-01, S-TAXIBALK-02, S-TAXIBALK-27
@@ -92,8 +92,9 @@ Tekenen: alles wat dit onderdeel in X-Plane op het scherm zet, is getekend met O
 - E11: Kies je tijdens het taxiën een ander holding point, dan gaat de voortgang van het vliegtuigje in de balk gewoon verder; de balk begint niet opnieuw (eigenaar, 27-12-2026).
 - E12: De piloot kan de hele taxihandling volledig managen, zodat de taxiprocedure met de minste ingrepen vlot en efficiënt verloopt als in de real world (eigenaar, 28-12-2026). Hoofdeis: de andere eisen voor het taxiën dienen deze.
 - E13: Een gekruiste baan staat in de balk op zijn echte plek en in verhouding, met de gele streep van het holding point op zijn echte plek ervoor. Sta je voor het holding point, dan staat het vliegtuigje ook in de balk ervoor (eigenaar, 28-12-2026, S-032).
-- E14: Het kruisje sluit de balk, het zet hem niet uit: het vinkje blijft aan en bij de volgende start of herlaad is de balk er weer. (besluit eigenaar, 28-12-2026)
+- E14: Het kruisje sluit de balk, het zet hem niet uit: het vinkje blijft aan en bij de volgende start, herlaad of nieuwe vlucht is de balk er weer. (besluit eigenaar, 28-12-2026; nieuwe vlucht: melding eigenaar, 29-12-2026)
 - E15: Alle labels van de route zijn te zien, in de volgorde waarin je rijdt, zoals ATC ze noemt. Een taxibaan die je alleen kort oversteekt (hooguit 60 m, met voor en na dezelfde taxibaan) krijgt geen label: A3, A over 20 m, A3 is gewoon A3. Is een stukje te smal voor zijn label, dan schuift het label op naar de vrije ruimte ernaast; punten, strepen, de gekruiste baan en het vliegtuigje blijven op hun echte plek. De naam van een gekruiste baan (xRWY) verdringt nooit een taxibaan. Alleen als de balk zo klein is gemaakt dat niet alles past, vallen de verste labels weg; de taxibaan van nu en de eerstvolgende blijven. (eigenaar, 28-12-2026, S-035)
+- E16: Is er een route, dan staat aan het begin, onder de lijn in de rij van de taxibaanlabels, het label GO; de route begint daar (eigenaar, 29-12-2026). Alleen op een balk die daarvoor te klein is, gaan de taxibaan van nu en de eerstvolgende voor (E15).
 
 ## Uiterlijk
 
@@ -102,8 +103,8 @@ Tekenen: alles wat dit onderdeel in X-Plane op het scherm zet, is getekend met O
 - Links boven een kruisje (licht op onder de muis), daaronder het TarmacSync-pictogram. Rechts gedraaid ‘byTarmacXP’ in `grey`. Rechtsonder drie gele strepen.
 - Bovenste regel: titel in `grey`, LIVE in `live_green`, waarden van de tijden in `ink`.
 - Midden: een dikke lijn met een gele stip aan beide einden; wat nog komt is blauw (`route_b`), wat gereden is geel gestreept; een wit vliegtuigje (neus naar rechts) schuift vloeiend mee.
-- Taxibanen: een punt op de lijn waar de ene taxibaan in de andere overgaat, nooit een streepje: een streep dwars op de lijn is altijd een holding point (besluit eigenaar, 28-12-2026); en de naam in een vakje eronder; de taxibaan van nu donker op geel, gereden namen wit, komende grijs; een taxibaan die je kunt wijzigen heeft een blauwe rand en licht op onder de muis. Elke taxibaan van de route heeft een label (zie de eis hierover). Het holding point staat tegen de baan aan.
-- Aan de einden: borden met gele letters op blauw (`name_blue_dark`): links de stand of de baan, rechts de baan of de stand; het standbord vet, met alleen het nummer. Een aanklikbaar bord heeft een lichtblauwe rand en wordt lichter onder de muis. Eronder ‘STAND’, ‘START’ of het holding point.
+- Taxibanen: een punt op de lijn waar de ene taxibaan in de andere overgaat, nooit een streepje: een streep dwars op de lijn is altijd een holding point (besluit eigenaar, 28-12-2026); en de naam in een vakje eronder; de taxibaan van nu donker op geel, gereden namen wit, komende grijs; een taxibaan die je kunt wijzigen heeft een blauwe rand en licht op onder de muis. Elke taxibaan van de route heeft een label (zie de eis hierover). Het holding point staat tegen de baan aan. Onder het begin van de route staat altijd het label GO, als een gewoon label dat niet aanklikbaar is; de andere labels schuiven ervoor op.
+- Aan de einden: borden met gele letters op blauw (`name_blue_dark`): links de stand of de baan, rechts de baan of de stand; het standbord vet, met alleen het nummer. Een aanklikbaar bord heeft een lichtblauwe rand en wordt lichter onder de muis. Eronder ‘STAND’ of het holding point.
 - Wachtbalk: ‘TAXI - <vliegveld>’, rechts de borden van baan en stand, het vliegtuigje midden op een grijze lijn, eronder de wachtregel in een vakje met blauwe rand.
 - Ingeklapt: alleen het pictogram, zonder rand.
 - Alles schaalt mee met de balk; de letters ook met Text size (standaard 130%).

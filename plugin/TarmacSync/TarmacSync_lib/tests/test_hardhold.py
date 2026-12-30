@@ -291,7 +291,7 @@ def test_the_real_route_shows_every_name_in_order_and_the_crossing_as_one_taxiwa
     t = route_taxi()
     row, hits, im = row_of(t)
     check(row, im)
-    assert [q for q, _a, _b in row] == SHOWN[:5] + [SIGN] + SHOWN[5:]
+    assert [q for q, _a, _b in row] == ["GO"] + SHOWN[:5] + [SIGN] + SHOWN[5:]
     assert t == route_taxi()                                    # the data of the route stays as it was
     x0, x1, ly, _r = im.plane_box
     x = lambda m: x0 + (x1 - x0) * m / t["total_m"]
@@ -309,11 +309,11 @@ def test_the_real_route_shows_every_name_in_order_and_the_crossing_as_one_taxiwa
     assert TS.on_taxiway((box["A3"][0], -low), (0, 0), none) is None
     for q, i in (("B", 3), ("C", 4), ("C3", 5), ("W5", 6), ("Z", 7), ("V", 8), ("V4", 9)):
         assert on(box[q][0], low) == i, q
-    colours = {r[4] for r in im.rects if r[0] == row[0][1] and r[1] > ly + 8}
+    colours = {r[4] for r in im.rects if r[0] == row[1][1] and r[1] > ly + 8}
     assert TS.BAR_YELLOW in colours
     for progress, yellow in ((260.0, True), (300.0, True), (400.0, False)):     # on A, on the second A3, on B
         row, _hits, im = row_of(route_taxi(progress=progress))
-        assert (TS.BAR_YELLOW in {r[4] for r in im.rects if r[0] == row[0][1] and r[1] > ly + 8}) is yellow
+        assert (TS.BAR_YELLOW in {r[4] for r in im.rects if r[0] == row[1][1] and r[1] > ly + 8}) is yellow
 
 
 def test_a_long_piece_between_the_same_name_stays():
@@ -335,12 +335,12 @@ def test_an_arrival_and_a_long_route_show_every_name():
     for w, h in ((936, 68), (1280, 83), (700, 60)):
         row, _hits, im = row_of(route_taxi(long, hard=[11208.0], xrwy=[]), w, h)
         check(row, im)
-        assert [q for q, _a, _b in row] == ["A3", "B", "N2", "B", "C", "Y", "V", "VS", "V4"]
+        assert [q for q, _a, _b in row] == ["GO", "A3", "B", "N2", "B", "C", "Y", "V", "VS", "V4"]
     t = route_taxi(tuple(reversed(ROUTE)), kind="arrival", start={"label": "RWY 36L"}, end={"label": "B24", "sub": "STAND"},
                    hard=[], xrwy=[["18C/36C", 2575.0]])
     row, _hits, im = row_of(t)
     check(row, im)
-    assert [q for q, _a, _b in row if q != SIGN] == SHOWN[::-1] and SIGN in [q for q, _a, _b in row]
+    assert [q for q, _a, _b in row if q != SIGN] == ["GO"] + SHOWN[::-1] and SIGN in [q for q, _a, _b in row]
 
 
 TINY = (["A3", "B"], ["C", "C3"], ["V", "V4"])          # what fits on a bar 300 wide
@@ -364,4 +364,4 @@ def test_a_runway_sign_stands_after_every_taxiway_that_starts_before_it():
     at = sum(length for _n, length in ROUTE[:6]) - 65.0           # W5 starts 65 m after this runway
     row, _hits, im = row_of(route_taxi(xrwy=[["09/27", at]]))
     check(row, im)
-    assert [q for q, _a, _b in row] == SHOWN[:4] + ["xRWY 09/27"] + SHOWN[4:]
+    assert [q for q, _a, _b in row] == ["GO"] + SHOWN[:4] + ["xRWY 09/27"] + SHOWN[4:]

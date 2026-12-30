@@ -39,8 +39,8 @@ You can use both parts together, or just one of them.
 **In X-Plane**
 
 1. Load your aircraft at the gate. The taxi bar appears at the top of your screen, with your stand on the left and your runway on the right.
-2. First time? Open **Plugins → TarmacSync → Settings... → Flight → SimBrief** and type your SimBrief Pilot ID. TarmacSync then knows your flight plan.
-3. Taxi and follow the blue line. The yellow sign is the taxiway you are on.
+2. First time? Open **Plugins → TarmacSync → Settings... → Integration → SimBrief** and type your SimBrief Pilot ID. TarmacSync then knows your flight plan.
+3. After the pushback the **Tarmac Navigation Wheel** rolls ahead of you along your route: a short stripe on the ground, blue by day and white at night. Taxi and follow it. The yellow sign is the taxiway you are on.
 4. Stop at your holding point, the last sign before the runway.
 5. When you go on to line up, the flight bar takes over and follows your flight.
 6. After landing the taxi bar comes back and shows the way to your stand.
@@ -88,7 +88,7 @@ With TarmacPilot's TaxiBot (engines off) a small square appears right of the tax
 - **Move:** drag the bar.
 - **Resize:** drag the three yellow stripes at the bottom right.
 - **Minimise:** click the TarmacSync icon. Click it again to open the bar.
-- **Close:** click the **x**. The bar stays switched on in the settings and is back after reloading the Python scripts or restarting X-Plane. To have it back at once, switch it off and on again in the settings.
+- **Close:** click the **x**. The bar is back at your next flight, or after reloading the Python scripts. To have it back at once, switch it off and on again in the settings.
 
 ### Are you on the right stand?
 
@@ -106,9 +106,11 @@ In the air you see your flight from departure to destination, with your altitude
 
 On the line of the bar:
 
+- **GO:** the start of your route. At a stand you can click it to choose your pushback line (chapter 6).
 - **A grey dot:** one taxiway becomes the next.
 - **A double yellow stripe:** a holding point before a runway.
 - **A narrow grey runway** with a white dashed line, its name below it (such as **xRWY 18C/36C**): a runway you cross.
+- **A red dot:** only with the TaxiBot of TarmacPilot. Start your engines there, 500 m before the end of the route.
 
 ## 5. The airport map
 
@@ -117,10 +119,27 @@ On the line of the bar:
 Not sure where to turn? **Click the aircraft in the taxi bar** and the map opens. Click it again to close the map.
 
 - **Your route** is the blue line. The map turns along with your aircraft.
-- **Two red stripes** are a holding point.
+- **A thin double yellow line** is the holding point right before a runway on your route: you need a clearance there. The other holding points have **two red stripes**.
 - **Zoom** with the mouse wheel or with **[+]** and **[-]**. Zoom in to see the stand numbers.
 - **Look around** by dragging the map. Click the map to go back to your aircraft.
+- **[C]** puts your aircraft at a third from the bottom, so you see more of what is ahead.
 - **The weather** at the airport is at the bottom left.
+
+### Tarmac Navigation Wheel (TNW)
+
+The TNW is a short stripe on the ground that rolls ahead of you along your route. Follow it. You find its settings in **Screen → Tarmac Navigation Wheel**.
+
+| Setting | What it does | Range | Default |
+|---|---|---|---|
+| Colour by day | The colour while it is day | Blue, green, yellow, white | Blue |
+| Colour at night | The colour while it is night | Blue, green, yellow, white | White |
+| Size | How large the stripe is | 20 to 500 cm | 80 cm |
+| Distance | How far ahead it lies when you stand still | 10 to 100 m | 30 m |
+| Brightness | How much light it gives | 50 to 200% | 70% |
+| Glow | The soft edge around it | 10 to 100% | 40% |
+| Speed dependent | On: the faster you taxi, the further ahead it lies. Off: it stays at your own distance | On or off | On |
+
+Further ahead the stripe is longer and wider on the ground. From the cockpit it keeps about the same size and stays just as bright.
 
 ## 6. ATC gives you another route
 
@@ -128,6 +147,7 @@ Click what has to change and pick what ATC gave you. TarmacSync works out the re
 
 | What changes? | What you click |
 |---|---|
+| **The line for your pushback** | **GO**, while you are at the stand |
 | **Another taxiway** | A taxiway sign with a **blue edge** |
 | **Another holding point** | The **last sign** before the runway |
 | **Another runway** | The **blue runway sign**. The runway with the most headwind is at the top |
@@ -136,8 +156,15 @@ Click what has to change and pick what ATC gave you. TarmacSync works out the re
 
 <img src="../Screenshots/TarmacSync_Choose_Runway_Stand.png" alt="Choose a runway or a stand in the taxi bar" width="100%">
 
+### Your pushback line
+
+Some airports tell you on which line to end your pushback, and which way to face. Click **GO** and pick it from the list. You see the name of the line, the direction and its place: **L** (left), **M** (middle) or **R** (right), as seen when you taxi. For example **C6,east,M**. A line without a name shows only the direction. With one line behind your stand you choose just the direction, for example **A,east**.
+
+Your route then begins on that line. No list? Then no suitable line is known behind your stand.
+
 **Good to know**
 
+- The wind in the runway list comes from the newest weather report, of X-Plane or of your SimBrief plan.
 - What you choose stays chosen.
 - You can change the taxiways that are still ahead of you.
 - You can already choose your arrival runway, exit and stand in the air, in the flight bar.
@@ -150,7 +177,7 @@ TarmacSync looks at how other aircraft taxi and lets your route go the same way.
 - **Flying on VATSIM or IVAO?** Your route follows the traffic there.
 - **Flying offline?** Your route follows the real traffic of this moment, or the traffic of LiveTraffic.
 
-**On VATSIM with xPilot** it works by itself. **On IVAO**, or on VATSIM without xPilot, type your pilot ID once in **Settings → Route and traffic → Real traffic**.
+**On VATSIM with xPilot** it works by itself. **On IVAO**, or on VATSIM without xPilot, type your pilot ID once in **Settings → Integration → VATSIM** or **IVAO**.
 
 A new route because of the traffic only comes while you stand still, and it never replaces what you chose yourself.
 
@@ -160,28 +187,31 @@ In X-Plane, open **Plugins → TarmacSync → Settings...** and click a heading 
 
 | You want to | Go to |
 |---|---|
-| Use your SimBrief flight plan | **Flight → SimBrief** |
-| Switch the taxi bar on or off, or change its text size | **Progress bars → Taxi bar** |
-| Switch the flight bar on or off, or change its text size | **Progress bars → Flight bar** |
-| Hear the call-outs, or not | **Progress bars → Taxi bar → Spoken call-outs** |
-| Choose metric or imperial | **Progress bars → Units** |
-| Follow other traffic, or not | **Route and traffic → Real traffic** |
-| Use the route of TarmacPilot | **Connections → TarmacPilot** |
+| Use your SimBrief flight plan | **Integration → SimBrief** |
+| Switch the taxi bar on or off, or change its text size | **Screen and sound → Taxi bar** |
+| Switch the flight bar on or off, or change its text size | **Screen and sound → Flight bar** |
+| Hear the call-outs, or not | **Screen and sound → Voice → Spoken call-outs** |
+| Choose metric or imperial | **Screen and sound → Units** |
+| Follow other traffic, or not | **Route and traffic (Visuals) → Real traffic** |
+| Tarmac Navigation Wheel on or off, its colours, size and brightness | **Screen → Tarmac Navigation Wheel** |
+| Work together with TarmacPilot | **Connections → TarmacPilot** |
 | Find the address for a tablet or OBS | **Connections → OBS** |
 
 ### What you hear
 
-TarmacSync speaks only when it matters, and says everything once per flight:
+TarmacSync speaks with the voice **Collin Speak**. It works offline, and says everything once per flight:
 
 - **"Taxi route ready, runway two four"** when your route is there;
+- **"Taxiway Alpha"** when you come onto a taxiway;
+- **"Turn left ahead, taxiway Bravo"** just before a bend;
 - **"Holding point Sierra seven ahead"** just before you have to stop;
 - **"Arrival runway two six left, stand one five five"** in the air, near your destination.
 
-With **TarmacPilot** installed, TarmacPilot does the talking and TarmacSync is silent, so you never hear it twice.
+With **TarmacPilot** installed, TarmacSync still tells you the route. TarmacPilot only tells you what concerns the driving, so you never hear it twice.
 
 ### Other add-ons with call-outs
 
-Other add-ons, and some aircraft, have their own spoken call-outs too. You may then hear the same thing twice, or two voices at the same moment. In that case, choose which one you want to hear and switch the call-outs off in the other. In TarmacSync you do that in **Settings → Progress bars → Taxi bar → Spoken call-outs**.
+Other add-ons, and some aircraft, have their own spoken call-outs too. You may then hear the same thing twice, or two voices at the same moment. In that case, choose which one you want to hear and switch the call-outs off in the other. In TarmacSync you do that in **Settings → Screen and sound → Voice → Spoken call-outs**.
 
 ## 9. On a tablet or in your stream
 
@@ -233,8 +263,8 @@ The address works on the computer that runs X-Plane. Want to use a real tablet o
 
 | What you see | What to do |
 |---|---|
-| The bar is not on the screen | Open **Settings → Progress bars → Taxi bar**, switch it on and click **Reset** |
-| **No flight plan** in the flight bar | Type your SimBrief Pilot ID in **Settings → Flight → SimBrief** and click **Fetch** |
+| The bar is not on the screen | Open **Settings → Screen and sound → Taxi bar**, switch it on and click **Reset** |
+| **No flight plan** in the flight bar | Type your SimBrief Pilot ID in **Settings → Integration → SimBrief** and click **Fetch** in **Flight plan → Plan and destination** |
 | **Choose a runway** | Click that line and pick your runway |
 | **No taxi route from here** | Taxi to a taxiway, or choose another runway or stand. Some airports have no taxi routes in X-Plane |
 | On a Mac, **Reading the airport...** takes a minute | Install the free Python (3.10 or newer) from [python.org](https://www.python.org/downloads/) and start X-Plane again |
@@ -258,6 +288,6 @@ The address works on the computer that runs X-Plane. Want to use a real tablet o
 
 ## 11. Good to know
 
-- **Works on its own, better together.** TarmacSync is part of the TarmacXP Suite. With **TarmacPilot** your aircraft taxis the route by itself and the taxi bar shows it. When TarmacPilot waits for a runway, you click **CLEARANCE** in the small square that appears left of the bar. **TarmacView** turns your view into the corner. You never need another product to use TarmacSync.
+- **Works on its own, better together.** TarmacSync is part of the TarmacXP Suite. TarmacSync makes the route, and with **TarmacPilot** your aircraft taxis that route by itself. When TarmacPilot waits for a runway, you click **CLEARANCE** in the small square that appears left of the bar. **TarmacView** turns your view into the corner. You never need another product to use TarmacSync.
 - **Free.** Do you like TarmacSync? You can support it with a [donation through PayPal](https://paypal.me/WillemvandenBerg). It is voluntary.
 - **Open source**, under the [Mozilla Public License 2.0](https://www.mozilla.org/MPL/2.0/). Gates from OpenStreetMap: © OpenStreetMap contributors, ODbL 1.0. Flight data comes from AirLabs.

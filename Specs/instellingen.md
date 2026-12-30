@@ -51,16 +51,16 @@ Tekenen: alles wat dit onderdeel in X-Plane op het scherm zet, is getekend met O
 - E1: Balken, tekstgrootte en eenheden zijn in te stellen en blijven bewaard.
 - E2: Werkt niet alleen op de pc van de eigenaar.
 - E3: Het venster ‘TarmacSync settings’ (560 bij 620) opent via Plugins > TarmacSync > Settings... of het commando `tarmacsync/settings`, midden bovenaan; het commando `tarmacsync/fetch` haalt het plan op.
-- E4: Groepen, de eerste keer alle dicht: FLIGHT (SimBrief), PROGRESS BARS (Taxi bar, Flight bar, Units), ROUTE AND TRAFFIC (Real traffic), CONNECTIONS (TarmacPilot, OBS); wat open staat blijft onthouden.
+- E4: Groepen, de eerste keer alle dicht: dezelfde groepen en volgorde als in TarmacPilot (eigenaar, 29-12-2026): INTEGRATION (SimBrief, VATSIM, IVAO, Navigraph), FLIGHT PLAN (Plan and destination), SCREEN AND SOUND (Taxi bar, Flight bar, Units, Voice), ROUTE AND TRAFFIC (VISUALS) (blauwe lijn, Real traffic), CONNECTIONS (TarmacPilot, OBS); wat open staat blijft onthouden.
 - E5: Standaard aan: beide balken en Real traffic; dekking 92% (10 tot 100), tekst 130% (50 tot 200), Metric. Reset zet een balk op zijn eerste plek en maat.
-- E6: SimBrief Pilot ID alleen cijfers (hooguit 9), met ‘saved’, ‘from TarmacPilot’ of ‘not set’; Fetch met het plan of ‘none’ en een statusregel. Vliegvelden typ je alleen zonder plan; VATSIM en IVAO pilot ID alleen met Real traffic aan.
+- E6: SimBrief Pilot ID alleen cijfers (hooguit 9), met ‘saved!’, ‘from TarmacPilot’ of ‘not set’; Fetch met het plan of ‘none’ en een statusregel. Vliegvelden typ je alleen zonder plan; VATSIM en IVAO pilot ID staan er altijd.
 - E7: Je SimBrief-ID geldt voor TarmacPilot en TarmacSync samen: invullen, veranderen of wissen in de ene geldt meteen in de andere. Met maar een van de twee werkt het gewoon.
 - E8: Alle vinkjes staan standaard aan; wat de gebruiker zelf uitzet blijft uit, ook na herladen en na een nieuwe start van X-Plane. (besluit eigenaar, 28-12-2026)
 
 ## Uiterlijk
 
 - Titel ‘TarmacSync settings’, donkerblauw vlak; koppen als balken met een driehoekje en een pictogram, onderdelen ingesprongen.
-- Vinkjes met blauwe haak, knoppen met blauwe rand, velden donker met grijze rand (blauw als je typt), schuifbalken met blauwe greep, gele ‘saved’.
+- Vinkjes met blauwe haak, knoppen met blauwe rand, velden donker met grijze rand (blauw als je typt), schuifbalken met blauwe greep, gele ‘saved!’ achter elk veld dat je wijzigt (eigenaar, 29-12-2026). Voorlopig, eigen invulling van Claude: alleen als het echt is opgeslagen, en het blijft staan tot het venster sluit.
 - Onder de inhoud de knop Close; helemaal onderaan klein de versie, copyright en licentie in `grey`.
 - Past niet alles, dan een schuifbalk rechts; een lijst toont hooguit 8 regels.
 

@@ -112,9 +112,16 @@ def _camera(p: Pen) -> None:                        # sync_obs.svg: a video came
     p.dot(5.8, 10.3, 2.1, YELLOW)
 
 
+def _voice(p: Pen) -> None:                         # pilot_stays_quiet.svg: the loudspeaker
+    p.line([(2.8, 9), (6.6, 9), (11.6, 4.7), (11.6, 19.3), (6.6, 15), (2.8, 15)], closed=True)
+    p.line([(15.4, 8.5), (16.8, 11), (16.8, 13), (15.4, 15.5)], GREY, 1.6)
+    p.line([(2, 21.8), (22, 3)], BLUE, 2.0)
+
+
 ICONS = {"simbrief": _simbrief, "bar": _bar, "taxi_bar": _taxi_bar,
          "flight_bar": _flight_bar, "units": _units, "map": _map, "traffic": _traffic, "connections": _connections,
-         "tarmacpilot": _tarmacpilot, "camera": _camera}
+         "tarmacpilot": _tarmacpilot, "camera": _camera,
+         "voice": _voice}
 
 
 def draw(canvas: Canvas, name: str, x: float, y: float, size: float) -> None:

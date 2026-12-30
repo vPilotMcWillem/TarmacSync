@@ -1,6 +1,7 @@
 # -*- coding: utf-8 -*-
 """What was worked out before, kept in Output/TarmacSync/cache so it is there at once the next time: per airport the lists
-(ICAO.json, written by aptdata), the taxi network (ICAO.net), the map (ICAO.map) and the last route (ICAO.route).
+(ICAO.json, written by aptdata), the taxi network (ICAO.net), the map (ICAO.map), the last route (ICAO.route), where the
+last pushback ended (ICAO.push) and the taxiway names of OpenStreetMap (ICAO.osm).
 
 Every file starts with what it was made from (the apt.dat: path, size, time) and by which code (a hash of the source files of
 that kind, so a new version rebuilds only what it changed).  The files are pickles read by a reader that accepts only plain
@@ -14,7 +15,7 @@ import pickle
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 KEEP = 20
-KINDS = ("json", "net", "map", "route")
+KINDS = ("json", "net", "map", "route", "push", "osm")
 MAX_BYTES = 64 * 1024 * 1024
 _SAFE = {("array", "array"), ("array", "_array_reconstructor"), ("collections", "deque"), ("collections", "defaultdict"),
          ("collections", "OrderedDict"), ("collections", "Counter"), ("builtins", "set"), ("builtins", "frozenset")}
