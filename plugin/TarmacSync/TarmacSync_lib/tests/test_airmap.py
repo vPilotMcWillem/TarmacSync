@@ -554,7 +554,8 @@ def test_the_footer_shows_the_magnetic_heading_live(tmp_path, monkeypatch):
 
     assert foot() == ["QNH 1015  TEMP 10  WIND 230/15  HDG 274"]
     assert foot(weather=()) == ["HDG 274"]                            # no weather report: the heading stays
-    wide = lambda t: 20 + 2 * high + A.letters.width(t, high) + A.letters.width(m.scale_text(), high) + 1
+    edge, step, _thick = A.grip_sizes(1.0)                           # the scale stays clear of the yellow stripes
+    wide = lambda t: 10 + edge + 3 * step + 4 + 2 * high + A.letters.width(t, high) + A.letters.width(m.scale_text(), high) + 1
     assert foot(wide("WIND 230/15  HDG 274")) == ["WIND 230/15  HDG 274"]
     assert foot(wide("HDG 274")) == ["HDG 274"]                       # the weather gives way first
     assert foot(wide("HDG 274") - 3) == []                            # never over the scale
@@ -567,3 +568,243 @@ def test_the_footer_shows_the_magnetic_heading_live(tmp_path, monkeypatch):
         texts.clear()
         m.footer(0, 900, 0, 1.0, high)
         assert bool(texts) is again
+
+
+def test_the_yellow_stripes_resize_the_map_and_the_size_is_kept(tmp_path, monkeypatch):
+    p, x, frame, click = rig(tmp_path, monkeypatch)
+    prf = p.prf_path("TarmacSync.prf")
+    click()
+    start, screen = x.wins[7], x.getScreenBoundsGlobal()
+    assert start == A.window_geo(x.wins[1], screen) == (400, 1041, 1488, 497)    # no size: as before
+
+    def drag(dx, dy):
+        left, top, right, bottom = x.wins[7]
+        px, py = right - 10, bottom + 10                              # on the stripes
+        p.map_win.click(7, px, py, x.MouseDown, None)
+        if dx or dy:
+            p.map_win.click(7, px + dx // 2, py + dy // 2, x.MouseDrag, None)
+            p.map_win.click(7, px + dx, py + dy, x.MouseDrag, None)
+        p.map_win.click(7, px + dx, py + dy, x.MouseUp, None)
+        left, top, right, bottom = x.wins[7]
+        return right - left, top - bottom
+
+    def saved():
+        return TS.read_prefs(prf, ("map_wh",)).get("map_wh")
+
+    p.map_win.moved, half = (5.0, 5.0), p.map_win.half
+    assert drag(0, 0) == (1088, 544) and saved() is None              # a click: no centring, nothing kept
+    assert p.map_win.moved == (5.0, 5.0)
+    assert drag(-300, 200) == (788, 344) and saved() == "788 344" and x.wins[1] == (400, 1157, 1188, 1073)
+    assert drag(100, -50) == (888, 394) and saved() == "888 394"
+    assert x.wins[7][:2] == (400, x.wins[1][3]) and p.map_win.moved == (5.0, 5.0) and p.map_win.half == half
+    assert drag(-5000, 5000) == (100, 120) and saved() == "100 120"
+    assert drag(300, -200) == (400, 320)
+    p.map_tick()
+    assert x.wins[7] == (400, x.wins[1][3], 800, x.wins[1][3] - 320)
+    click()
+    p.load_cfg()
+    click()
+    assert x.wins[7] == (400, x.wins[1][3], 800, x.wins[1][3] - 320)    # back after opening again
+    TS.write_prefs(prf, {"map_wh": "wide 1e9"})
+    click()
+    p.load_cfg()
+    click()
+    assert x.wins[7] == A.window_geo(x.wins[1], screen)              # broken text: as wide as the bar
+
+
+def test_the_smallest_dragged_map_fits_big_letters(tmp_path, monkeypatch) -> None:
+    p, x, frame, click = rig(tmp_path, monkeypatch)
+    monkeypatch.setattr(p, "map_size", lambda: 3.0)
+    click()
+    ready(p)
+    left, top, right, bottom = x.wins[7]
+    for status, px, py in ((x.MouseDown, right - 10, bottom + 10), (x.MouseDrag, right - 5000, bottom + 5000),
+                           (x.MouseUp, right - 5000, bottom + 5000)):
+        p.map_win.click(7, px, py, status, None)
+    left, top, right, bottom = x.wins[7]
+    assert (right - left, top - bottom) == (100, 120) and p.map_win.grown() < 1.0
+    assert top - A.HEAD_PX - (bottom + A.FOOT_PX) > 0                               # the map itself keeps a height
+    k = p.map_win.grown()
+    assert right - 90 * k > left + 10 * k + A.letters.width("TEST", A.LETTER_PX * k)   # [+] clear of the airport
+
+
+def test_the_outer_stripe_of_big_letters_takes_hold(tmp_path, monkeypatch) -> None:
+    p, x, frame, click = rig(tmp_path, monkeypatch)
+    monkeypatch.setattr(p, "map_size", lambda: 3.0)
+    click()
+    ready(p)
+    left, top, right, bottom = x.wins[7]
+    edge, step, _thick = A.grip_sizes(3.0)
+    for px, py in ((right - edge - 3 * step, bottom + edge), (right - edge, bottom + edge + 3 * step)):     # its two ends
+        p.map_win.click(7, px, py, x.MouseDown, None)
+        assert p.map_win.sizing is not None and p.map_win.drag is None
+        p.map_win.click(7, px, py, x.MouseUp, None)
+
+
+def test_360_stands_on_the_edge_at_the_north_and_turns_with_the_map(tmp_path, monkeypatch) -> None:
+    sizes = [(k, z) for k in (1.0, 1.5, 2.0, 2.5, 3.0) for z in (1.0, A.ZOOM_MAX)]     # zoomed out, and zoomed in all the way
+    for k, zoom in sizes:                                # the smallest dragged window of each letter size, and a usual one
+        high = A.LETTER_PX * k * zoom
+        for bounds in ((8, 25 * k, 220 * k - 8, 120 * k - 26 * k), (8, 25 * k, 892, 450 - 26 * k)):
+            left, bottom, right, top = bounds
+            mx, my = (left + right) / 2.0, (bottom + top) / 2.0
+            for heading, side in [(0.0, "top"), (90.0, "left"), (180.0, "bottom"), (270.0, "right")] + [(h + 0.5, "") for h in range(0, 360, 3)]:
+                (x, y), arrow, box = A.north_mark(bounds, heading, high)
+                gaps = {"left": box[0] - left, "bottom": box[1] - bottom, "right": right - box[2], "top": top - box[3]}
+                assert -1e-6 < min(gaps.values()) < 1e-6                    # wholly inside, on the edge
+                if side:
+                    assert abs(gaps[side]) < 1e-6
+                    assert abs(x - mx if side in ("top", "bottom") else y - my) < 1e-6     # in the middle of that side
+                view = A.View((100.0, 200.0), heading, 500.0, bounds)
+                nx, ny = view.point((100.0, 300.0))                 # a point north of the middle of the map
+                ux, uy = (nx - mx) / math.hypot(nx - mx, ny - my), (ny - my) / math.hypot(nx - mx, ny - my)
+                along = lambda p: (p[0] - x) * ux + (p[1] - y) * uy
+                across = lambda p: (p[1] - y) * ux - (p[0] - x) * uy
+                tip = arrow[-1]
+                assert abs((x - mx) * uy - (y - my) * ux) < 1e-6 and abs(across(tip)) < 1e-6    # both on the line to north
+                assert along(tip) == max(map(along, arrow))                  # the point is the northern end of the arrow
+                assert abs(along(tip) - min(map(along, arrow)) - 2 * high) < 1e-6
+                words = [(x + s * A.letters.width("360", high) / 2.0, y + t * high / 2.0) for s in (-1, 1) for t in (-1, 1)]
+                assert min(map(along, words)) - along(tip) > 0.2 * high      # 360 north of the point, never touching
+                for px, py in arrow + words:
+                    assert box[0] <= px <= box[2] and box[1] <= py <= box[3]
+
+    p, x, frame, click = rig(tmp_path, monkeypatch)
+    click()
+    ready(p)
+    m, drawn, texts, real = p.map_win, [], [], A.letters.lines
+    monkeypatch.setattr(A, "native_box", lambda *a: (0, 0, 1, 1))
+    monkeypatch.setattr(A.letters, "lines", lambda text, *a: (texts.append((text, a)), real(text, *a))[1])
+    monkeypatch.setattr(A, "_draw", lambda GL, mode, packed: drawn.append(packed))
+    monkeypatch.setattr(m, "here", lambda: (52.0105, 3.998, 90.0))
+
+    class GL:
+        def __getattr__(self, name):
+            return 0 if name.startswith("GL_") else lambda *a: None
+    bounds = (8, 25, 892, 424)
+    size = m.name_high()
+    for mag, north in ((274.0, 274.0), (None, 90.0)):              # magnetic north, without it the heading of the map
+        monkeypatch.setattr(m, "mag", lambda: mag)
+        m.paint_map(GL(), bounds)
+        (cx, cy), arrow, _box = A.north_mark(bounds, north, size)
+        at = (cx - A.letters.width("360", size) / 2.0, cy - size / 2.0, size)
+        assert texts[-1] == ("360", at)
+        assert list(drawn[-2][0]) == list(A._packed(arrow)[0])
+        assert list(drawn[-1][0]) == list(A._packed(real("360", *at))[0])      # drawn last, over everything else
+
+    highs = []                                                      # it grows with zooming in, as the names do
+    for half in (2 * A.ZOOM_FROM_M, A.ZOOM_FROM_M, 200.0, A.MIN_M):
+        m.half = half
+        m.paint_map(GL(), bounds)
+        highs.append(m.name_high())
+        (cx, cy), arrow, _box = A.north_mark(bounds, 90.0, highs[-1])
+        assert texts[-1] == ("360", (cx - A.letters.width("360", highs[-1]) / 2.0, cy - highs[-1] / 2.0, highs[-1]))
+        assert list(drawn[-2][0]) == list(A._packed(arrow)[0])
+    assert highs[0] == highs[1] < highs[2] < highs[3] == A.LETTER_PX * m.grown() * A.ZOOM_MAX
+
+
+def test_the_letters_grow_with_dragging_as_on_the_bar(tmp_path, monkeypatch) -> None:
+    p, x, frame, click = rig(tmp_path, monkeypatch, (400, 1157, 841, 1116))          # a small bar of 441 x 41
+    click()
+    ready(p)
+    m = p.map_win
+
+    def size():
+        left, top, right, bottom = x.wins[7]
+        return right - left, top - bottom
+
+    def drag(wide, tall):                                       # by the stripes, to this size
+        left, top, right, bottom = x.wins[7]
+        px, py = right - 8, bottom + 8
+        to = px + wide - (right - left), py - (tall - (top - bottom))
+        for status, at in ((x.MouseDown, (px, py)), (x.MouseDrag, to), (x.MouseUp, to)):
+            m.click(7, *at, status, None)
+        assert size() == (wide, tall)
+        return m.grown()
+
+    assert size() == (441, 220) and m.grown() == A.LETTER_MIN == m.name_high() / A.LETTER_PX / max(
+        1.0, min(A.ZOOM_MAX, (A.ZOOM_FROM_M / m.half) ** 0.35))             # no size of its own: as the bar gives them
+    assert abs(drag(446, 240) - A.LETTER_MIN * 240 / min(p.map_plain())) < 1e-9 and size() == (446, 240)
+    steps = [drag(446 + 20 * i, 240 + 10 * i) for i in range(12)]
+    assert all(a - 0.005 < b for a, b in zip(steps, steps[1:])) and steps[-1] > steps[0]     # bigger; a tiny dip while the bar is at its smallest letters
+    assert drag(900, 480) > steps[-1]
+    drag(441, 220)
+    smaller = [m.grown()]
+    for i in range(1, 11):                                      # down to the smallest map, in steps: as on the bar
+        smaller.append(drag(441 - round(22.1 * i), 220 - 10 * i))
+        left, top, right, bottom = x.wins[7]
+        k = smaller[-1]
+        bounds = (left + A.SIDE_PX, bottom + A.FOOT_PX * k, right - A.SIDE_PX, top - A.HEAD_PX * k)
+        assert bounds[3] > bounds[1]
+        assert right - 90 * k > left + 10 + A.letters.width("TEST", A.LETTER_PX * k)
+        for heading in (0.0, 90.0, 135.0, 274.0):
+            box = A.north_mark(bounds, heading, m.name_high())[2]
+            assert box[0] >= bounds[0] - 1e-6 and box[1] >= bounds[1] - 1e-6
+            assert box[2] <= bounds[2] + 1e-6 and box[3] <= bounds[3] + 1e-6
+    assert size() == (220, 120) and all(a > b for a, b in zip(smaller, smaller[1:]))        # every step smaller
+    assert abs(smaller[-1] - A.LETTER_MIN * 120 / min(p.map_plain())) < 1e-9
+    assert drag(900, 480) > smaller[0]
+    click()
+    p.load_cfg()
+    click()
+    p.map_tick()
+    m = p.map_win
+    ready(p)
+    assert size() == (900, 480) and m.grown() > steps[-1]       # still big after opening again
+
+    for font in (20, TS.BAR_FONT, 650):                         # small and big letters: narrow, wide, smallest, full screen
+        p.cfg["bar_font"] = font
+        for want in ((220, 900), (2000, 120), (220, 120), (5000, 5000), (900, 480)):
+            p.map_resized(*want, True)
+            left, top, right, bottom = x.wins[7]
+            k, high = m.grown(), m.name_high()
+            assert 0.0 < k <= A.LETTER_MAX
+            bounds = (left + A.SIDE_PX, bottom + A.FOOT_PX * k, right - A.SIDE_PX, top - A.HEAD_PX * k)
+            assert bounds[3] > bounds[1]
+            assert right - 90 * k > left + 10 + A.letters.width("TEST", A.LETTER_PX * k)
+            for heading in (0.0, 90.0, 135.0, 274.0):
+                box = A.north_mark(bounds, heading, high)[2]
+                assert box[0] >= bounds[0] - 1e-6 and box[1] >= bounds[1] - 1e-6
+                assert box[2] <= bounds[2] + 1e-6 and box[3] <= bounds[3] + 1e-6
+
+
+def test_above_the_bar_dragging_up_makes_the_map_higher(tmp_path, monkeypatch):
+    p, x, frame, click = rig(tmp_path, monkeypatch, (400, 157, 1488, 41))
+    click()
+    assert x.wins[7] == (400, 701, 1488, 157)
+    p.map_win.click(7, 1480, 165, x.MouseDown, None)
+    p.map_win.click(7, 1480, 265, x.MouseDrag, None)
+    p.map_win.click(7, 1480, 265, x.MouseUp, None)
+    assert x.wins[7] == (400, 801, 1488, 157)
+
+
+def test_the_map_and_the_bar_scale_together(tmp_path, monkeypatch) -> None:
+    p, x, frame, click = rig(tmp_path, monkeypatch)
+    prf = p.prf_path("TarmacSync.prf")
+    click()
+    ready(p)
+
+    def size(wid):
+        left, top, right, bottom = x.wins[wid]
+        return right - left, top - bottom
+
+    def together():
+        assert size(7)[0] == size(1)[0] and x.wins[7][0] == x.wins[1][0] and x.wins[7][1] == x.wins[1][3]
+
+    assert x.wins[1] == (400, 1157, 1488, 1041)
+    left, top, right, bottom = x.wins[7]                              # the map, by its stripes
+    for status, px, py in ((x.MouseDown, right - 10, bottom + 10), (x.MouseDrag, right - 210, bottom + 30),
+                           (x.MouseDrag, right - 554, bottom + 110), (x.MouseUp, right - 554, bottom + 110)):
+        p.map_win.click(7, px, py, status, None)
+        together()
+    assert size(1) == (544, 58) and size(7) == (544, 444)             # the bar keeps its shape, the map follows the mouse
+    assert TS.read_prefs(prf, ("map_wh", "bar_geo")) == {"map_wh": "544 444", "bar_geo": "400 1157 944 1099"}
+    letters = p.map_win.grown()
+
+    x.setWindowGeometry(1, 400, 1157, 1488, 1041)                     # the bar, as its stripes leave it
+    p.map_tick()
+    together()
+    assert size(7) == (1088, min(888, x.wins[7][1] - x.wins[7][3])) and p.map_win.grown() > letters
+    x.setWindowGeometry(1, 400, 1157, 944, 1099)
+    p.map_tick()
+    assert size(7) == (544, 444)

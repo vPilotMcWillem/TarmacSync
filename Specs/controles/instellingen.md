@@ -25,6 +25,7 @@ Testgroep: `checks/check_instellingen.py` `plugin/TarmacSync/TarmacSync_lib/test
 | S-INSTELLINGEN-15 | Vier groepen: Flight, Progress bars, Route and traffic, Connections. | changelog 1.2.12 | `test:plugin/TarmacSync/TarmacSync_lib/tests/test_glui.py::test_the_window_is_x_planes_own_and_shows_every_section` |
 | S-INSTELLINGEN-16 | Onderaan staan klein de versie, het copyright en de licentie. | changelog 1.2.16 | `test:plugin/TarmacSync/TarmacSync_lib/tests/test_glui.py::test_the_footer_is_small_and_at_the_bottom_of_the_window` |
 | S-INSTELLINGEN-17 | Het venster toont het ene webadres voor OBS en tablet. | handleiding §8 Connections, OBS | `test:plugin/TarmacSync/TarmacSync_lib/tests/test_lineup.py::test_the_settings_show_that_one_address` |
+| S-INSTELLINGEN-18 | De knop Copy achter het webadres zet het adres op het klembord. | eigenaar 30-12-2026 | `test:plugin/TarmacSync/TarmacSync_lib/tests/test_glui.py::test_copy_puts_the_web_address_on_the_clipboard` |
 
 ## Hangt af van
 

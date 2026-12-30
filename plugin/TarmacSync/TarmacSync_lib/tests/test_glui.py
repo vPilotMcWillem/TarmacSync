@@ -1,9 +1,11 @@
 # -*- coding: utf-8 -*-
 """The settings window drawn in OpenGL (glui): every control through the real window callbacks, and the keyboard - ours
 only while a text field is active."""
+import io
 import os
 import re
 import sys
+from types import SimpleNamespace
 
 import pytest
 
@@ -447,6 +449,35 @@ def test_a_drawing_failure_gives_the_keyboard_back_logs_once_and_keeps_the_setti
     rig.gl.calls.clear()
     rig.draw(barcanvas.RETRY_S)
     assert any(n == "glDrawArrays" for n, a in rig.gl.calls)
+
+
+def test_copy_puts_the_web_address_on_the_clipboard(rig: Rig, monkeypatch: pytest.MonkeyPatch) -> None:
+    url = dict(TS.SettingsView(rig.p).obs_urls)["Bar"]
+    monkeypatch.setattr(glui, "sys", SimpleNamespace(platform="win32"))
+    rig.click("Copy##Bar")
+    assert rig.clip[0] == url
+    ran: list[tuple[list[str], io.BytesIO]] = []
+
+    class Stdin(io.BytesIO):
+        def close(self) -> None:                    # keep what was written
+            pass
+
+    def popen(tool: list[str], **more: object) -> SimpleNamespace:
+        ran.append((tool, Stdin()))
+        return SimpleNamespace(stdin=ran[-1][1])
+    monkeypatch.setattr(glui.subprocess, "Popen", popen)       # never the real clipboard
+    monkeypatch.setattr(glui, "sys", SimpleNamespace(platform="darwin"))
+    rig.click("Copy##Bar")
+    assert [(tool, pipe.getvalue()) for tool, pipe in ran] == [(["pbcopy"], url.encode())]
+
+    def missing(tool: list[str], **more: object) -> SimpleNamespace:
+        ran.append((tool, Stdin()))
+        raise FileNotFoundError(tool[0])
+    ran.clear()
+    monkeypatch.setattr(glui.subprocess, "Popen", missing)
+    monkeypatch.setattr(glui, "sys", SimpleNamespace(platform="linux"))
+    rig.click("Copy##Bar")                          # none of them there: no error
+    assert [tool[0] for tool, _ in ran] == ["wl-copy", "xclip", "xsel"]
 
 
 def test_checkbox_button_and_header(rig):

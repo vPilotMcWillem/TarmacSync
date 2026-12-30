@@ -16,6 +16,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
 
 import markdown
 
@@ -67,6 +68,20 @@ def prepare(md):
     return "\n".join(out)
 
 
+def finished(args):
+    """Chrome can return before the file is written: wait until it is there and no longer grows."""
+    target = next((a.split("=", 1)[1] for a in args if a.startswith(("--screenshot=", "--print-to-pdf="))), None)
+    size, end = -1, time.time() + 60
+    while target and time.time() < end:
+        now = os.path.getsize(target) if os.path.isfile(target) else 0
+        if now and now == size:
+            return
+        size = now
+        time.sleep(0.5)
+    if target:
+        raise SystemExit("Chrome did not make " + target)
+
+
 def chrome(content, *args):
     """Render a page from inside Documentation, so its relative links work."""
     if not CHROME:
@@ -75,9 +90,13 @@ def chrome(content, *args):
     with open(page, "w", encoding="utf-8") as fh:
         fh.write(content)
     try:
+        for a in args:
+            if a.startswith(("--screenshot=", "--print-to-pdf=")) and os.path.isfile(a.split("=", 1)[1]):
+                os.remove(a.split("=", 1)[1])
         with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as profile:
             subprocess.run([CHROME, "--headless=new", "--disable-gpu", "--no-sandbox", "--hide-scrollbars", "--user-data-dir=" + profile, "--virtual-time-budget=8000",
                             *args, "file:///" + page.replace(os.sep, "/").lstrip("/")], check=True, capture_output=True, timeout=120)
+            finished(args)
     finally:
         os.remove(page)
 
@@ -127,7 +146,7 @@ def main(brand):
     chrome(DONATE, "--window-size=220,56", "--force-device-scale-factor=2", "--default-background-color=00000000",
            "--screenshot=" + os.path.join(PICS, "TarmacSync_donate.png"))
     icons = dict(ICONS, **EXTRA)
-    for source, size, picture in (("infographic.html", "1680,1400", "TarmacSync_Infographic_Map.png"), ("taxibar.html", "1200,1800", "TarmacSync_Taxi_Bar_Explained.png")):
+    for source, size, picture in (("infographic.html", "1680,1400", "TarmacSync_Infographic_Map.png"), ("taxibar.html", "1200,1890", "TarmacSync_Taxi_Bar_Explained.png")):
         with open(os.path.join(DOC, source), encoding="utf-8") as fh:
             page = fh.read()
         page = re.sub(r"\{\{icon:(\w+)\}\}", lambda m: uri(os.path.join(brand, icons[m.group(1)])) if m.group(1) in icons else m.group(0), page)

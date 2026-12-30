@@ -55,6 +55,16 @@ Tekenen: alles wat dit onderdeel in X-Plane op het scherm zet, is getekend met O
 - Bron: product en code, versie 1.2.16, nagekeken 27-12-2026
 - Controles: S-KAART-07
 - Nagekeken:
+### 6. De kaart groter en kleiner slepen (P2)
+- Situatie: de kaart is open.
+- Actie: je sleept aan de gele streepjes rechtsonder in de kaart.
+- Resultaat: de kaart wordt traploos groter of kleiner, net als de taxibalk, en het beeld groeit mee; de maat blijft bewaard.
+- Eisen: E11
+- Status: vastgesteld
+- Bron: eigenaar, 30-12-2026
+- Controles: S-KAART-25
+- Nagekeken:
+
 ### 5. Elk vliegveld hetzelfde (P3)
 - Situatie: je vliegt van het ene vliegveld naar het andere.
 - Actie: je opent de kaart.
@@ -77,6 +87,8 @@ Tekenen: alles wat dit onderdeel in X-Plane op het scherm zet, is getekend met O
 - E8: Zonder weerbericht van hooguit 2 uur oud blijft het weer leeg.
 - E9: De taxibalk staat aan, de kaart is verborgen: bij elke start en na elk herladen verschijnt alleen de balk. De kaart gaat pas open met een klik op het vliegtuigje. (besluit eigenaar, 28-12-2026)
 - E10: [C] zet je toestel op 33% van onderen en in het midden tussen links en rechts; daar blijft het bij draaien en zoomen. (eigenaar, 29-12-2026)
+- E11: De kaart is traploos groter en kleiner te slepen aan de gele streepjes rechtsonder, net als de balk. De letters op de kaart groeien en krimpen daarbij mee. (eigenaar, 30-12-2026: "net als de bar", "de letter zoomt niet mee") De kaart en de balk schalen samen: ze zijn altijd even breed, welke van de twee je ook sleept. (eigenaar, 30-12-2026)
+- E12: Op de rand van de kaart staat een noordpijl met 360 voor de pijlpunt, aan de kant waar het noorden ligt; hij wijst naar het noorden en draait mee met de kaart. De graden onderaan de kaart zijn de graden ten opzichte van die pijl, dus magnetisch, zoals in de cockpit. De pijl en 360 groeien mee zoals de letters en de standnummers. (eigenaar, 30-12-2026: "ik wil weten waar het noorden van de map is", "360 graden is slimmer", "graag ook de aanduiding noordpijl, dus de graden ten opzichte van de noordpijl")
 
 ## Uiterlijk
 
@@ -84,6 +96,7 @@ Tekenen: alles wat dit onderdeel in X-Plane op het scherm zet, is getekend met O
 - Verharding grijs, onverhard donkerder; banen op ware breedte (minstens 5 pixels) met witte rand en witte strepen; gele taxilijnen.
 - Route: blauw (`route_a`) met donkere rand, bovenop de lijnen. Ingezoomd (tot 1500 m) grijze stippen op de standen.
 - Borden: baan geel op blauw, taxibaan geel op donkergrijs, taxibaan van nu donker op geel; het baanbord schuift langs de baan zodat het in beeld blijft.
+- Rechtsonder de drie gele streepjes van de balk, altijd zichtbaar; de schaal staat er links naast.
 - Je toestel: het witte vliegtuigje van de balk, neus omhoog. Kop en voet in eigen lijnletters, die meegroeien met de balk en de tekstgrootte.
 
 ## Techniek
@@ -92,7 +105,7 @@ Tekenen: alles wat dit onderdeel in X-Plane op het scherm zet, is getekend met O
 - Tekenen: OpenGL in een venster van X-Plane zonder kader; wat vast ligt wordt één keer in meters gemaakt, per beeld alleen verschoven en gedraaid.
 - De kaart zelf wordt buiten de vluchtlus gemaakt uit apt.dat (eigen vliegveld van X-Plane plus add-on) en bewaard in `Output/TarmacSync/cache`.
 - Weer: het bericht van X-Plane, anders de bestanden in `Output/real weather`.
-- Bewaart `map_zoom` (bij het sluiten) in de prf; of de kaart open was, wordt niet bewaard.
+- Bewaart `map_zoom` (bij het sluiten) en `map_wh` (breedte en hoogte, bij het loslaten van de streepjes) in de prf; zonder eigen maat is de kaart even breed als de balk; of de kaart open was, wordt niet bewaard.
 - Fouten: een tekenfout zet de kaart uit tot hij opnieuw geopend wordt; de balk blijft.
 - Mac en Windows: hetzelfde.
 

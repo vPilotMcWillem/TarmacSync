@@ -32,6 +32,9 @@ Testgroep: `checks/check_kaart.py` `plugin/TarmacSync/TarmacSync_lib/tests/test_
 | S-KAART-22 | De baan is een blauw bord met gele letters en blijft in beeld. | changelog 1.2.12 | `test:plugin/TarmacSync/TarmacSync_lib/tests/test_airmap.py::test_the_runway_sign_stays_on_the_map_and_is_yellow_on_blue` |
 | S-KAART-23 | Heeft een scenery geen gele lijnen, dan komen die van het X-Plane-vliegveld. | changelog 1.2.14 | `test:plugin/TarmacSync/TarmacSync_lib/tests/test_ownmap.py::test_the_lines_of_x_plane_are_on_the_map_of_an_add_on` |
 | S-KAART-24 | Een baan heeft zijn echte breedte en verdwijnt nooit bij uitzoomen. | changelog 1.2.14 | `test:plugin/TarmacSync/TarmacSync_lib/tests/test_ownmap.py::test_a_runway_has_its_own_width_and_never_disappears` |
+| S-KAART-25 | Slepen aan de gele streepjes rechtsonder maakt de kaart traploos groter en kleiner; de maat wordt onthouden. | eigenaar 30-12-2026 | `test:plugin/TarmacSync/TarmacSync_lib/tests/test_airmap.py::test_the_yellow_stripes_resize_the_map_and_the_size_is_kept` |
+| S-KAART-26 | De noordpijl met 360 staat op de rand van de kaart aan de kant van het noorden, wijst ernaar en draait mee; de graden onderaan tellen vanaf de pijl. | eigenaar 30-12-2026 | `test:plugin/TarmacSync/TarmacSync_lib/tests/test_airmap.py::test_360_stands_on_the_edge_at_the_north_and_turns_with_the_map` |
+| S-KAART-27 | Bij slepen aan de gele streepjes groeien en krimpen de letters op de kaart mee. | eigenaar 30-12-2026 | `test:plugin/TarmacSync/TarmacSync_lib/tests/test_airmap.py::test_the_letters_grow_with_dragging_as_on_the_bar` |
 
 ## Hangt af van
 

@@ -18,6 +18,7 @@ from array import array
 from bisect import bisect_left, bisect_right
 from ctypes import CFUNCTYPE, c_float, c_int, c_uint, c_void_p
 from itertools import chain as joined
+from typing import Any
 
 from . import aptdata, gldirect, letters, store, units
 
@@ -720,14 +721,45 @@ def aircraft_marks(x, y, r, bounds):
     return out
 
 
-def window_geo(bar, bounds):
-    """Under the bar and exactly as wide; above it when there is more room there.  All (left, top, right, bottom)."""
+GRIP_PX = 24                        # the bottom right corner with the yellow stripes resizes the map, as the bar
+
+
+def grip_sizes(k: float) -> tuple[float, float, float]:
+    """(from the edge, between the stripes, thickness) of the three yellow stripes, as on the bar."""
+    return max(2.5, 4.5 * k), max(2.8, 4.2 * k), max(1.3, 1.9 * k)
+
+
+def window_geo(bar, bounds, size=None):
+    """Under the bar and exactly as wide; above it when there is more room there.  All (left, top, right, bottom).
+    size = (width, height) as dragged by the pilot: its shape is kept at the width of the bar."""
     left, top, right, bottom = bar
     want = max(220, min(560, int((right - left) * 0.5)))
     below, above = bottom - bounds[3], bounds[1] - top
-    if below >= want or below >= above:
+    under = below >= want or below >= above
+    if size is not None:
+        want = round(size[1] * (right - left) / max(1, size[0]))
+    if under:
         return left, bottom, right, bottom - max(120, min(want, below))
     return left, top + max(120, min(want, above)), right, top
+
+
+def north_mark(bounds: tuple[float, float, float, float], heading: float, high: float
+               ) -> tuple[tuple[float, float], list[tuple[float, float]], tuple[float, float, float, float]]:
+    """The north arrow with 360 beyond its point, on the edge of the map where north is: (the middle of the text, the
+    corners of the arrow's triangles with its tip last, the dark patch behind both), the patch wholly inside bounds."""
+    dx, dy = -math.sin(math.radians(heading)), math.cos(math.radians(heading))      # north on the screen
+    tw, th, pad = letters.width("360", high) / 2.0, high / 2.0, 0.3 * high
+    base = abs(dx) * tw + abs(dy) * th + pad            # from the middle of the text: never touching it, at any angle
+    arrow = [((a * high - base - 2.0 * high) * dx - s * high * dy, (a * high - base - 2.0 * high) * dy + s * high * dx)  # a: north
+             for a, s in ((0, -.2), (1, -.2), (1, .2), (0, -.2), (1, .2), (0, .2), (1, -.6), (1, .6), (2, 0))]
+    xs, ys = [p[0] for p in arrow] + [-tw, tw], [p[1] for p in arrow] + [-th, th]
+    box = (min(xs) - pad, min(ys) - pad, max(xs) + pad, max(ys) + pad)
+    left, bottom, right, top = bounds
+    mx, my = (left + right) / 2.0, (bottom + top) / 2.0
+    far = min(((right - mx - box[2]) if dx > 0 else (mx + box[0] - left)) / max(abs(dx), 1e-9),
+              ((top - my - box[3]) if dy > 0 else (my + box[1] - bottom)) / max(abs(dy), 1e-9))
+    x, y = mx + far * dx, my + far * dy
+    return (x, y), [(x + a, y + b) for a, b in arrow], (x + box[0], y + box[1], x + box[2], y + box[3])
 
 
 # ---------------------------------------------------------------- the window
@@ -789,8 +821,12 @@ class MapWindow:
     """The window under a bar.  data = read(); here() -> (lat, lon, heading); remember(half_m) saves the zoom."""
     low, high = MIN_M, MAX_M                        # as far as one zooms in and out (half of the shortest side)
     mag = staticmethod(lambda: None)                # the magnetic heading for the footer; none = not shown
+    plain = staticmethod(lambda: None)              # (width, height) without a size of its own; none = it has none
 
-    def __init__(self, geo, here, remember, half_m=None, opacity=lambda: 92, size=lambda: 1.0, mag=lambda: None):
+    def __init__(self, geo, here, remember, half_m=None, opacity=lambda: 92, size=lambda: 1.0, mag=lambda: None,
+                 resize=lambda w, h, done: None, above=lambda: False, plain=lambda: None):
+        self.plain = plain
+        self.resize, self.above, self.sizing = resize, above, None      # above: the map stands on top of the bar
         self.here, self.remember, self.opacity, self.size, self.mag = here, remember, opacity, size, mag
         self.half, self.auto = half_m or START_M, half_m is None
         self.data, self.text = None, "Reading the airport..."
@@ -837,9 +873,17 @@ class MapWindow:
                 lat, lon, hdg = self.here()
                 self.half = fit(pts, data["proj"](lat, lon), hdg, r - l - 2 * SIDE_PX, t - b - (HEAD_PX + FOOT_PX) * self.grown())
 
-    def grown(self):
-        """The size of the letters: 1 at a bar of 68 pixels with the standard text size."""
-        return max(LETTER_MIN, min(LETTER_MAX, self.size()))
+    def grown(self) -> float:
+        """The size of the letters: 1 at a bar of 68 pixels with the standard text size.  On a map dragged to a size of its
+        own they grow and shrink with its shortest side, as far as head, foot, airport and buttons fit."""
+        k = max(LETTER_MIN, min(LETTER_MAX, self.size()))
+        plain = self.plain()
+        if plain is None:
+            return k
+        left, top, right, bottom = xp.getWindowGeometry(self.id)
+        wide, tall = right - left, top - bottom
+        fits = min(wide / 220.0, tall / 120.0)              # at size 1 all fits the smallest window of window_geo
+        return min(LETTER_MAX, fits, k * min(wide, tall) / min(plain))
 
     def aircraft_size(self, scale):
         return self.grown() * max(AIRCRAFT_PX, min(22.0, AIRCRAFT_HALF_M * scale))
@@ -954,8 +998,19 @@ class MapWindow:
         _draw(GL, GL.GL_LINES, verts)
         GL.glDisable(GL.GL_LINE_SMOOTH)
 
+    def paint_grip(self, GL, right, bottom, k):
+        """The three yellow stripes in the bottom right corner: there the map is resized."""
+        edge, step, thick = grip_sizes(k)
+        x, y = right - edge, bottom + edge
+        GL.glEnable(GL.GL_LINE_SMOOTH)
+        GL.glColor4f(*(YELLOW + (1.0,)))
+        GL.glLineWidth(thick)
+        _draw(GL, GL.GL_LINES, _packed([p for i in (1, 2, 3) for p in ((x - i * step, y), (x, y + i * step))]))
+        GL.glDisable(GL.GL_LINE_SMOOTH)
+
     def paint_frame(self, GL, left, top, right, bottom, k):
-        """The airport at the top, [+] [C] [-] and the scale."""
+        """The airport at the top, [+] [C] [-], the scale and the stripes."""
+        self.paint_grip(GL, right, bottom, k)
         high = LETTER_PX * k
         self.write(GL, _packed(letters.lines(self.data["icao"] if self.data is not None else self.text, left + 10, top - 8 * k - high, high)), GREY, high)
         if self.data is not None:
@@ -974,7 +1029,8 @@ class MapWindow:
         hdg = "" if mag is None else "HDG %03d" % (int(mag + 0.5) % 360 or 360)      # whole degrees, 360 for north
         key = (scale, self.weather, hdg, left, right, bottom, k)
         if self.foot[0] != key:
-            at = right - 10 - letters.width(scale, high)
+            edge, step, _thick = grip_sizes(k)
+            at = right - edge - 3 * step - 4 - letters.width(scale, high)       # clear of the stripes
             found = letters.lines(scale, at, bottom + 8 * k, high)
             room = at - (left + 10) - 2 * high          # never over the scale
             fits = ("  ".join(p for p in (t, hdg) if p) for t in self.weather + ("",))     # the weather gives way first
@@ -1006,8 +1062,19 @@ class MapWindow:
             self.paint_names(GL, view, names, high, tall)
             GL.glColor4f(*(WHITE + (1.0,)))
             _draw(GL, GL.GL_TRIANGLES, _packed(aircraft_marks(at[0], at[1], self.aircraft_size(view.scale), bounds)))
+            self.paint_north(GL, bounds, heading)                   # last: over runways and names
         finally:
             GL.glPopAttrib()
+
+    def paint_north(self, GL: Any, bounds: tuple[float, float, float, float], heading: float) -> None:
+        """The north arrow and 360 on the edge of the map: magnetic north, as HDG in the footer; without it the map's north."""
+        mag, high = self.mag(), self.name_high()
+        (x, y), arrow, (l, b, r, t) = north_mark(bounds, heading if mag is None else mag, high)
+        GL.glColor4f(*(_hex("#16243F") + (1.0,)))
+        _draw(GL, GL.GL_TRIANGLES, _packed([(l, b), (r, b), (r, t), (l, b), (r, t), (l, t)]))
+        GL.glColor4f(*(WHITE + (1.0,)))
+        _draw(GL, GL.GL_TRIANGLES, _packed(arrow))
+        self.write(GL, _packed(letters.lines("360", x - letters.width("360", high) / 2.0, y - high / 2.0, high)), WHITE, high)
 
     def turn(self, GL, view):
         """OpenGL from here on in metres on the ground: moved, turned and scaled as the view."""
@@ -1108,13 +1175,25 @@ class MapWindow:
         if status == xp.MouseDown:
             left, top, right, bottom = xp.getWindowGeometry(wid)
             k = self.grown()
-            if y >= top - HEAD_PX * k and x >= right - 94 * k:
+            self.drag = self.sizing = None
+            edge, step, _thick = grip_sizes(k)
+            reach = max(GRIP_PX, edge + 3 * step)               # every stripe takes hold
+            if x >= right - reach and y <= bottom + reach:
+                self.sizing = (x, y, right - left, top - bottom, self.above(), False)
+            elif y >= top - HEAD_PX * k and x >= right - 94 * k:
                 if right - 63 * k <= x < right - 33 * k:
                     self.moved, self.ahead = (0.0, 0.0), True
                 else:
                     self.zoom(1 if x < right - 63 * k else -1)
             else:
                 self.drag = (x, y, False)
+        elif self.sizing is not None:
+            x0, y0, wide, tall, above, moved = self.sizing      # from the start, so that the limits do not drift
+            moved = moved or abs(x - x0) + abs(y - y0) > CLICK_PX
+            done = status != xp.MouseDrag
+            self.sizing = None if done else (x0, y0, wide, tall, above, moved)
+            if moved:
+                self.resize(wide + x - x0, tall + (y - y0 if above else y0 - y), done)
         elif self.drag is not None and status == xp.MouseDrag:
             dx, dy = x - self.drag[0], y - self.drag[1]
             if self.drag[2] or abs(dx) + abs(dy) > CLICK_PX:

@@ -464,10 +464,32 @@ def s_bend_fits(net, corners, wheelbase):
     return fits
 
 
-def build(corners, paint, chains, boxes, fits=None, s_bends=None, at_stand=None):
+HOOK_MAX_M = 90.0                         # a detour of the network by a point beside the way: its piece is at most this long
+HOOK_DEG = 25.0                           # it first turns at least this much the wrong way
+
+
+def _drop_hooks(lines):
+    """The network can reach a crossing by a point beside it: first the wrong way, then back.  Such a piece goes, on any
+    airport and with or without a painted line: straight on until the next taxiway, then one bend."""
+    k = 1
+    while k < len(lines) - 1:
+        (p, before, _l, _a, b), (_p, u, length, _c, _d), (q, after, _far, c, end) = lines[k - 1:k + 2]
+        t1 = math.atan2(_cross(before, u), _dot(before, u))
+        t2 = math.atan2(_cross(u, after), _dot(u, after))
+        corner = _meet(p, before, q, after)
+        if (t1 * t2 < 0 and length <= HOOK_MAX_M and math.radians(HOOK_DEG) <= abs(t1) < abs(t2) and corner is not None
+                and 0.0 < _dot(_sub(corner, b), before) <= HOOK_MAX_M
+                and 0.0 <= _dot(_sub(corner, c), after) < _dot(_sub(end, c), after)):
+            del lines[k]
+        else:
+            k += 1
+
+
+def build(corners, paint, chains, boxes, fits=None, s_bends=None, at_stand=None, hooks=False):
     """The route line through the taxi-network points `corners`.  fits(new, old): may this way through an S-bend replace
     the old one (s_bend_fits).  s_bends: gets (what was done, first point, last point) of each one.  at_stand(line, first
-    index, last index): is that part at the route's own stand; a tight bend behind a kink is widened elsewhere."""
+    index, last index): is that part at the route's own stand; a tight bend behind a kink is widened elsewhere.
+    hooks: keep the detours of the network (_drop_hooks)."""
     idx = runs_of(corners)
     lines = [_straight(corners[a], corners[b], paint) + (corners[a], corners[b]) for a, b in zip(idx, idx[1:])]
     changed = True
@@ -485,6 +507,8 @@ def build(corners, paint, chains, boxes, fits=None, s_bends=None, at_stand=None)
                 del lines[k]
                 changed = True
                 break
+    if not hooks:
+        _drop_hooks(lines)
     out, used, turns = [corners[0]], 0.0, []
     p0, u0, length0 = lines[0][0], lines[0][1], lines[0][2]       # from the first point gently onto the first straight
     out.append(_add(p0, u0, _dot(_sub(corners[0], p0), u0) + min(END_RAMP_M, 0.4 * length0)))

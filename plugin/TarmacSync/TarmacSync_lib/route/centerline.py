@@ -183,6 +183,11 @@ def _build_centerline_path(net, path, wheelbase, bends=True):
     line=routeline.build(corners, index, chains, boxes, routeline.s_bend_fits(net, corners, wheelbase), s_bends,
                          _at_own_stand(net))
     why=routeline.safe_beside(net, line, base.p, corners)
+    if why is not None:                         # a detour cut off beside the pavement or near a runway: with the detour
+        s_bends.clear()
+        line=routeline.build(corners, index, chains, boxes, routeline.s_bend_fits(net, corners, wheelbase), s_bends,
+                             _at_own_stand(net), hooks=True)
+        why=routeline.safe_beside(net, line, base.p, corners)
     net.line_repaired=[]
     if why in ('closer to a runway', 'more of it beside the pavement'):
         repaired, places = routeline.repair(net, line, base.p)      # only those places, not the whole design

@@ -20,8 +20,8 @@ Less searching, less adjusting by hand, and more time for what makes flight simu
 
 ## 1. What you need
 
-- **For real flights in SimBrief:** a web browser, a SimBrief account and a free AirLabs key.
 - **For the taxi bar and the map:** X-Plane 12 with the free XPPython3 plugin. It works with the most common aircraft.
+- **For real flights in SimBrief (optional):** a web browser, a SimBrief account and a free AirLabs key.
 
 You can use both parts together, or just one of them.
 
@@ -39,7 +39,7 @@ You can use both parts together, or just one of them.
 **In X-Plane**
 
 1. Load your aircraft at the gate. The taxi bar appears at the top of your screen, with your stand on the left and your runway on the right.
-2. First time? Open **Plugins → TarmacSync → Settings... → Integration → SimBrief** and type your SimBrief Pilot ID. TarmacSync then knows your flight plan.
+2. First time? Open **Plugins → TarmacSync → Settings... → Accounts → SimBrief** and type your SimBrief Pilot ID. TarmacSync then knows your flight plan.
 3. After the pushback the **Tarmac Navigation Wheel** rolls ahead of you along your route: a short stripe on the ground, blue by day and white at night. Taxi and follow it. The yellow sign is the taxiway you are on.
 4. Stop at your holding point, the last sign before the runway.
 5. When you go on to line up, the flight bar takes over and follows your flight.
@@ -123,6 +123,8 @@ Not sure where to turn? **Click the aircraft in the taxi bar** and the map opens
 - **Zoom** with the mouse wheel or with **[+]** and **[-]**. Zoom in to see the stand numbers.
 - **Look around** by dragging the map. Click the map to go back to your aircraft.
 - **[C]** puts your aircraft at a third from the bottom, so you see more of what is ahead.
+- **Resize:** drag the three yellow stripes at the bottom right.
+- **The arrow with 360** on the edge of the map points to magnetic north.
 - **The weather** at the airport is at the bottom left.
 
 ### Tarmac Navigation Wheel (TNW)
@@ -177,7 +179,7 @@ TarmacSync looks at how other aircraft taxi and lets your route go the same way.
 - **Flying on VATSIM or IVAO?** Your route follows the traffic there.
 - **Flying offline?** Your route follows the real traffic of this moment, or the traffic of LiveTraffic.
 
-**On VATSIM with xPilot** it works by itself. **On IVAO**, or on VATSIM without xPilot, type your pilot ID once in **Settings → Integration → VATSIM** or **IVAO**.
+**On VATSIM with xPilot** it works by itself. **On IVAO**, or on VATSIM without xPilot, type your pilot ID once in **Settings → Accounts → VATSIM** or **IVAO**.
 
 A new route because of the traffic only comes while you stand still, and it never replaces what you chose yourself.
 
@@ -187,12 +189,12 @@ In X-Plane, open **Plugins → TarmacSync → Settings...** and click a heading 
 
 | You want to | Go to |
 |---|---|
-| Use your SimBrief flight plan | **Integration → SimBrief** |
-| Switch the taxi bar on or off, or change its text size | **Screen and sound → Taxi bar** |
-| Switch the flight bar on or off, or change its text size | **Screen and sound → Flight bar** |
-| Hear the call-outs, or not | **Screen and sound → Voice → Spoken call-outs** |
-| Choose metric or imperial | **Screen and sound → Units** |
-| Follow other traffic, or not | **Route and traffic (Visuals) → Real traffic** |
+| Use your SimBrief flight plan | **Accounts → SimBrief** |
+| Switch the taxi bar on or off, or change its text size | **Screen → Taxi bar** |
+| Switch the flight bar on or off, or change its text size | **Screen → Flight bar** |
+| Hear the call-outs, or not | **Sound → Voice → Spoken call-outs** |
+| Choose metric or imperial | **Screen → Units** |
+| Follow other traffic, or not | **Flight → Real traffic** |
 | Tarmac Navigation Wheel on or off, its colours, size and brightness | **Screen → Tarmac Navigation Wheel** |
 | Work together with TarmacPilot | **Connections → TarmacPilot** |
 | Find the address for a tablet or OBS | **Connections → OBS** |
@@ -211,7 +213,7 @@ With **TarmacPilot** installed, TarmacSync still tells you the route. TarmacPilo
 
 ### Other add-ons with call-outs
 
-Other add-ons, and some aircraft, have their own spoken call-outs too. You may then hear the same thing twice, or two voices at the same moment. In that case, choose which one you want to hear and switch the call-outs off in the other. In TarmacSync you do that in **Settings → Screen and sound → Voice → Spoken call-outs**.
+Other add-ons, and some aircraft, have their own spoken call-outs too. You may then hear the same thing twice, or two voices at the same moment. In that case, choose which one you want to hear and switch the call-outs off in the other. In TarmacSync you do that in **Settings → Sound → Voice → Spoken call-outs**.
 
 ## 9. On a tablet or in your stream
 
@@ -221,6 +223,8 @@ TarmacSync has two web addresses. They work while X-Plane is running:
 |---|---|
 | `http://127.0.0.1:8737/bar` | The taxi bar, the map and the flight bar. **Use this one in avitab-browser** and in OBS |
 | `http://127.0.0.1:8737/` | The start page, with a link to the bar. It also shows whether TarmacSync gets data from X-Plane |
+
+The address of the bar is also in the settings, under OBS. Click **Copy** to copy it.
 
 ### On a tablet in the cockpit
 
@@ -263,8 +267,8 @@ The address works on the computer that runs X-Plane. Want to use a real tablet o
 
 | What you see | What to do |
 |---|---|
-| The bar is not on the screen | Open **Settings → Screen and sound → Taxi bar**, switch it on and click **Reset** |
-| **No flight plan** in the flight bar | Type your SimBrief Pilot ID in **Settings → Integration → SimBrief** and click **Fetch** in **Flight plan → Plan and destination** |
+| The bar is not on the screen | Open **Settings → Screen → Taxi bar**, switch it on and click **Reset** |
+| **No flight plan** in the flight bar | Type your SimBrief Pilot ID in **Settings → Accounts → SimBrief** and click **Fetch** in **Flight → Plan and destination** |
 | **Choose a runway** | Click that line and pick your runway |
 | **No taxi route from here** | Taxi to a taxiway, or choose another runway or stand. Some airports have no taxi routes in X-Plane |
 | On a Mac, **Reading the airport...** takes a minute | Install the free Python (3.10 or newer) from [python.org](https://www.python.org/downloads/) and start X-Plane again |

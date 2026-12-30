@@ -12,9 +12,9 @@ Works with any userscript manager: Tampermonkey, Violentmonkey, Tamperish, Greas
 
 Open the **[TarmacXP install page](https://vpilotmcwillem.github.io/TarmacXP/install/)**, choose **TarmacSync** and follow its four steps.
 
-- **Manual alternative for the script:** any userscript manager (Violentmonkey, Safari *Userscripts*, …) with the [raw `TarmacSync.user.js`](https://raw.githubusercontent.com/vPilotMcWillem/TarmacSync/main/TarmacSync.user.js).
-- **Your AirLabs key:** get a free key at [airlabs.co](https://airlabs.co) (about 1,000 queries/month). The template [`apikey.ini`](apikey.ini) has the line `api_key=YOUR_KEY`.
-- **Taxi bar (optional):** needs [XPPython3](https://xppython3.readthedocs.io/).
+- **Taxi bar:** needs [XPPython3](https://xppython3.readthedocs.io/).
+- **Manual alternative for the script (optional):** any userscript manager (Violentmonkey, Safari *Userscripts*, …) with the [raw `TarmacSync.user.js`](https://raw.githubusercontent.com/vPilotMcWillem/TarmacSync/main/TarmacSync.user.js).
+- **Your AirLabs key (optional):** get a free key at [airlabs.co](https://airlabs.co) (about 1,000 queries/month). The template [`apikey.ini`](apikey.ini) has the line `api_key=YOUR_KEY`.
 
 Ready: fill in Depart / Arrive as usual and click **Real Flights**. The script stays installed and runs every time you visit SimBrief Dispatch.
 

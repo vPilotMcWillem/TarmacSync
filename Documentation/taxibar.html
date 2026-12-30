@@ -14,6 +14,7 @@ h2{color:#FFB323;font-size:16px;font-weight:700;letter-spacing:3.5px;margin:0 0 
 .list{display:grid;grid-template-columns:1fr 1fr;gap:11px 34px}
 .list div{display:flex;gap:13px} .list i{flex:none;width:30px;height:30px;border-radius:15px;background:#EDFAFF;color:#0A0F1C;font:800 16px/30px Inter,sans-serif;text-align:center}
 .list p{color:#B3BCBD} .list b{color:#EDFAFF} .list u{color:#FFB323;text-decoration:none;font-weight:700}
+html{background:#0A0F1C}
 </style></head><body>
 <header><img src="{{icon:sync}}" width="84" height="84"><img src="{{wordmark}}" height="66"><h1>The taxi bar and the map</h1></header>
 <h2>THE TAXI BAR</h2>
@@ -46,6 +47,8 @@ h2{color:#FFB323;font-size:16px;font-weight:700;letter-spacing:3.5px;margin:0 0 
 <div><i>G</i><p><b>Real weather</b> of this airport: QNH, temperature and wind.</p></div>
 <div><i>H</i><p><b>Scale:</b> the distance from the middle of the map to its top.</p></div>
 <div><i>I</i><p><b>White numbers:</b> the stands around you, when you zoom in.</p></div>
+<div><i>J</i><p><b>North arrow with 360:</b> where magnetic north is. It turns with the map.</p></div>
+<div><i>K</i><p><b>Three yellow stripes.</b> <u>Drag:</u> the map and the bar become bigger or smaller together.</p></div>
 </div>
 <script>
 // cut(id, x0, y0, width, height, scale, [[mark, x, y of the place, x, y of the mark], ...]) in pixels of the screenshot
@@ -64,5 +67,5 @@ function cut(id, x0, y0, w, h, k, marks) {
 const K = 1112 / 792;
 cut('b1', 0, 0, 694, 88, K, [[1, 17, 10, 17, -16], [2, 42, 80, 42, 106], [3, 150, 54, 150, 106], [4, 390, 79, 390, 106], [5, 520, 45, 520, 106], [6, 647, 9, 647, -16]]);
 cut('b2', 694, 0, 792, 88, K, [[7, 848, 79, 848, 106], [8, 1270, 22, 1270, 106], [9, 1314, 79, 1305, 106], [10, 1351, 47, 1341, 106], [11, 1477, 80, 1462, 106]]);
-cut('map', 0, 88, 1486, 558, 1112 / 1486, [['A', 266, 242, 330, 262], ['B', 500, 350, 500, 393], ['C', 1046, 542, 985, 580], ['D', 812, 208, 780, 162], ['E', 1275, 236, 1335, 236], ['F', 1369, 103, 1327, 103], ['G', 332, 632, 372, 632], ['H', 1422, 632, 1382, 632], ['I', 527, 206, 585, 206]]);
+cut('map', 0, 88, 1486, 558, 1112 / 1486, [['A', 266, 242, 330, 262], ['B', 500, 350, 500, 393], ['C', 1046, 542, 985, 580], ['D', 812, 208, 780, 162], ['E', 1275, 236, 1335, 236], ['F', 1369, 103, 1327, 103], ['G', 332, 632, 372, 632], ['H', 1422, 632, 1382, 632], ['I', 527, 206, 585, 206], ['J', 430, 160, 480, 122], ['K', 1472, 628, 1455, 585]]);
 </script></body></html>

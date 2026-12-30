@@ -5,6 +5,8 @@ lists, sliders and scrolling, in the colours and letters of the bars.
 Ui answers the calls of Dear ImGui that settings_ui.py makes, with ImGui's sizes and places.  The window runs it only
 when something happened or a shown value changed; every frame only the kept arrays are drawn."""
 import ctypes
+import subprocess
+import sys
 import time
 from types import SimpleNamespace
 
@@ -73,6 +75,23 @@ def clipboard(put=None):
     if put is not None:
         _own_clip[0] = put
     return _own_clip[0]
+
+
+def copy(text: str) -> None:
+    """To the system's clipboard, for another program; on Mac and Linux clipboard() stays inside the window."""
+    if sys.platform == "win32":
+        clipboard(text)
+        return
+    tools = [["pbcopy"]] if sys.platform == "darwin" else [["wl-copy"], ["xclip", "-selection", "clipboard"], ["xsel", "-ib"]]
+    for tool in tools:
+        try:
+            run = subprocess.Popen(tool, stdin=subprocess.PIPE, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            if run.stdin is not None:
+                with run.stdin:
+                    run.stdin.write(text.encode("utf-8"))
+            return
+        except OSError:                             # not there: the next one
+            pass
 
 
 def button_down():

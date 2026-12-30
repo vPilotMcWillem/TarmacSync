@@ -1,4 +1,5 @@
 next version
+- Route: no more swing the wrong way where the taxi network of an airport makes a detour beside a crossing; straight on, then one bend
 - Taxi bar, flight bar, map and settings show again when LuminaXP (NVIDIA DLSS) is active; found automatically, nothing to set
 
 New
@@ -11,6 +12,9 @@ Improved
 - Yellow line in bends, for a more realistic taxi
 - Taxi bar, so you always know where you are
 - Airport map, to see more of what is ahead
+- Airport map: drag the yellow stripes in the bottom right corner to make it larger or smaller; the size is remembered
+- Airport map: a north arrow with 360 shows where north is
+- Settings: a Copy button behind the web address
 - Settings, to find everything faster
 - Small bug fixes for a better experience
 

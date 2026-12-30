@@ -12,7 +12,7 @@ section (name, open)."""
 import os
 import time
 
-from . import barcanvas, night, units
+from . import barcanvas, glui, night, units
 
 
 NOTE, WARN = barcanvas.GREY, barcanvas.YELLOW
@@ -302,6 +302,9 @@ def _obs(gl, ui, act):
     for title, url in ui.obs_urls:
         _row(gl, title)
         gl.text(url)
+        gl.same_line()
+        if gl.button("Copy##%s" % title):
+            glui.copy(url)
 
 
 def _bar(gl, act, label: str, switch: str, shown: bool, bar: str, opacity: int, font: int) -> None:

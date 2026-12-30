@@ -57,6 +57,7 @@ Tekenen: alles wat dit onderdeel in X-Plane op het scherm zet, is getekend met O
 - E7: Je SimBrief-ID geldt voor TarmacPilot en TarmacSync samen: invullen, veranderen of wissen in de ene geldt meteen in de andere. Met maar een van de twee werkt het gewoon.
 - E8: Alle vinkjes staan standaard aan; wat de gebruiker zelf uitzet blijft uit, ook na herladen en na een nieuwe start van X-Plane. (besluit eigenaar, 28-12-2026)
 - E9: Alles wat TarmacSync zelf op het scherm tekent is te zien met en zonder LuminaXP (NVIDIA DLSS). Dat gaat vanzelf; er is geen instelling voor. (eigenaar, 30-12-2026: "als het auto detect kan dan is er geen instelling nodig")
+- E10: Het http-adres bij OBS is te kopiëren: een klik op de knop Copy erachter zet het op het klembord. (eigenaar, 30-12-2026)
 
 ## Uiterlijk
 
@@ -73,7 +74,7 @@ Tekenen: alles wat dit onderdeel in X-Plane op het scherm zet, is getekend met O
 - Sluiten gebeurt in de vluchtlus, nooit tijdens het tekenen.
 - Alles staat in `Output/preferences/TarmacSync.prf`; `host` en `port` zet je daar met de hand. Andere regels in dat bestand blijven staan.
 - Fouten: een tekenfout geeft het toetsenbord terug en wordt na 5 s opnieuw geprobeerd.
-- Verschil: alleen op Windows plak en kopieer je van en naar andere programma’s en sluit een klik buiten het venster het veld; op de Mac niet. Python: op Windows die van XPPython3, op de Mac een geïnstalleerde van 3.10 of nieuwer.
+- Verschil: alleen op Windows plak en kopieer je van en naar andere programma’s en sluit een klik buiten het venster het veld; op de Mac niet. De knop Copy achter het http-adres werkt op alle drie de systemen (Mac: pbcopy; Linux: wl-copy, xclip of xsel). Python: op Windows die van XPPython3, op de Mac een geïnstalleerde van 3.10 of nieuwer.
 
 ## Klaar als
 

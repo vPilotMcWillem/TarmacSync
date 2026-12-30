@@ -62,7 +62,7 @@ CLEARANCE_CMD = "tarmacpilot/clearance"             # TarmacPilot's own command;
 TP_PLUGIN = next((p for p in (os.path.join(os.path.dirname(HERE), *d, "PI_TarmacPilot.py") for d in ((), ("PythonPlugins",))) if os.path.isfile(p)),
                  os.path.join(os.path.dirname(HERE), "PI_TarmacPilot.py"))     # next to this folder, or in PythonPlugins
 OWN_KEYS = ("simbrief_id", "port", "host", "sim_bar", "tarmacpilot", "real_traffic", "vatsim_id", "ivao_id", "bar_opacity", "bar_geo", "bar_font",
-            "flight_bar", "fbar_opacity", "fbar_geo", "fbar_font", "bar_min", "fbar_min", "map_zoom", "units", "sections", "callouts", "ground_line",
+            "flight_bar", "fbar_opacity", "fbar_geo", "fbar_font", "bar_min", "fbar_min", "map_zoom", "map_wh", "units", "sections", "callouts", "ground_line",
             "ball_day", "ball_night", "ball_size", "ball_dist", "ball_bright",
             "ball_glow", "ball_speed")
 
@@ -550,6 +550,11 @@ def draw_flight_bar(gl, d, opacity=BAR_OPACITY, font=BAR_FONT, over=None, frac=N
     return hits + [(px - r - wx, ly - r - wy, px + r - wx, ly + r - wy, PLANE)]
 
 
+def bar_size(width: float, height: float) -> tuple[int, int]:
+    """The size a dragged bar gets: by its own yellow stripes and by those of the map."""
+    return max(BAR_MIN_W, int(round(width))), max(BAR_MIN_H, int(round(height)))
+
+
 def bar_mouse(gl, wid, grab, tile=False, hits=()):
     """As TarmacPilot's wayfinder: grab the bar anywhere to move it; the bottom right corner resizes it (everything
     inside, the letters too, grows along). The x works when the mouse is pressed and released on it, and never drags.
@@ -576,8 +581,7 @@ def bar_mouse(gl, wid, grab, tile=False, hits=()):
             return None, {"tile": "open", "icon": "min"}.get(what, what) if still else None
         return None, "close" if what == "close" and on_bar_button((nx, ny), (l, t, r, b)) == "close" else None
     if what == "corner":                            # left and top stay, right and bottom follow the mouse
-        w = max(BAR_MIN_W, (r - l) + dx)
-        h = max(BAR_MIN_H, (t - b) - dy)
+        w, h = bar_size((r - l) + dx, (t - b) - dy)
         xp.setWindowGeometry(wid, l, t, l + w, t - h)
     elif (what == "move" and (dx or dy)) or ((what in ("tile", "icon") or isinstance(what, int)) and not click):
         xp.setWindowGeometry(wid, l + dx, t + dy, r + dx, b + dy)
@@ -1256,6 +1260,7 @@ class PythonInterface:
         self.plane_hit = None                       # where the aircraft is on the taxi bar: a click opens the map
         self.map_options = (None, set())            # (route, the other taxiways its lists gave): named on the map
         self.map_win, self.map_line, self.maps = None, (None, None), {}      # maps: ICAO -> airmap.read(), "loading" or None
+        self.map_shape: tuple[int, int] | None = None     # the bar at the start of a drag of the map
         self.web_map_next = 0.0
         self.read_failed = {}
         self.fbar_geo_now, self.fbar_next = "", 0.0
@@ -1291,6 +1296,8 @@ class PythonInterface:
     def load_cfg(self):
         own = read_prefs(self.prf_path("TarmacSync.prf"), OWN_KEYS)
         tp_on = own.get("tarmacpilot", "1") != "0" and os.path.isfile(TP_PLUGIN)
+        wh = own.get("map_wh", "").split()          # the map as the pilot dragged it; none: as wide as the bar
+        map_wh = (int(wh[0]), int(wh[1])) if len(wh) == 2 and all(v.isdecimal() and len(v) < 6 for v in wh) else None
         self.cfg = {"simbrief_id": own.get("simbrief_id", ""), "host": own.get("host", HOST), "port": own.get("port", ""),
                     "sim_bar": own.get("sim_bar", "1") != "0", "tarmacpilot": tp_on,
                     "bar_opacity": _int(own.get("bar_opacity"), BAR_OPACITY, 10, 100), "bar_geo": own.get("bar_geo", ""),
@@ -1300,6 +1307,7 @@ class PythonInterface:
                     "fbar_font": _int(own.get("fbar_font"), BAR_FONT, BAR_FONT_MIN, BAR_FONT_MAX),
                     "bar_min": own.get("bar_min", "0") == "1", "fbar_min": own.get("fbar_min", "0") == "1",
                     "map_open": False, "map_zoom": _int(own.get("map_zoom"), 0, 0, int(airmap.MAX_M)),
+                    "map_wh": map_wh,
                     "ball_speed": own.get("ball_speed", "1") != "0",
                     "units": units.use(own.get("units")), "callouts": own.get("callouts", "1") != "0",
                     "real_traffic": own.get("real_traffic", "1") != "0",        # on, as in TarmacPilot
@@ -2554,7 +2562,37 @@ class PythonInterface:
             pass
 
     def map_geo(self):
-        return airmap.window_geo(tuple(xp.getWindowGeometry(self.bar_win.windowID)), xp.getScreenBoundsGlobal())
+        return airmap.window_geo(tuple(xp.getWindowGeometry(self.bar_win.windowID)), xp.getScreenBoundsGlobal(),
+                                 self.cfg.get("map_wh"))
+
+    def map_plain(self) -> tuple[int, int] | None:
+        """The size of the map had it not been dragged; None = it was not."""
+        if self.cfg.get("map_wh") is None:
+            return None
+        left, top, right, bottom = airmap.window_geo(tuple(xp.getWindowGeometry(self.bar_win.windowID)), xp.getScreenBoundsGlobal())
+        return right - left, top - bottom
+
+    def map_above(self) -> bool:
+        return self.map_geo()[3] >= xp.getWindowGeometry(self.bar_win.windowID)[1]
+
+    def map_resized(self, width: int, height: int, done: bool) -> None:
+        """Dragged by the yellow stripes: the bar gets the same width and keeps its own shape; of the map the size the window
+        really gets is kept."""
+        l, t, r, b = xp.getWindowGeometry(self.bar_win.windowID)
+        wide, tall = self.map_shape = self.map_shape or (r - l, t - b)     # of the start of the drag: no drifting
+        w, h = bar_size(width, tall * width / wide)
+        bar = bar_on_screen((l, t, l + w, t - h), xp.getScreenBoundsGlobal())
+        xp.setWindowGeometry(self.bar_win.windowID, *bar)
+        self.cfg["map_wh"] = (w, height)
+        left, top, right, bottom = self.map_geo()
+        self.cfg["map_wh"] = (right - left, top - bottom)
+        if self.map_win is not None:
+            self.map_win.place((left, top, right, bottom))
+        if done:
+            self.map_shape = None
+            self.bar_placed("bar", bar)
+            self.bar_geo_save("bar", bar)
+            self.save_cfg(map_wh="%d %d" % self.cfg["map_wh"])
 
     def map_size(self):
         """The letters on the map grow with the bar and with its text setting."""
@@ -2574,7 +2612,7 @@ class PythonInterface:
         self.cfg["map_zoom"] = int(half_m)                 # saved when the map closes, not at every step of the wheel
 
     def map_close(self):
-        win, self.map_win = self.map_win, None
+        win, self.map_win, self.map_shape = self.map_win, None, None
         if win is not None:
             win.close()
             self.save_cfg(map_zoom=str(self.cfg.get("map_zoom", 0)))
@@ -2654,7 +2692,8 @@ class PythonInterface:
         if win is None:
             win = self.map_win = airmap.MapWindow(
                 self.map_geo(), self.map_here, self.map_zoomed, self.cfg.get("map_zoom") or None,
-                lambda: self.cfg.get("bar_opacity", BAR_OPACITY), self.map_size, self.map_mag)
+                lambda: self.cfg.get("bar_opacity", BAR_OPACITY), self.map_size, self.map_mag,
+                self.map_resized, self.map_above, self.map_plain)
         win.place(self.map_geo())
         icao = (t.get("icao") or "").strip().upper()
         data = self.airport_map(icao)
