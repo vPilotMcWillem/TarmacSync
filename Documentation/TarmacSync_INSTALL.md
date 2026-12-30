@@ -72,6 +72,38 @@ You now see the TarmacSync toolbar at the bottom right in SimBrief:
 
 **A small warning triangle on the icon?** Click the icon and choose **Always Allow on This Website**. Then reload the page.
 
+## Settings
+
+In X-Plane, open **Plugins → TarmacSync → Settings...** and click a heading to open it.
+
+| You want to | Go to |
+|---|---|
+| Use your SimBrief flight plan | **Accounts → SimBrief** |
+| Switch the taxi bar on or off, or change its text size | **Screen → Taxi bar** |
+| Switch the flight bar on or off, or change its text size | **Screen → Flight bar** |
+| Hear the call-outs, or not | **Sound → Voice → Spoken call-outs** |
+| Choose metric or imperial | **Screen → Units** |
+| Follow other traffic, or not | **Flight → Real traffic** |
+| Tarmac Navigation Wheel on or off, its colours, size and brightness | **Screen → Tarmac Navigation Wheel** |
+| Work together with TarmacPilot | **Connections → TarmacPilot** |
+| Find the address for a tablet or OBS | **Connections → OBS** |
+
+### What you hear
+
+TarmacSync speaks with the voice **Collin Speak**. It works offline, and says everything once per flight:
+
+- **"Taxi route ready, runway two four"** when your route is there;
+- **"Taxiway Alpha"** when you come onto a taxiway;
+- **"Turn left ahead, taxiway Bravo"** just before a bend;
+- **"Holding point Sierra seven ahead"** just before you have to stop;
+- **"Arrival runway two six left, stand one five five"** in the air, near your destination.
+
+With **TarmacPilot** installed, TarmacSync still tells you the route. TarmacPilot only tells you what concerns the driving, so you never hear it twice.
+
+### Other add-ons with call-outs
+
+Other add-ons, and some aircraft, have their own spoken call-outs too. You may then hear the same thing twice, or two voices at the same moment. In that case, choose which one you want to hear and switch the call-outs off in the other. In TarmacSync you do that in **Settings → Sound → Voice → Spoken call-outs**.
+
 ## Updates
 
 - **In SimBrief:** TarmacSync updates itself.

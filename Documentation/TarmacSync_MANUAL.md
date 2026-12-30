@@ -129,7 +129,7 @@ Not sure where to turn? **Click the aircraft in the taxi bar** and the map opens
 
 ### Tarmac Navigation Wheel (TNW)
 
-The TNW is a short stripe on the ground that rolls ahead of you along your route. Follow it. You find its settings in **Screen → Tarmac Navigation Wheel**.
+The TNW is a short stripe on the ground that rolls ahead of you along your route. Follow it. At your stand you do not see it yet: it comes when your pushback is over and your engines run, or when the TaxiBot of TarmacPilot is on. You find its settings in **Screen → Tarmac Navigation Wheel**.
 
 | Setting | What it does | Range | Default |
 |---|---|---|---|
@@ -183,39 +183,7 @@ TarmacSync looks at how other aircraft taxi and lets your route go the same way.
 
 A new route because of the traffic only comes while you stand still, and it never replaces what you chose yourself.
 
-## 8. Settings
-
-In X-Plane, open **Plugins → TarmacSync → Settings...** and click a heading to open it.
-
-| You want to | Go to |
-|---|---|
-| Use your SimBrief flight plan | **Accounts → SimBrief** |
-| Switch the taxi bar on or off, or change its text size | **Screen → Taxi bar** |
-| Switch the flight bar on or off, or change its text size | **Screen → Flight bar** |
-| Hear the call-outs, or not | **Sound → Voice → Spoken call-outs** |
-| Choose metric or imperial | **Screen → Units** |
-| Follow other traffic, or not | **Flight → Real traffic** |
-| Tarmac Navigation Wheel on or off, its colours, size and brightness | **Screen → Tarmac Navigation Wheel** |
-| Work together with TarmacPilot | **Connections → TarmacPilot** |
-| Find the address for a tablet or OBS | **Connections → OBS** |
-
-### What you hear
-
-TarmacSync speaks with the voice **Collin Speak**. It works offline, and says everything once per flight:
-
-- **"Taxi route ready, runway two four"** when your route is there;
-- **"Taxiway Alpha"** when you come onto a taxiway;
-- **"Turn left ahead, taxiway Bravo"** just before a bend;
-- **"Holding point Sierra seven ahead"** just before you have to stop;
-- **"Arrival runway two six left, stand one five five"** in the air, near your destination.
-
-With **TarmacPilot** installed, TarmacSync still tells you the route. TarmacPilot only tells you what concerns the driving, so you never hear it twice.
-
-### Other add-ons with call-outs
-
-Other add-ons, and some aircraft, have their own spoken call-outs too. You may then hear the same thing twice, or two voices at the same moment. In that case, choose which one you want to hear and switch the call-outs off in the other. In TarmacSync you do that in **Settings → Sound → Voice → Spoken call-outs**.
-
-## 9. On a tablet or in your stream
+## 8. On a tablet or in your stream
 
 TarmacSync has two web addresses. They work while X-Plane is running:
 
@@ -261,7 +229,7 @@ The address works on the computer that runs X-Plane. Want to use a real tablet o
 2. Add a line with the address of your X-Plane computer, for example `host 192.168.1.150`.
 3. Start X-Plane and use that address everywhere, for example `http://192.168.1.150:8737/bar`.
 
-## 10. Problems and solutions
+## 9. Problems and solutions
 
 ### In X-Plane
 
@@ -290,7 +258,7 @@ The address works on the computer that runs X-Plane. Want to use a real tablet o
 
 [Tell us on GitHub](https://github.com/vPilotMcWillem/TarmacSync/issues/new/choose) what you expected and what happened. Is it about SimBrief? Click **Debug** in the toolbar and add the file you get. **Never share your AirLabs key.**
 
-## 11. Good to know
+## 10. Good to know
 
 - **Works on its own, better together.** TarmacSync is part of the TarmacXP Suite. TarmacSync makes the route, and with **TarmacPilot** your aircraft taxis that route by itself. When TarmacPilot waits for a runway, you click **CLEARANCE** in the small square that appears left of the bar. **TarmacView** turns your view into the corner. You never need another product to use TarmacSync.
 - **Free.** Do you like TarmacSync? You can support it with a [donation through PayPal](https://paypal.me/WillemvandenBerg). It is voluntary.

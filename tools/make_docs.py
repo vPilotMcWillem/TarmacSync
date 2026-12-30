@@ -159,7 +159,7 @@ def main(brand):
 def guides(brand):
     """The two PDFs: the user guide (with contents) and the short install guide."""
     make_guide(brand, "TarmacSync_MANUAL.md", "TarmacSync_Guide.pdf", "User guide", True)
-    make_guide(brand, "TarmacSync_INSTALL.md", "TarmacSync_Install_Guide.pdf", "Install guide", False)
+    make_guide(brand, "TarmacSync_INSTALL.md", "TarmacSync_Install_Guide.pdf", "Installation and settings", False)
 
 
 def make_guide(brand, source, target, title, with_contents):
