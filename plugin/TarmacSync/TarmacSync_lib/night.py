@@ -21,11 +21,13 @@ from operator import itemgetter
 from . import groundline
 
 # the colours to choose from: those of the line (blue, green) and of the bars (yellow, white), as sRGB
-COLOURS = {"blue": (15, 181, 232), "green": (26, 168, 92), "yellow": (255, 179, 35), "white": (237, 250, 255)}
+COLOURS = {"blue": (15, 181, 232), "green": (26, 168, 92), "yellow": (255, 179, 35), "white": (237, 250, 255),
+           "dark blue": (0, 51, 102), "orange": (255, 122, 0)}
 DAY_COLOUR, NIGHT_COLOUR = "blue", "green"
-# Colour vision: the colours (by day, at night) that stay clear for each form of colour blindness
-VISION = {"standard": (DAY_COLOUR, NIGHT_COLOUR), "red-green": ("blue", "yellow"),
-          "blue-yellow": ("white", "white"), "no colour": ("white", "white")}
+# Colour vision: the colours (by day, at night) to choose from: three for everyone, three for the colour-blind
+VISION = {"standard": (DAY_COLOUR, NIGHT_COLOUR), "blue and white": ("blue", "white"), "yellow and white": ("yellow", "white"),
+          "red-green blind": ("dark blue", "yellow"), "blue-yellow blind": ("dark blue", "orange"),
+          "colour-blind": ("dark blue", "white")}
 # settings: name -> (default, lowest, highest); size in cm, distance in m from the nose wheel when standing (any
 # fraction), brightness (above 100: more light) and strength of the glow in %
 RANGES = {"ball_size": (79, 20, 500), "ball_dist": (32.0, 10.0, 100.0), "ball_bright": (64, 50, 200),
@@ -150,7 +152,7 @@ def texel(look, r):
     """(r, g, b, a) of a look at r radii from the middle: the glow and the wheel on it, all in the one colour."""
     colour, up, power = look
     full = tuple(c * 255.0 / max(COLOURS[colour]) for c in COLOURS[colour])        # the same hue, as light as it gets
-    rgb = mix(COLOURS[colour], full, up)
+    rgb = COLOURS[colour] if colour == "dark blue" else mix(COLOURS[colour], full, up)      # dark blue stays dark
     strong = FAINTEST + (1.0 - FAINTEST) * up
     soft = 1.0 / ((CELL / 2 - EDGE) / GLOW_R)               # one pixel of the cell, in radii: smooth edges
     glow = glow_alpha(r / GLOW_R, power)

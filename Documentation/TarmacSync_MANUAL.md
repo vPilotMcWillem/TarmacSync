@@ -135,23 +135,25 @@ TarmacRabbit is a light on the ground that runs ahead of you along your route. F
 
 | Setting | What it does | Range | Default |
 |---|---|---|---|
-| Colour vision | Picks both colours for you, also if you are colour-blind (see below) | Standard, red-green, blue-yellow, no colour | Standard |
-| Colour by day | The colour while it is day | Blue, green, yellow, white | Blue |
-| Colour at night | The colour while it is night | Blue, green, yellow, white | Green |
+| Colour vision | Picks both colours for you, also if you are colour-blind | Six choices, see below | Standard |
+| Colour by day | The colour while it is day | Blue, green, yellow, white, dark blue, orange | Blue |
+| Colour at night | The colour while it is night | Blue, green, yellow, white, dark blue, orange | Green |
 | Size | How large the stripe is | 20 to 500 cm | 79 cm |
 | Distance | How far ahead it lies when you stand still | 10 to 100 m | 32 m |
 | Brightness | How much light it gives | 50 to 200% | 64% |
 | Glow | The soft edge around it | 10 to 100% | 10% |
 | Speed dependent | On: the faster you taxi, the further ahead it lies. Off: it stays at your own distance | On or off | On |
 
-**Are you colour-blind?** Choose what fits you at **Colour vision**:
+**Colour vision** has three choices for everyone and three for colour-blind pilots:
 
-| Colour vision | By day | At night |
-|---|---|---|
-| Standard | Blue | Green |
-| Red-green | Blue | Yellow |
-| Blue-yellow | White | White |
-| No colour | White | White |
+| Colour vision | For | By day | At night |
+|---|---|---|---|
+| Standard | Everyone | Blue | Green |
+| Blue and white | Everyone | Blue | White |
+| Yellow and white | Everyone | Yellow | White |
+| Red-green blind | You mix up red and green | Dark blue | Yellow |
+| Blue-yellow blind | You mix up blue and yellow | Dark blue | Orange |
+| Colour-blind | You see no colours | Dark blue | White |
 
 Further ahead the stripe is longer and wider on the ground. From the cockpit it keeps about the same size and stays just as bright.
 
