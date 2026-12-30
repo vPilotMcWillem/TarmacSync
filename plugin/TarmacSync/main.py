@@ -63,7 +63,7 @@ TP_PLUGIN = next((p for p in (os.path.join(os.path.dirname(HERE), *d, "PI_Tarmac
                  os.path.join(os.path.dirname(HERE), "PI_TarmacPilot.py"))     # next to this folder, or in PythonPlugins
 OWN_KEYS = ("simbrief_id", "port", "host", "sim_bar", "tarmacpilot", "real_traffic", "vatsim_id", "ivao_id", "bar_opacity", "bar_geo", "bar_font",
             "flight_bar", "fbar_opacity", "fbar_geo", "fbar_font", "bar_min", "fbar_min", "map_zoom", "map_wh", "units", "sections", "callouts", "ground_line",
-            "ball_day", "ball_night", "ball_size", "ball_dist", "ball_bright",
+            "ball_vision", "ball_day", "ball_night", "ball_size", "ball_dist", "ball_bright",
             "ball_glow", "ball_speed")
 
 
@@ -623,7 +623,8 @@ def pick_layout(pick):
 
 def pick_geo(pick, bar, hit, bounds):
     """Where the list goes (left, top, right, bottom), below the bar, or above it when there is no room: the runways and
-    stands from the middle of the bar outward and never wider than it, the others at their taxiway, within the bar as long
+    stands from the edge of the bar on the side of the clicked sign (hit, from the left of the bar) towards the middle and
+    never wider than the bar, the others at their taxiway, within the bar as long
     as their letters stay readable.  Notes in the list the room it has, so its first picture is already right."""
     pick["room"] = room = bar[2] - bar[0]
     own = pick.get("box") in (RUNWAY, STAND)
@@ -636,7 +637,9 @@ def pick_geo(pick, bar, hit, bounds):
             pick["room"] = math.inf
             layout = pick_layout(pick)
         w, h = layout.width, int(PICK_ROW * (len(layout.head) + len(layout.rows)) + 2 * PICK_PAD)
-    if own or w > room:
+    if own and w <= room:
+        left = bar[0] if (hit[0] + hit[2]) / 2.0 < room / 2.0 else bar[2] - w
+    elif w > room:
         left = bar[0] + (room - w) // 2
     else:
         left = max(bar[0], min(int(bar[0] + (hit[0] + hit[2]) / 2.0 - w / 2.0), bar[2] - w))
@@ -1318,6 +1321,7 @@ class PythonInterface:
         for key, choices, default in (("ball_day", night.COLOURS, night.DAY_COLOUR),
                                       ("ball_night", night.COLOURS, night.NIGHT_COLOUR)):
             self.cfg[key] = own.get(key) if own.get(key) in choices else default
+        self.cfg["ball_vision"] = own.get("ball_vision", "")
         for key, (default, lo, hi) in night.RANGES.items():
             try:
                 value = type(default)(float(own.get(key)))
@@ -3120,6 +3124,13 @@ class PythonInterface:
             written = self.save_cfg(ball_speed="1" if value else "0")
             self.ball_look()
             self.ground_next = 0.0
+        elif name == "ball_vision":                 # both colours at once
+            if value in night.VISION:
+                day, dark = night.VISION[value]
+                self.cfg.update(ball_vision=value, ball_day=day, ball_night=dark)
+                written = self.save_cfg(ball_vision=value, ball_day=day, ball_night=dark)
+                self.ball_look()
+                self.ground_next = 0.0
         elif name in ("ball_day", "ball_night"):
             if value in night.COLOURS:
                 self.cfg[name] = value
@@ -3132,10 +3143,12 @@ class PythonInterface:
             self.ground_next = 0.0
         elif name in night.RANGES:                  # a slider being dragged
             self.cfg[name] = _int(value, *night.RANGES[name])
+            self.ball_look()                        # seen while dragging; written when let go
+            self.ground_next = 0.0
         elif name in ("ball_size_save", "ball_dist_save", "ball_bright_save", "ball_glow_save"):
             key = name[:-len("_save")]
             written = self.save_cfg(**{key: str(self.cfg[key])})
-            self.ball_look()                        # size, brightness, glow: taken over when let go
+            self.ball_look()                        # also a value written without a drag
             self.ground_next = 0.0
         elif name == "callouts":
             self.cfg["callouts"] = bool(value)
@@ -3365,6 +3378,9 @@ class SettingsView:
         self.ground_line = bool(pi.cfg.get("ground_line", True))
         for key in ("ball_day", "ball_night", "ball_size", "ball_dist", "ball_bright", "ball_glow", "ball_speed"):
             setattr(self, key, pi.cfg[key])
+        pair, chosen = (self.ball_day, self.ball_night), pi.cfg.get("ball_vision")
+        self.ball_vision = chosen if night.VISION.get(chosen) == pair else next(
+            (name for name, colours in night.VISION.items() if colours == pair), "own")     # colours picked one by one
         self.traffic_text = pi.traffic_text()
         self.vatsim_id, self.ivao_id = pi.cfg.get("vatsim_id", ""), pi.cfg.get("ivao_id", "")
         self.sections = dict(pi.cfg.get("sections") or {})

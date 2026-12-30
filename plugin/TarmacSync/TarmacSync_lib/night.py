@@ -22,11 +22,14 @@ from . import groundline
 
 # the colours to choose from: those of the line (blue, green) and of the bars (yellow, white), as sRGB
 COLOURS = {"blue": (15, 181, 232), "green": (26, 168, 92), "yellow": (255, 179, 35), "white": (237, 250, 255)}
-DAY_COLOUR, NIGHT_COLOUR = "blue", "white"
+DAY_COLOUR, NIGHT_COLOUR = "blue", "green"
+# Colour vision: the colours (by day, at night) that stay clear for each form of colour blindness
+VISION = {"standard": (DAY_COLOUR, NIGHT_COLOUR), "red-green": ("blue", "yellow"),
+          "blue-yellow": ("white", "white"), "no colour": ("white", "white")}
 # settings: name -> (default, lowest, highest); size in cm, distance in m from the nose wheel when standing (any
 # fraction), brightness (above 100: more light) and strength of the glow in %
-RANGES = {"ball_size": (80, 20, 500), "ball_dist": (30.0, 10.0, 100.0), "ball_bright": (70, 50, 200),
-          "ball_glow": (40, 10, 100)}
+RANGES = {"ball_size": (79, 20, 500), "ball_dist": (32.0, 10.0, 100.0), "ball_bright": (64, 50, 200),
+          "ball_glow": (10, 10, 100)}
 AHEAD_END_M = 100.0             # the distance at top speed
 TOP_KT = 30.0                   # top speed of the aircraft taxiing by itself (also TarmacPilot's ATD)
 TOP_TAXIBOT_KT = 22.0           # ... and while TarmacPilot's TaxiBot pulls
@@ -45,17 +48,15 @@ OWN_FILES = re.compile(r"(ball_\d+_\d+\.obj|route_ball(_day)?\.obj|route_night(_
 NEW_FILES = re.compile(r"wheel_[0-9a-f]{12}(\.obj|\.png|_lit\.png)$")        # those of the wheel as it is now
 BRIGHT_FAINT, BRIGHT_FULL = 10, 100     # brightness (%) of the faintest picture and of the full one; above: only light
 FAINTEST = 0.7                  # how much of the colour comes through at BRIGHT_FAINT; all of it at BRIGHT_FULL
-# ... and what the brightness adds on the way to BRIGHT_FULL, evenly from nothing at BRIGHT_FAINT (all of the colour is not enough)
-GLOW_BOOST = 2.5                # so many times as strong a glow as the Glow slider asks
 # the picture, all of it in radii of the wheel around its middle: so the size slider makes all of it larger or smaller
 GLOW_R = 1.6                    # the glow around the middle of the wheel, out to nothing: narrow
-GLOW_STOPS = ((0.0, 0.85), (0.35, 0.35), (1.0, 0.0))    # (part of GLOW_R, how much of the colour) at Glow 50
+GLOW_STOPS = ((0.0, 0.85), (0.35, 0.35), (1.0, 0.0))    # (part of GLOW_R, how much of the colour) at power 1
 # the object: OBJ8 cannot scale or recolour, so it holds a flat square for every size and look
 SIZES = 42                      # radii from RADIUS_MIN to RADIUS_MAX, each the same factor (1.16) above the last
 RADIUS_MIN, RADIUS_MAX = 0.005, 2.5
 LIFTS = 2                       # steps of what the brightness adds to the colour
-POWERS = 8                      # steps of the strength of the glow (Glow and Brightness), each the same factor
-POWER_MIN, POWER_MAX = 0.2, 5.0             # Glow 10 at BRIGHT_FAINT .. Glow 100 at BRIGHT_FULL
+POWERS = 10                     # steps of the strength of the glow: one for every 10% of the Glow slider, each the same factor
+POWER_MIN, POWER_MAX = 0.5, 11.0            # Glow 10 (hardly any glow) .. Glow 100 (a strong one)
 LOOKS = len(COLOURS) * LIFTS * POWERS
 # the shape along the route: a straight middle and two round ends
 LOOKS_LONG = 5.5                # metres ahead for each time it is longer than wide, glow and all: the height of the eye
@@ -73,7 +74,8 @@ PIECE_REF, SIZE_REF, LOOK_REF, LIGHT_REF = ("tarmacxp/tarmacsync/wheel_" + n for
 REFS = (PIECE_REF, SIZE_REF, LOOK_REF, LIGHT_REF)
 DAY_NITS = 5000.0               # light of the wheel at brightness BRIGHT_FULL by day; above it evenly more
 NIGHT_PART = 0.06               # ... and this part of it at night (300 nits at BRIGHT_FULL)
-LIGHT_MOST = RANGES["ball_bright"][2] // BRIGHT_FULL       # the most light the object can give, in parts of DAY_NITS
+LIGHT_PER = 0.01375             # light for every % of brightness: 0.7 at 50, 0.9 at 64, 2.75 at 200
+LIGHT_MOST = 3       # the most light the object can give, in parts of DAY_NITS
 
 
 def opacity(bright):
@@ -83,8 +85,8 @@ def opacity(bright):
 
 
 def light(bright):
-    """The light by day, in parts of DAY_NITS: as the opacity up to BRIGHT_FULL, above it in proportion to the slider."""
-    return opacity(bright) * max(1.0, min(RANGES["ball_bright"][2], bright) / float(BRIGHT_FULL))
+    """The light by day, in parts of DAY_NITS: in proportion to the slider."""
+    return max(0.0, min(RANGES["ball_bright"][2], bright)) * LIGHT_PER
 
 
 def glow_alphas(glow, boost=1.0):
@@ -124,10 +126,8 @@ def power_of(k):
 def look_index(colour, bright, glow):
     """The look of the object for these: its colour, what the brightness adds and the strength of the glow."""
     _start, lo, hi = RANGES["ball_glow"]
-    up = lift(bright)
-    power = max(lo, min(hi, glow)) / 50.0 * (1.0 + (GLOW_BOOST - 1.0) * up)
-    p = int(round(math.log(power / POWER_MIN) / math.log(POWER_MAX / POWER_MIN) * (POWERS - 1)))
-    return (list(COLOURS).index(colour) * LIFTS + int(round(up * (LIFTS - 1)))) * POWERS + max(0, min(POWERS - 1, p))
+    p = int(round((max(lo, min(hi, glow)) - lo) / float(hi - lo) * (POWERS - 1)))
+    return (list(COLOURS).index(colour) * LIFTS + int(round(lift(bright) * (LIFTS - 1)))) * POWERS + p
 
 
 def look_parts(k):
@@ -140,10 +140,9 @@ def look_parts(k):
 def glow_alpha(part, power):
     """The alpha of the glow at this part of its radius: GLOW_STOPS as they are at power 1, evenly stronger above and
     weaker below, never more than all of the colour."""
-    stops = [(at, 1.0 - (1.0 - a) ** power) for at, a in GLOW_STOPS]
-    for (a, va), (b, vb) in zip(stops, stops[1:]):
+    for (a, va), (b, vb) in zip(GLOW_STOPS, GLOW_STOPS[1:]):
         if part <= b:
-            return va + (vb - va) * (part - a) / (b - a)
+            return 1.0 - (1.0 - (va + (vb - va) * (part - a) / (b - a))) ** power
     return 0.0
 
 
@@ -154,9 +153,9 @@ def texel(look, r):
     rgb = mix(COLOURS[colour], full, up)
     strong = FAINTEST + (1.0 - FAINTEST) * up
     soft = 1.0 / ((CELL / 2 - EDGE) / GLOW_R)               # one pixel of the cell, in radii: smooth edges
-    glow = glow_alpha(r / GLOW_R, power) * strong
+    glow = glow_alpha(r / GLOW_R, power)
     disc = max(0.0, min(1.0, (1.0 - r) / soft + 0.5))
-    return rgb + (int(round(255 * (glow + (strong - glow) * disc))),)
+    return rgb + (int(round(255 * (glow + max(0.0, strong - glow) * disc))),)
 
 
 def png(width, height, rows):
@@ -430,12 +429,12 @@ class Wheel(groundline.GroundLine):
                 return
             self.obj_loading = False
             if not obj:
-                self.fail("Tarmac Navigation Wheel OBJ could not be loaded")
+                self.fail("TarmacRabbit OBJ could not be loaded")
                 return
             self.obj = obj
             if self.gl_loop is not None and self.done and not self.todo:        # a route is waiting for it
                 self.make_instance()
-            self.log("Tarmac Navigation Wheel loaded")
+            self.log("TarmacRabbit loaded")
         except Exception:                           # noqa
             self.fail("route ball on the ground failed:\n" + traceback.format_exc())
 

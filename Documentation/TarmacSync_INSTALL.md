@@ -84,7 +84,7 @@ In X-Plane, open **Plugins → TarmacSync → Settings...** and click a heading 
 | Hear the call-outs, or not | **Sound → Voice → Spoken call-outs** |
 | Choose metric or imperial | **Screen → Units** |
 | Follow other traffic, or not | **Flight → Real traffic** |
-| Tarmac Navigation Wheel on or off, its colours, size and brightness | **Screen → Tarmac Navigation Wheel** |
+| TarmacRabbit on or off, its colours, size and brightness | **Screen → TarmacRabbit** |
 | Work together with TarmacPilot | **Connections → TarmacPilot** |
 | Find the address for a tablet or OBS | **Connections → OBS** |
 

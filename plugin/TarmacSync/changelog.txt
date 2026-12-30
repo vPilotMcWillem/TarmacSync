@@ -3,7 +3,7 @@ next version
 - Taxi bar, flight bar, map and settings show again when LuminaXP (NVIDIA DLSS) is active; found automatically, nothing to set
 
 New
-- Tarmac Navigation Wheel: a small light on the ground that rolls along your route, ahead of your aircraft. Just follow it to your runway or stand. It is blue by day and green at night, looks further ahead when you taxi faster and gets brighter in poor visibility. You choose the colour, size, distance, brightness and glow
+- TarmacRabbit: a light on the ground that runs along your route, ahead of your aircraft. Just follow it to your runway or stand. It is blue by day and green at night, looks further ahead when you taxi faster and gets brighter in poor visibility. You choose the colour, size, distance, brightness and glow, and Colour vision picks clear colours if you are colour-blind
 - Choose your pushback: click GO in the taxi bar at your stand and pick the taxiway and direction ATC gives you. Your route then starts there
 - Spoken guidance by Collin: a voice tells you which taxiway you are on and where to turn, so you can keep your eyes outside
 - Preparation for TaxiBot and ATD, coming with TarmacPilot

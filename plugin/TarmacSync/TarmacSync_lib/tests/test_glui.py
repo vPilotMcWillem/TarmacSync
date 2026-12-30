@@ -219,7 +219,7 @@ AS_PILOT = [(0, "ACCOUNTS", "connections"), (1, "SimBrief", "simbrief"), (1, "VA
             (1, "Navigraph", "map"),
             (0, "FLIGHT", "simbrief"), (1, "Plan and destination", "simbrief"), (1, "Real traffic", "traffic"),
             (0, "SCREEN", "bar"), (1, "Taxi bar", "taxi_bar"), (1, "Flight bar", "flight_bar"),
-            (1, "Tarmac Navigation Wheel", "map"), (1, "Units", "units"),
+            (1, "TarmacRabbit", "map"), (1, "Units", "units"),
             (0, "SOUND", "voice"), (1, "Voice", "voice"),
             (0, "CONNECTIONS", "connections"), (1, "TarmacPilot", "tarmacpilot"), (1, "OBS", "camera")]
 
@@ -833,8 +833,8 @@ def test_each_saved_goes_at_its_own_time(rig: Rig, marks: Marks) -> None:
 
 def test_the_wheel_label_fits_before_its_box(rig: Rig) -> None:
     shown = rig.win.ui.canvas.texts
-    assert "Tarmac Navigation Wheel" in shown and "Blue line on ground" not in shown
-    end = glui.PAD + glui.INDENT + len("Tarmac Navigation Wheel") * glui.FONT_W       # it stands under a group
+    assert "TarmacRabbit" in shown and "Blue line on ground" not in shown
+    end = glui.PAD + glui.INDENT + len("TarmacRabbit") * glui.FONT_W       # it stands under a group
     assert end + glui.GAP_X <= settings_ui.CONTROL_X
     assert rig.win.ui.hits["##ground_line"].rect[0] == settings_ui.CONTROL_X
 

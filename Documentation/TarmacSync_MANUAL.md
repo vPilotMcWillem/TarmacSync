@@ -40,7 +40,7 @@ You can use both parts together, or just one of them.
 
 1. Load your aircraft at the gate. The taxi bar appears at the top of your screen, with your stand on the left and your runway on the right.
 2. First time? Open **Plugins → TarmacSync → Settings... → Accounts → SimBrief** and type your SimBrief Pilot ID. TarmacSync then knows your flight plan.
-3. After the pushback the **Tarmac Navigation Wheel** rolls ahead of you along your route: a short stripe on the ground, blue by day and white at night. Taxi and follow it. The yellow sign is the taxiway you are on.
+3. After the pushback the **TarmacRabbit** rolls ahead of you along your route: a light on the ground, blue by day and green at night. Taxi and follow it. The yellow sign is the taxiway you are on.
 4. Stop at your holding point, the last sign before the runway.
 5. When you go on to line up, the flight bar takes over and follows your flight.
 6. After landing the taxi bar comes back and shows the way to your stand.
@@ -127,19 +127,29 @@ Not sure where to turn? **Click the aircraft in the taxi bar** and the map opens
 - **The arrow with 360** on the edge of the map points to magnetic north.
 - **The weather** at the airport is at the bottom left.
 
-### Tarmac Navigation Wheel (TNW)
+### TarmacRabbit
 
-The TNW is a short stripe on the ground that rolls ahead of you along your route. Follow it. At your stand you do not see it yet: it comes when your pushback is over and your engines run, or when the TaxiBot of TarmacPilot is on. You find its settings in **Screen → Tarmac Navigation Wheel**.
+TarmacRabbit is a light on the ground that runs ahead of you along your route. Follow it. At your stand you do not see it yet: it comes when your pushback is over and your engines run, or when the TaxiBot of TarmacPilot is on. You find its settings in **Screen → TarmacRabbit**.
 
 | Setting | What it does | Range | Default |
 |---|---|---|---|
+| Colour vision | Picks both colours for you, also if you are colour-blind (see below) | Standard, red-green, blue-yellow, no colour | Standard |
 | Colour by day | The colour while it is day | Blue, green, yellow, white | Blue |
-| Colour at night | The colour while it is night | Blue, green, yellow, white | White |
-| Size | How large the stripe is | 20 to 500 cm | 80 cm |
-| Distance | How far ahead it lies when you stand still | 10 to 100 m | 30 m |
-| Brightness | How much light it gives | 50 to 200% | 70% |
-| Glow | The soft edge around it | 10 to 100% | 40% |
+| Colour at night | The colour while it is night | Blue, green, yellow, white | Green |
+| Size | How large the stripe is | 20 to 500 cm | 79 cm |
+| Distance | How far ahead it lies when you stand still | 10 to 100 m | 32 m |
+| Brightness | How much light it gives | 50 to 200% | 64% |
+| Glow | The soft edge around it | 10 to 100% | 10% |
 | Speed dependent | On: the faster you taxi, the further ahead it lies. Off: it stays at your own distance | On or off | On |
+
+**Are you colour-blind?** Choose what fits you at **Colour vision**:
+
+| Colour vision | By day | At night |
+|---|---|---|
+| Standard | Blue | Green |
+| Red-green | Blue | Yellow |
+| Blue-yellow | White | White |
+| No colour | White | White |
 
 Further ahead the stripe is longer and wider on the ground. From the cockpit it keeps about the same size and stays just as bright.
 

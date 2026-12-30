@@ -112,7 +112,7 @@ Hoofdeis: `taxibalk.md`, E12.
 ## Uiterlijk
 
 - De lijst staat onder het bord waarop je klikte, of erboven als er geen ruimte is, altijd binnen het scherm.
-- De lijsten van stand en baan staan in het midden van hun balk, groeien van daaruit naar buiten en blijven binnen de breedte van de balk (eigenaar, 28-12-2026, S-033).
+- De lijst van stand en baan begint aan de kant van de balk waar zijn bord staat (links of rechts), loopt van daaruit naar het midden en blijft binnen de breedte van de balk (eigenaar, 30-12-2026; vervangt S-033 van 28-12-2026).
 - Donkerblauw vlak met afgeronde hoeken en een blauwe rand (`route_b`), letters groter dan in de balk, titel in `grey`.
 - Regel onder de muis in `slate`; wat nu gekozen is in `yellow`; een baan met rugwind grijs; kruisende banen geel.
 - Standen in een raster, de gekozen stand geel, rechts een grijze schuifbalk als niet alles past.

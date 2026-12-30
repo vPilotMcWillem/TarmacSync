@@ -85,7 +85,7 @@ SECTIONS = {
     "screen": ("SCREEN", "bar", 0),
     "taxi_bar": ("Taxi bar", "taxi_bar", 1),
     "flight_bar": ("Flight bar", "flight_bar", 1),
-    "wheel": ("Tarmac Navigation Wheel", "map", 1),
+    "wheel": ("TarmacRabbit", "map", 1),
     "units": ("Units", "units", 1),
     "sound": ("SOUND", "voice", 0),
     "voice": ("Voice", "voice", 1),
@@ -216,6 +216,7 @@ def _choice(gl, act, label: str, name: str, value: str, choices) -> None:
 def _ball(gl, ui, act) -> None:
     """The ball on the line: its colours, size, how far ahead it rolls when you stand, how bright it is and
     how strong its glow, and whether it goes further ahead with more speed."""
+    _choice(gl, act, "Colour vision", "ball_vision", ui.ball_vision, night.VISION)
     _choice(gl, act, "Colour by day", "ball_day", ui.ball_day, night.COLOURS)
     _choice(gl, act, "Colour at night", "ball_night", ui.ball_night, night.COLOURS)
     _row(gl, "Size")
@@ -288,7 +289,7 @@ def _voice(gl, ui, act):
 
 def _blue_line(gl, ui, act):
     """The line on the ground: the wheel on your route."""
-    _check(gl, "Tarmac Navigation Wheel", ui.ground_line, "ground_line", act)
+    _check(gl, "TarmacRabbit", ui.ground_line, "ground_line", act)
     if ui.ground_line:
         _ball(gl, ui, act)
 
