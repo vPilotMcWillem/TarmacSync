@@ -56,6 +56,7 @@ Tekenen: alles wat dit onderdeel in X-Plane op het scherm zet, is getekend met O
 - E6: SimBrief Pilot ID alleen cijfers (hooguit 9), met ‘saved!’, ‘from TarmacPilot’ of ‘not set’; Fetch met het plan of ‘none’ en een statusregel. Vliegvelden typ je alleen zonder plan; VATSIM en IVAO pilot ID staan er altijd.
 - E7: Je SimBrief-ID geldt voor TarmacPilot en TarmacSync samen: invullen, veranderen of wissen in de ene geldt meteen in de andere. Met maar een van de twee werkt het gewoon.
 - E8: Alle vinkjes staan standaard aan; wat de gebruiker zelf uitzet blijft uit, ook na herladen en na een nieuwe start van X-Plane. (besluit eigenaar, 28-12-2026)
+- E9: Alles wat TarmacSync zelf op het scherm tekent is te zien met en zonder LuminaXP (NVIDIA DLSS). Dat gaat vanzelf; er is geen instelling voor. (eigenaar, 30-12-2026: "als het auto detect kan dan is er geen instelling nodig")
 
 ## Uiterlijk
 

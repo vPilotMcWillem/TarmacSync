@@ -19,7 +19,7 @@ from bisect import bisect_left, bisect_right
 from ctypes import CFUNCTYPE, c_float, c_int, c_uint, c_void_p
 from itertools import chain as joined
 
-from . import aptdata, letters, store, units
+from . import aptdata, gldirect, letters, store, units
 
 try:
     import xp
@@ -769,7 +769,8 @@ class Quick:
         self.GL = GL
         try:
             from OpenGL import platform
-            found = {n: CFUNCTYPE(None, *kinds)((n, platform.PLATFORM.GL)) for n, kinds in QUICK.items()}
+            found = {} if getattr(GL, "direct", False) is True else {   # gldirect: already direct
+                n: CFUNCTYPE(None, *kinds)((n, platform.PLATFORM.GL)) for n, kinds in QUICK.items()}
         except Exception:                           # noqa - then as before
             found = {}
         self.__dict__.update(found)
@@ -916,7 +917,7 @@ class MapWindow:
             print("TarmacSync: map:", repr(exc))
 
     def paint(self, wid):
-        from OpenGL import GL
+        GL = gldirect.load()
         if self.quick is None or self.quick.GL is not GL:
             self.quick = Quick(GL)
         GL = self.quick

@@ -8,7 +8,7 @@ import time
 from array import array
 from ctypes import c_float, c_ubyte
 
-from . import airmap, letters
+from . import airmap, gldirect, letters
 
 
 def rgba(h, a=1.0):
@@ -581,7 +581,7 @@ class Window:
     def show(self, geo, key, build, f=lambda result, picture: 0.0):
         """Draw this frame: build(canvas) only when key, the size or the pixel size changed; f(result, picture) = how far
         along the line the moving parts are now."""
-        from OpenGL import GL
+        GL = gldirect.load()
         if self.quick is None or self.quick.GL is not GL:
             self.quick = airmap.Quick(GL)
         pixel, box = self.pixel(geo)

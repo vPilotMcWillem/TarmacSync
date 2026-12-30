@@ -1,4 +1,5 @@
 next version
+- Taxi bar, flight bar, map and settings show again when LuminaXP (NVIDIA DLSS) is active; found automatically, nothing to set
 
 New
 - Tarmac Navigation Wheel: a small light on the ground that rolls along your route, ahead of your aircraft. Just follow it to your runway or stand. It is blue by day and green at night, looks further ahead when you taxi faster and gets brighter in poor visibility. You choose the colour, size, distance, brightness and glow

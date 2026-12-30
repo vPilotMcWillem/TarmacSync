@@ -8,7 +8,7 @@ import ctypes
 import time
 from types import SimpleNamespace
 
-from . import airmap, barcanvas as bc, icons
+from . import airmap, barcanvas as bc, gldirect, icons
 
 PAD, GAP_X, GAP_Y = 8, 8, 4                         # ImGui's window padding and the room between two items
 FONT_W, FONT_H, FRAME_H = 7, 13, 19                 # a letter, a line of text, a field or button
@@ -818,7 +818,7 @@ class Window(bc.Window):
                 pass
 
     def frame(self):
-        from OpenGL import GL
+        GL = gldirect.load()
         if self.quick is None or self.quick.GL is not GL:
             self.quick = airmap.Quick(GL)
         xp, ui, now = self.xp, self.ui, time.time()
