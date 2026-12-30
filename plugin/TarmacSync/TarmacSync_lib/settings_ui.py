@@ -85,7 +85,7 @@ SECTIONS = {
     "screen": ("SCREEN", "bar", 0),
     "taxi_bar": ("Taxi bar", "taxi_bar", 1),
     "flight_bar": ("Flight bar", "flight_bar", 1),
-    "wheel": ("TarmacRabbit", "map", 1),
+    "wheel": ("TarmacRabbit", "rabbit", 1),
     "units": ("Units", "units", 1),
     "sound": ("SOUND", "voice", 0),
     "voice": ("Voice", "voice", 1),

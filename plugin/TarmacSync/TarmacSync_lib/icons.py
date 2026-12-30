@@ -42,6 +42,12 @@ class Pen:
     def ring(self, x: float, y: float, r: float, colour: Colour = INK, thick: float = 2.0) -> None:
         self.line([(x + r * math.cos(i * math.pi / 8), y + r * math.sin(i * math.pi / 8)) for i in range(16)], colour, thick, True)
 
+    def fill(self, points: list[Point], colour: Colour = INK) -> None:
+        """A filled shape, every corner seen from the first point."""
+        spots = [self._at(*point) for point in points]
+        for a, b in zip(spots[1:], spots[2:]):
+            self.canvas.add_triangle_filled(*spots[0], *a, *b, colour)
+
     def plane(self, x: float, y: float, r: float, right: bool = False, colour: Colour = INK) -> None:
         """The aircraft of the bars, r = half its length, with its nose up or to the right."""
         k = r / 62.0
@@ -89,6 +95,13 @@ def _map(p: Pen) -> None:                           # pilot_moving_map.svg
     p.dot(13.5, 10, 1.9, YELLOW)
 
 
+def _rabbit(p: Pen) -> None:                        # sync_rabbit.svg: the head, ears swept back, a blue visor
+    p.fill([(15.4, 12.0), (11.6, 7.4), (6.7, 2.9), (12.7, 4.2), (17.4, 7.4), (19.5, 12.2), (18.6, 12.9)], BLUE)
+    p.fill([(1.1, 5.5), (7.8, 5.8), (12.7, 8.1), (15.7, 12.2), (11.1, 14.2), (5.7, 11.2)])
+    p.fill([(16.4, 16.8), (8.9, 17.8), (11.4, 14.4), (14.8, 12.8), (17.3, 12.6), (19.3, 13.1), (20.4, 14.5), (22.3, 16.2), (22.8, 17.4), (22.5, 18.4), (20.3, 19.2), (19.4, 20.5), (14.9, 21.1), (12.5, 20.0), (9.8, 20.7), (11.2, 18.8), (8.9, 17.8)])
+    p.fill([(13.9, 14.9), (18.7, 14.2), (20.7, 16.3), (15.5, 17.2)], BLUE)
+
+
 def _traffic(p: Pen) -> None:                       # pilot_follows_traffic.svg
     p.plane(8, 7.5, 7)
     p.plane(17, 16.5, 6.5, colour=BLUE)
@@ -121,7 +134,7 @@ def _voice(p: Pen) -> None:                         # pilot_stays_quiet.svg: the
 ICONS = {"simbrief": _simbrief, "bar": _bar, "taxi_bar": _taxi_bar,
          "flight_bar": _flight_bar, "units": _units, "map": _map, "traffic": _traffic, "connections": _connections,
          "tarmacpilot": _tarmacpilot, "camera": _camera,
-         "voice": _voice}
+         "voice": _voice, "rabbit": _rabbit}
 
 
 def draw(canvas: Canvas, name: str, x: float, y: float, size: float) -> None:

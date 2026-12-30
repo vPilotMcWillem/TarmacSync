@@ -34,6 +34,12 @@ With an airline code filled in, here `KL`, you see only that airline:
 
 ## What it does
 
+### <img src="Screenshots/icons/sync_rabbit_64.png" width="32" height="32" alt=""> TarmacRabbit, the light that shows you the way
+
+A light runs ahead of your nose wheel along your taxi route. Keep your eyes outside and follow it. It has clear colours for colour-blind pilots too.
+
+![TarmacRabbit: how it works](Screenshots/TarmacSync_Rabbit.png)
+
 ### <img src="Screenshots/icons/sync_real_flight_data_64.png" width="32" height="32" alt=""> What TarmacSync fills in
 
 Flight number · airline · departure gate and terminal · arrival gate and terminal · arrival stand (openSAM) · baggage claim · status and delay in the Dispatcher Remarks.
