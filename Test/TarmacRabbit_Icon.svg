@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><defs><linearGradient id="bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#16243F"/><stop offset="1" stop-color="#0A0F1C"/></linearGradient>
+<linearGradient id="si" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff"/><stop offset="1" stop-color="#EDFAFF"/></linearGradient>
+<linearGradient id="e1" gradientUnits="userSpaceOnUse" x1="60" y1="70" x2="330" y2="215"><stop offset="0" stop-color="#EDFAFF" stop-opacity=".12"/><stop offset=".55" stop-color="#EDFAFF"/><stop offset="1" stop-color="#fff"/></linearGradient>
+<linearGradient id="e2" gradientUnits="userSpaceOnUse" x1="170" y1="20" x2="370" y2="205"><stop offset="0" stop-color="#0FB5E8" stop-opacity=".15"/><stop offset=".5" stop-color="#0FB5E8"/><stop offset="1" stop-color="#3D8BFF"/></linearGradient>
+<linearGradient id="vi" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#1E8CFF"/><stop offset="1" stop-color="#5FD3FF"/></linearGradient>
+<linearGradient id="ro" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#0FB5E8"/><stop offset="1" stop-color="#3D8BFF"/></linearGradient>
+<filter id="bl" x="-60%" y="-120%" width="220%" height="340%"><feGaussianBlur stdDeviation="11"/></filter></defs><rect width="512" height="512" rx="112" fill="url(#bg)"/><path d="M372 212L312 196C268 140 214 82 150 26C262 30 362 92 388 200Z" fill="url(#e2)"/>
+<path d="M318 200L232 236C158 206 86 150 44 74C168 70 276 118 318 200Z" fill="url(#e1)"/>
+<path d="M190 304L238 240Q300 200 348 206Q386 212 406 242L440 274Q460 296 444 316Q430 330 404 330L386 354L302 366L258 346L208 358L234 322Z" fill="url(#si)"/>
+<path d="M426 262L442 276Q458 292 450 306L432 292Z" fill="#1E8CFF"/>
+<path d="M290 252L372 240L404 276L318 290Z" fill="#1E8CFF" filter="url(#bl)"/>
+<path d="M282 250L374 236L410 277L314 293L294 278Z" fill="#0A0F1C"/><path d="M302 260L368 250L388 271L322 282L310 274Z" fill="url(#vi)"/>
+<path d="M72 424H232" stroke="#FFB323" stroke-width="17" stroke-dasharray="38 22"/><rect x="252" y="414" width="196" height="20" rx="10" fill="#0FB5E8" filter="url(#bl)"/><rect x="252" y="414" width="196" height="20" rx="10" fill="url(#ro)"/></svg>
