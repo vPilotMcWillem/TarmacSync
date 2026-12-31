@@ -140,7 +140,7 @@ TarmacRabbit is a light on the ground that runs ahead of you along your route. F
 | Colour at night | The colour while it is night | Blue, green, yellow, white, dark blue, orange | Green |
 | Size | How large the stripe is | 20 to 500 cm | 79 cm |
 | Distance | How far ahead it lies when you stand still | 10 to 100 m | 32 m |
-| Brightness | How much light it gives | 50 to 200% | 64% |
+| Brightness | How much light it gives; it follows the outside light in X-Plane by itself | 50 to 200% | 64% |
 | Glow | The soft edge around it | 10 to 100% | 10% |
 | Speed dependent | On: the faster you taxi, the further ahead it lies. Off: it stays at your own distance | On or off | On |
 

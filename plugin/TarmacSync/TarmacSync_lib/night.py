@@ -43,6 +43,7 @@ SUN_DATAREF = "sim/graphics/scenery/sun_pitch_degrees"
 TIME_DATAREF = "sim/time/total_flight_time_sec"                 # sim time: stands still in pause
 SPEED_DATAREF = "sim/flightmodel/position/groundspeed"          # m/s
 VIS_DATAREF = "sim/weather/aircraft/visibility_reported_sm"
+SKY_DATAREFS = tuple("sim/graphics/misc/outside_light_level_" + c for c in "rgb")  # the light of the world, 0..1
 NIGHT_BELOW, DAY_ABOVE = -4.0, -2.0         # degrees of the sun; in between it stays what it was
 # our own files of earlier versions: nothing else is ever removed
 OWN_FILES = re.compile(r"(ball_\d+_\d+\.obj|route_ball(_day)?\.obj|route_night(_lit)?\.png|route_darkblue_lit\.png|"
@@ -293,6 +294,12 @@ def bright_for(slider, vis_m):
     return slider + max(0.0, BRIGHT_FULL - slider) * part
 
 
+def day_part(level):
+    """The part of the day's light at this outside light (0..1): NIGHT_PART in the dark, all of it in full light; in
+    steps of 0.01, so that the wheel is not laid anew for every tiny change."""
+    return round(NIGHT_PART + (1.0 - NIGHT_PART) * level, 2)
+
+
 class Wheel(groundline.GroundLine):
     """The one wheel, in the colour of the day or of the night."""
     PULL_S = 0.5                    # how calmly the wheel is drawn to where it was measured to be
@@ -313,6 +320,7 @@ class Wheel(groundline.GroundLine):
         self.vis_m, self.bright = None, float(self.slider)      # the weather; the brightness shown
         self.tug = False                    # TarmacPilot's TaxiBot pulls: a lower top speed
         self.dark, self.sun, self.vis = False, None, None
+        self.sky, self.level = None, None              # the datarefs of the outside light; its level now
         self.start_m, self.top_kt = RANGES["ball_dist"][0], TOP_KT     # the slider, and the top speed of now
         self.ref_time, self.ref_speed = None, None
         self.gl_loop = None
@@ -363,12 +371,27 @@ class Wheel(groundline.GroundLine):
         except Exception:                                   # noqa
             return None
 
+    def light_level(self):
+        """The luminance (Rec. 709) of the outside light, 0..1; None: not known."""
+        try:
+            if self.sky is None:
+                refs = [groundline.xp.findDataRef(n) for n in SKY_DATAREFS]
+                if None in refs:
+                    return None
+                self.sky = refs
+            r, g, b = (float(groundline.xp.getDataf(ref)) for ref in self.sky)
+            level = 0.2126 * r + 0.7152 * g + 0.0722 * b
+            return None if math.isnan(level) else max(0.0, min(1.0, level))
+        except Exception:                                   # noqa
+            return None
+
     def line_tick(self, points, nose=None, ahead=RANGES["ball_dist"][0]):
         """As GroundLine.line_tick; ahead: the distance of the ball when the aircraft stands."""
         self.root = self.ground.root
         self.start_m, self.top_kt = ahead, TOP_TAXIBOT_KT if self.tug else TOP_KT
         self.is_night()
         self.vis_m = self.visibility_m()
+        self.level = self.light_level()
         self.bright = bright_for(self.slider, self.vis_m)
         if self.gl_failed and self.gl_loop is not None:     # a frame failed: the loop could not do this itself
             self.clear_line()
@@ -627,8 +650,8 @@ class Wheel(groundline.GroundLine):
             return
         colour = self.night_colour if self.dark else self.day_colour
         size, _r, n = self.form()
-        values = [float(size), float(look_index(colour, self.bright, self.glow)),
-                  light(self.bright) * (NIGHT_PART if self.dark else 1.0)]
+        part = day_part(self.level) if self.level is not None else NIGHT_PART if self.dark else 1.0
+        values = [float(size), float(look_index(colour, self.bright, self.glow)), light(self.bright) * part]
         s = self.on_route()
         if self.placed is None or (values, n) != self.placed[1:] or abs(s - self.placed[0]) >= self.MOVED_M:
             self.place(s, values, n)

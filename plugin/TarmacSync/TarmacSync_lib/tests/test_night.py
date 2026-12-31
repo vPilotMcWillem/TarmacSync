@@ -1197,3 +1197,29 @@ def test_settings_while_the_window_draws_are_sent_by_the_next_tick(sim, tmp_path
         assert data[3] == pytest.approx(night.opacity(p.lines.bright))
         assert night.size_radius(int(data[1])) == pytest.approx(p.lines.radius_m(), rel=0.085)
     assert p.lines.size_cm == 100 and p.lines.slider == 100 and p.lines.glow == 100
+
+
+@pytest.mark.parametrize("level, want", [(0.0, night.NIGHT_PART), (1.0, 1.0), (0.5, 0.53), (0.501, 0.53)])
+def test_the_part_of_the_light_follows_the_outside_light(level, want):
+    assert night.day_part(level) == want
+
+
+@pytest.mark.parametrize("rgb, want", [((1.0, 0.0, 0.0), 0.2126), ((0.0, 1.0, 0.0), 0.7152), ((0.0, 0.0, 1.0), 0.0722),
+                                       ((2.0, 2.0, 2.0), 1.0), ((-1.0, 0.0, 0.0), 0.0), ((float("nan"), 0.0, 0.0), None)])
+def test_the_outside_light_level(sim, tmp_path, rgb, want):
+    p = plugin(tmp_path)
+    assert p.lines.light_level() is None                                    # no such datarefs: not known
+    sim.ref.update(zip(night.SKY_DATAREFS, rgb))
+    assert p.lines.light_level() == (None if want is None else pytest.approx(want))
+
+
+def test_no_dataref_of_the_outside_light_counts_as_not_known(sim, tmp_path, monkeypatch):
+    p = plugin(tmp_path)
+    monkeypatch.setattr(sim, "findDataRef", lambda name: None)
+    assert p.lines.light_level() is None and p.lines.sky is None
+
+
+def test_the_wheel_dims_with_the_outside_light(sim, tmp_path):
+    sim.ref.update(dict.fromkeys(night.SKY_DATAREFS, 0.5))
+    p = rolling(sim, tmp_path, dark=False)
+    assert instance(sim)[2][2] == pytest.approx(night.light(p.lines.bright) * 0.53)
