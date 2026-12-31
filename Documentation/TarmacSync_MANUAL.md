@@ -131,7 +131,7 @@ Not sure where to turn? **Click the aircraft in the taxi bar** and the map opens
 
 <img src="../Screenshots/TarmacSync_Rabbit.png" alt="TarmacRabbit: how the light works, and its colours, also for colour-blind pilots" width="100%">
 
-TarmacRabbit is a light on the ground that runs ahead of you along your route. Follow it. At your stand you do not see it yet: it comes when your pushback is over and your engines run, or when the TaxiBot of TarmacPilot is on. You find its settings in **Screen → TarmacRabbit**.
+TarmacRabbit is a light on the ground that runs ahead of you along your route. Follow it. At your stand you do not see it yet: after your pushback it comes when your engines run, or, with the TaxiBot of TarmacPilot, with your engines off, on Auto and Manual steering alike. You find its settings in **Screen → TarmacRabbit**.
 
 | Setting | What it does | Range | Default |
 |---|---|---|---|
