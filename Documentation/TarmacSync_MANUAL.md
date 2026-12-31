@@ -39,7 +39,7 @@ You can use both parts together, or just one of them.
 **In X-Plane**
 
 1. Load your aircraft at the gate. The taxi bar appears at the top of your screen, with your stand on the left and your runway on the right.
-2. First time? Open **Plugins → TarmacSync → Settings... → Accounts → SimBrief** and type your SimBrief Pilot ID. TarmacSync then knows your flight plan.
+2. First time? Open **Plugins → TarmacXP → TarmacSync**, then **INTEGRATIONS → SimBrief**, and type your SimBrief Pilot ID. TarmacSync then knows your flight plan.
 3. After the pushback the **TarmacRabbit** rolls ahead of you along your route: a light on the ground, blue by day and green at night. Taxi and follow it. The yellow sign is the taxiway you are on.
 4. Stop at your holding point, the last sign before the runway.
 5. When you go on to line up, the flight bar takes over and follows your flight.
@@ -51,7 +51,19 @@ You can use both parts together, or just one of them.
 
 <img class="shot" style="width:auto;max-width:100%" src="../Screenshots/TarmacSync_Toolbar.png" alt="The TarmacSync toolbar on SimBrief: the TarmacSync icon, Real Flights, Debug, Mode: Schedules and the airline field with KL">
 
-One click on **Real Flights** fills in the flight number, the airline and, when they are known, the gate, terminal and baggage claim. When the button shows **✓** and a number, your flight is filled in.
+The toolbar is at the bottom right in SimBrief:
+
+| Button | What it does |
+|---|---|
+| **Real Flights** | Finds your flight and fills it in |
+| **Debug** | Downloads `debug.txt`, a log of what TarmacSync did on this page |
+| **Load key** / **change key** | Paste your AirLabs key, or choose a text file with it. You only see it when it is needed |
+| **Mode: Schedules** / **Mode: Routes** | Where the flights come from, see *Planning further ahead?* |
+| **Airline field** | The airline you like to fly for. Empty: every airline |
+
+One click on **Real Flights** fills in the flight number, the airline and, when they are known, the gate, terminal and baggage claim. When the button shows **✓** and a number, your flight is filled in. An **x** means that it did not work, with the reason behind it (chapter 9).
+
+What has no field of its own in SimBrief, such as the status and a delay, goes into the Dispatcher Remarks.
 
 > **Click Real Flights first, then add your own remarks.** TarmacSync replaces the flight number, the airline and everything in the Dispatcher Remarks.
 
@@ -61,25 +73,40 @@ One click on **Real Flights** fills in the flight number, the airline and, when 
 
 - **Click a flight** to fly that one.
 - **Choose automatically** takes the flight closest to your departure time.
-- **Cancel** changes nothing.
+- **Cancel** changes nothing. The **✕**, the **Escape** key and a click beside the list do the same.
 
 **Rather fly for one airline?** Type its code in the airline field, for example `KL` or `KLM`. Leave it empty to see every airline. When your airline does not fly this route, you see the others.
 
 ### Planning further ahead?
 
-Real flights can be found up to about 10 hours from now. Planning for later? Click **Mode: Schedules** so that it says **Mode: Routes**. You then get flights that normally fly on that day of the week.
+Click **Mode** in the toolbar to change it. TarmacSync remembers your choice.
 
-Nothing found at all? TarmacSync fills in a realistic flight number, so you can always go on.
+| Mode | What you get | How far ahead |
+|---|---|---|
+| **Schedules** (default) | Real flights with their real times | Up to about 10 hours from now, no flights from the past |
+| **Routes** | Flights that normally fly on that day of the week | Any day, but not tied to an exact date and time |
+
+**Nothing found?** TarmacSync looks at the flights the other way round and makes a fitting number from those. Is there nothing there either, then it fills in a number of its own, such as `601A`. So you can always go on.
+
+**Your searches:** one click on **Real Flights** uses 1 or 2 searches of your AirLabs key. Choosing a flight from the list uses none.
 
 ### Your arrival stand
 
 TarmacSync puts your arrival stand in the flight plan. The taxi bar uses it, and so do TarmacPilot and openSAM, which gets the jetway ready for you.
 
-No gate known? TarmacSync chooses one. Keep X-Plane running while you click **Real Flights**, and you get a stand from your own scenery that fits your aircraft. A gate you typed yourself is kept.
+No gate known? TarmacSync chooses one. Keep X-Plane running while you click **Real Flights**, and you get a stand from your own scenery that fits your aircraft. Is X-Plane not running, then the gate comes from OpenStreetMap. A gate you typed yourself is kept.
+
+In the Dispatcher Remarks you see it as `ARRIVAL_STAND=...;`. There may also be a line `PICKED_GATES=...;`: those are the gates that TarmacSync chose itself. Leave both lines there.
 
 ## 4. The taxi bar
 
 The taxi bar shows your whole route as one straight line. It is there as soon as you are on the ground.
+
+- **White aircraft:** where you are. It moves along while you taxi.
+- **Blue line:** still to go. **Yellow dashed line:** what you have taxied.
+- **Signs under the line:** your taxiways, in order. The **yellow sign** is the taxiway you are on.
+- **Left and right:** where you start and where you go, such as your stand, your holding point and your runway.
+- **Above the line:** taxi out or taxi in and the airport, how long you have been taxiing (**CHRONO**), the time and distance to go, your arrival time and your speed.
 
 With TarmacPilot's TaxiBot (engines off) a small square appears right of the taxi bar: click **START** after the pushback; while the tug pulls it says **TaxiBot Active**, with **RELEASE** to let it go.
 
@@ -89,6 +116,9 @@ With TarmacPilot's TaxiBot (engines off) a small square appears right of the tax
 - **Resize:** drag the three yellow stripes at the bottom right.
 - **Minimise:** click the TarmacSync icon. Click it again to open the bar.
 - **Close:** click the **x**. The bar is back at your next flight, or after reloading the Python scripts. To have it back at once, switch it off and on again in the settings.
+- **Opacity and text size:** set them for each bar in the settings, under **SCREEN**. **Reset** gives a bar its first size and place back.
+
+This works the same for the flight bar.
 
 ### Are you on the right stand?
 
@@ -100,7 +130,9 @@ A warning triangle means that you are parked on another stand than the one in yo
 
 <img class="shot" src="../Screenshots/TarmacSync_Flight_Bar.png" alt="The flight bar on a flight from Amsterdam to Copenhagen">
 
-In the air you see your flight from departure to destination, with your altitude, your speed and the distance to go. The two bars change over by themselves.
+In the air you see your flight from departure to destination, with your altitude, your speed and the distance to go. The runway, the exit and the stand of your arrival are in it too.
+
+The two bars change over by themselves: the flight bar comes when you go on to line up, and the taxi bar is back after the landing. Do you leave the runway without taking off? Then the taxi bar comes back.
 
 <img class="shot" style="width:91%" src="../Screenshots/TarmacSync_Taxi_Bar_Explained.png" alt="The taxi bar and the map explained, with numbers in the picture">
 
@@ -131,7 +163,7 @@ Not sure where to turn? **Click the aircraft in the taxi bar** and the map opens
 
 <img src="../Screenshots/TarmacSync_Rabbit.png" alt="TarmacRabbit: how the light works, and its colours, also for colour-blind pilots" width="100%">
 
-TarmacRabbit is a light on the ground that runs ahead of you along your route. Follow it. At your stand you do not see it yet: after your pushback it comes when your engines run, or, with the TaxiBot of TarmacPilot, with your engines off, on Auto and Manual steering alike. You find its settings in **Screen → TarmacRabbit**.
+TarmacRabbit is a light on the ground that runs ahead of you along your route. Follow it. At your stand you do not see it yet: after your pushback it comes when your engines run, or, with the TaxiBot of TarmacPilot, with your engines off, on Auto and Manual steering alike. You find its settings in **SCREEN → TarmacRabbit**.
 
 | Setting | What it does | Range | Default |
 |---|---|---|---|
@@ -172,6 +204,19 @@ Click what has to change and pick what ATC gave you. TarmacSync works out the re
 
 <img src="../Screenshots/TarmacSync_Choose_Runway_Stand.png" alt="Choose a runway or a stand in the taxi bar" width="100%">
 
+### Which stands do you see?
+
+X-Plane gives every stand a size. You see the stands that are big enough for your aircraft, and at most one size bigger. Small aircraft and business jets get the stands for general aviation, airliners those for airlines and cargo. Nothing that fits? Then the list becomes wider.
+
+| Size | Wingspan | For example |
+|---|---|---|
+| A | up to 15 m | Cessna 172 |
+| B | 15 to 24 m | CRJ200 |
+| C | 24 to 36 m | A320, 737 |
+| D | 36 to 52 m | 767 |
+| E | 52 to 65 m | 777, A350 |
+| F | 65 to 80 m | A380 |
+
 ### Your pushback line
 
 Some airports tell you on which line to end your pushback, and which way to face. Click **GO** and pick it from the list. You see the name of the line, the direction and its place: **L** (left), **M** (middle) or **R** (right), as seen when you taxi. For example **C6,east,M**. A line without a name shows only the direction. With one line behind your stand you choose just the direction, for example **A,east**.
@@ -180,7 +225,8 @@ Your route then begins on that line. No list? Then no suitable line is known beh
 
 **Good to know**
 
-- The wind in the runway list comes from the newest weather report, of X-Plane or of your SimBrief plan.
+- The wind in the runway list comes from the newest weather report, of X-Plane or of your SimBrief plan. Runways with tailwind are grey, but you can still choose them.
+- With another taxiway you see how much longer or shorter your route becomes, and which runways it crosses.
 - What you choose stays chosen.
 - You can change the taxiways that are still ahead of you.
 - You can already choose your arrival runway, exit and stand in the air, in the flight bar.
@@ -191,11 +237,13 @@ Your route then begins on that line. No list? Then no suitable line is known beh
 TarmacSync looks at how other aircraft taxi and lets your route go the same way. You do not have to do anything:
 
 - **Flying on VATSIM or IVAO?** Your route follows the traffic there.
-- **Flying offline?** Your route follows the real traffic of this moment, or the traffic of LiveTraffic.
+- **Flying offline?** Your route follows the real traffic of this moment, from the free live maps adsb.fi and adsb.lol.
+- **No live map?** Then it follows the traffic of LiveTraffic in your simulator.
+- **No traffic at all?** Then the route comes from the airport data.
 
-**On VATSIM with xPilot** it works by itself. **On IVAO**, or on VATSIM without xPilot, type your pilot ID once in **Settings → Accounts → VATSIM** or **IVAO**.
+**On VATSIM with xPilot** it works by itself. **On IVAO**, or on VATSIM without xPilot, type your pilot ID once in **INTEGRATIONS → VATSIM** or **IVAO** in the settings.
 
-A new route because of the traffic only comes while you stand still, and it never replaces what you chose yourself.
+A new route because of the traffic only comes while you stand still, and it never replaces what you chose yourself. Rather not? Switch it off in **FLIGHT → Real traffic**. There you also see which traffic is in use.
 
 ## 8. On a tablet or in your stream
 
@@ -206,7 +254,7 @@ TarmacSync has two web addresses. They work while X-Plane is running:
 | `http://127.0.0.1:8737/bar` | The taxi bar, the map and the flight bar. **Use this one in avitab-browser** and in OBS |
 | `http://127.0.0.1:8737/` | The start page, with a link to the bar. It also shows whether TarmacSync gets data from X-Plane |
 
-The address of the bar is also in the settings, under OBS. Click **Copy** to copy it.
+The address of the bar is also in the settings, under **INTEGRATIONS → OBS**. Click **Copy** to copy it.
 
 ### On a tablet in the cockpit
 
@@ -232,6 +280,8 @@ Your viewers now see the bar over your game.
 |---|---|
 | The map under the bar | `http://127.0.0.1:8737/bar?map=1` |
 | The bar at the bottom | `http://127.0.0.1:8737/bar?pos=bottom` |
+| Both | `http://127.0.0.1:8737/bar?map=1&pos=bottom` |
+| Only the bar in a normal browser | `http://127.0.0.1:8737/bar?map=0` |
 
 Stream frames, start screens and more are ready for you as [one download](https://github.com/vPilotMcWillem/TarmacSync/raw/main/Streaming/TarmacSync_OBS.zip).
 
@@ -249,8 +299,8 @@ The address works on the computer that runs X-Plane. Want to use a real tablet o
 
 | What you see | What to do |
 |---|---|
-| The bar is not on the screen | Open **Settings → Screen → Taxi bar**, switch it on and click **Reset** |
-| **No flight plan** in the flight bar | Type your SimBrief Pilot ID in **Settings → Accounts → SimBrief** and click **Fetch** in **Flight → Plan and destination** |
+| The bar is not on the screen | Open **Plugins → TarmacXP → TarmacSync**, then **SCREEN → Taxi bar** (or **Flight bar**), switch it on and click **Reset** |
+| **No flight plan** in the flight bar | Type your SimBrief Pilot ID in **INTEGRATIONS → SimBrief** and click **Fetch** in **FLIGHT → Plan and destination** |
 | **Choose a runway** | Click that line and pick your runway |
 | **No taxi route from here** | Taxi to a taxiway, or choose another runway or stand. Some airports have no taxi routes in X-Plane |
 | On a Mac, **Reading the airport...** takes a minute | Install the free Python (3.10 or newer) from [python.org](https://www.python.org/downloads/) and start X-Plane again |
@@ -268,9 +318,13 @@ The address works on the computer that runs X-Plane. Want to use a real tablet o
 | **x field not found** | SimBrief changed its page. Update TarmacSync, or tell us |
 | It worked, and now it finds nothing any more | A free AirLabs key has about 1,000 searches a month. One click uses 1 or 2 |
 
+### The flight number is not what you expected
+
+TarmacSync found no flight for your route and made a number itself, see *Planning further ahead?* in chapter 3. In `debug.txt` you see where the number came from: `airlabs` is a real flight, `reverse` and `sbrf` are not.
+
 ### Still stuck? We are happy to help
 
-[Tell us on GitHub](https://github.com/vPilotMcWillem/TarmacSync/issues/new/choose) what you expected and what happened. Is it about SimBrief? Click **Debug** in the toolbar and add the file you get. **Never share your AirLabs key.**
+[Tell us on GitHub](https://github.com/vPilotMcWillem/TarmacSync/issues/new/choose) what you expected and what happened. Is it about SimBrief? Click **Debug** in the toolbar and add the file you get. Is it about X-Plane? The lines that start with `TarmacSync:` in the XPPython3 log, in your X-Plane 12 folder, show what went wrong. **Never share your AirLabs key.**
 
 ## 10. Good to know
 

@@ -104,7 +104,7 @@ def chrome(content, *args):
 CSS = """@page{size:A4;margin:18mm 16mm;@bottom-right{content:counter(page);font:600 9.5pt Inter,sans-serif;color:#4A5568}} @page full{margin:0;@bottom-right{content:none}}
 *{box-sizing:border-box} body{font:10.5pt/1.5 Inter,sans-serif;font-variant-ligatures:none;color:#16243F;margin:0;-webkit-print-color-adjust:exact}
 .cover{page:full;break-after:page;width:210mm;height:296.5mm;background:linear-gradient(#16243F,#0A0F1C);display:flex;align-items:center;justify-content:center;overflow:hidden}
-.cover{flex-direction:column;gap:14mm;color:#EDFAFF;text-align:center} .cover .photo{width:125mm;border-radius:4mm;box-shadow:0 0 0 .4mm #2C4170} .cover h2{border:0;color:#FFB323;letter-spacing:.35em;font-size:13pt;margin:0;padding:0;text-transform:uppercase} .cover p{color:#B3BCBD;margin:0}
+.cover{flex-direction:column;gap:14mm;color:#EDFAFF;text-align:center} .cover .photo{width:170mm;border-radius:4mm} .cover h2{border:0;color:#FFB323;letter-spacing:.35em;font-size:13pt;margin:0;padding:0;text-transform:uppercase} .cover p{color:#B3BCBD;margin:0}
 h1{font-size:23pt;font-weight:800;font-style:italic;border-bottom:3px solid #FFB323;padding-bottom:8px} h2{font-size:15pt;border-left:5px solid #1E8CFF;padding-left:9px;margin:22px 0 10px;break-after:avoid}
 h3{break-after:avoid}
 td code{white-space:nowrap} code{font-size:9pt;background:#E9EFF5;border-radius:4px;padding:1px 4px;overflow-wrap:anywhere} pre{background:#16243F;color:#EDFAFF;border-radius:8px;padding:10px 14px;break-inside:avoid} pre code{background:none;color:inherit}
@@ -158,9 +158,9 @@ def main(brand):
 
 
 def guides(brand):
-    """The two PDFs: the user guide (with contents) and the short install guide."""
-    make_guide(brand, "TarmacSync_MANUAL.md", "TarmacSync_Guide.pdf", "User guide", True)
-    make_guide(brand, "TarmacSync_INSTALL.md", "TarmacSync_Install_Guide.pdf", "Installation and settings", False)
+    """The two PDFs: the how-to guide and the install guide, both with contents."""
+    make_guide(brand, "TarmacSync_MANUAL.md", "TarmacSync_Guide.pdf", "How-to guide", True)
+    make_guide(brand, "TarmacSync_INSTALL.md", "TarmacSync_Install_Guide.pdf", "Install guide", True)
 
 
 def make_guide(brand, source, target, title, with_contents):

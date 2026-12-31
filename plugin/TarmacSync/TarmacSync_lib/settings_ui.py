@@ -74,11 +74,13 @@ def _note(gl, text, colour=NOTE):
 # The headings, in the order of the window (as TarmacPilot's): name -> (title, icon, level).  All are closed until the pilot
 # opens them.
 SECTIONS = {
-    "integration": ("ACCOUNTS", "connections", 0),
+    "integration": ("INTEGRATIONS", "connections", 0),
     "simbrief": ("SimBrief", "simbrief", 1),
     "vatsim": ("VATSIM", "traffic", 1),
     "ivao": ("IVAO", "traffic", 1),
     "navigraph": ("Navigraph", "map", 1),
+    "tarmacpilot": ("TarmacPilot", "tarmacpilot", 1),
+    "obs": ("OBS", "camera", 1),
     "flight": ("FLIGHT", "simbrief", 0),
     "flightplan": ("Plan and destination", "simbrief", 1),
     "traffic": ("Real traffic", "traffic", 1),
@@ -88,10 +90,7 @@ SECTIONS = {
     "wheel": ("TarmacRabbit", "rabbit", 1),
     "units": ("Units", "units", 1),
     "sound": ("SOUND", "voice", 0),
-    "voice": ("Voice", "voice", 1),
-    "connections": ("CONNECTIONS", "connections", 0),
-    "tarmacpilot": ("TarmacPilot", "tarmacpilot", 1),
-    "obs": ("OBS", "camera", 1),
+    "voice": ("Voice Collin", "voice", 1),
 }
 
 
@@ -339,11 +338,11 @@ def _traffic(gl, ui, act):
 
 # ---------------------------------------------------------------- the window
 # the groups and their parts, in the order of the window
-GROUPS = (("integration", (("simbrief", _simbrief), ("vatsim", _vatsim), ("ivao", _ivao), ("navigraph", _navigraph))),
+GROUPS = (("integration", (("simbrief", _simbrief), ("vatsim", _vatsim), ("ivao", _ivao), ("navigraph", _navigraph),
+                           ("tarmacpilot", _tarmacpilot), ("obs", _obs))),
           ("flight", (("flightplan", _flight_plan), ("traffic", _traffic))),
           ("screen", (("taxi_bar", _taxi_bar), ("flight_bar", _flight_bar), ("wheel", _blue_line), ("units", _units_part))),
-          ("sound", (("voice", _voice),)),
-          ("connections", (("tarmacpilot", _tarmacpilot), ("obs", _obs))))
+          ("sound", (("voice", _voice),)))
 
 
 def _window(gl, ui, act):

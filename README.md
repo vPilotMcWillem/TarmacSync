@@ -97,7 +97,7 @@ The taxi bar shows your way from the gate to the runway, and after landing from 
 
 ![TarmacSync flight bar](Screenshots/TarmacSync_Flight_Bar.png)
 
-**Install:** open the [TarmacXP install page](https://vpilotmcwillem.github.io/TarmacXP/install/), choose **TarmacSync**, step 4. You need X-Plane 12 with XPPython3. **TarmacPilot** is optional: the taxi bar and the map work without it. Updates come through the **[SkunkCrafts Updater](https://updater.skunkcrafts.com)**. On and off: **Plugins → TarmacSync → Settings...** More in [plugin/README.md](plugin/README.md).
+**Install:** open the [TarmacXP install page](https://vpilotmcwillem.github.io/TarmacXP/install/), choose **TarmacSync**, step 4. You need X-Plane 12 with XPPython3. **TarmacPilot** is optional: the taxi bar and the map work without it. Updates come through the **[SkunkCrafts Updater](https://updater.skunkcrafts.com)**. On and off: **Plugins → TarmacXP → TarmacSync** More in [plugin/README.md](plugin/README.md).
 
 ## Works with the TarmacXP Suite
 
@@ -123,7 +123,7 @@ If no real flight matches, TarmacSync falls back to a reverse-direction parity g
 
 ### In X-Plane
 
-**Plugins → TarmacSync → Settings...**: your SimBrief Pilot ID, metric or imperial units, TarmacPilot on or off, real traffic, the taxi bar and the flight bar on or off, and their opacity and text size. Click a blue sign in the bars to choose another runway (best wind first), exit or stand. Drag a bar to move it; its bottom right corner resizes it. At its top left, **x** closes the bar (switch it on again in the settings). Click the TarmacSync icon to minimise the bar to just the icon; click it to open the bar again. Click the aircraft in the taxi bar to open or close the map.
+**Plugins → TarmacXP → TarmacSync**: your SimBrief Pilot ID, metric or imperial units, TarmacPilot on or off, real traffic, the taxi bar and the flight bar on or off, and their opacity and text size. Click a blue sign in the bars to choose another runway (best wind first), exit or stand. Drag a bar to move it; its bottom right corner resizes it. At its top left, **x** closes the bar (switch it on again in the settings). Click the TarmacSync icon to minimise the bar to just the icon; click it to open the bar again. Click the aircraft in the taxi bar to open or close the map.
 
 ## Updates
 

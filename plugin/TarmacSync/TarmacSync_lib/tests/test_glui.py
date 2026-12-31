@@ -133,7 +133,7 @@ def test_the_window_is_x_planes_own_and_shows_every_section(rig):
     texts = rig.win.ui.canvas.texts
     for word in [title for title, _, _ in settings_ui.SECTIONS.values()] + ["Close"]:
         assert word in texts, word
-    assert texts.index("Units (bars and map)") < texts.index("TarmacPilot")
+    assert texts.index("TarmacPilot") < texts.index("Units (bars and map)")
 
 
 def headings(rig: Rig) -> list[str]:
@@ -206,22 +206,22 @@ def test_airports_are_typed_only_without_a_flight_plan(rig):
 
 
 def test_the_first_time_everything_is_closed(first: Rig) -> None:
-    assert headings(first) == ["integration", "flight", "screen", "sound", "connections"]
+    assert headings(first) == ["integration", "flight", "screen", "sound"]
     first.click("head:integration")
-    assert headings(first) == ["integration", "simbrief", "vatsim", "ivao", "navigraph", "flight", "screen", "sound",
-                               "connections"]
+    assert headings(first) == ["integration", "simbrief", "vatsim", "ivao", "navigraph", "tarmacpilot",
+                               "obs", "flight", "screen", "sound"]
     assert "##simbrief_id" not in first.win.ui.hits
 
 
 # the headings of TarmacPilot's settings (GROUPS in its settings.py) without DRIVING and SUPPORT, which TarmacSync does
 # not have; the flight bar and the wheel are TarmacSync's own parts
-AS_PILOT = [(0, "ACCOUNTS", "connections"), (1, "SimBrief", "simbrief"), (1, "VATSIM", "traffic"), (1, "IVAO", "traffic"),
+AS_PILOT = [(0, "INTEGRATIONS", "connections"), (1, "SimBrief", "simbrief"), (1, "VATSIM", "traffic"), (1, "IVAO", "traffic"),
             (1, "Navigraph", "map"),
+            (1, "TarmacPilot", "tarmacpilot"), (1, "OBS", "camera"),
             (0, "FLIGHT", "simbrief"), (1, "Plan and destination", "simbrief"), (1, "Real traffic", "traffic"),
             (0, "SCREEN", "bar"), (1, "Taxi bar", "taxi_bar"), (1, "Flight bar", "flight_bar"),
             (1, "TarmacRabbit", "map"), (1, "Units", "units"),
-            (0, "SOUND", "voice"), (1, "Voice", "voice"),
-            (0, "CONNECTIONS", "connections"), (1, "TarmacPilot", "tarmacpilot"), (1, "OBS", "camera")]
+            (0, "SOUND", "voice"), (1, "Voice Collin", "voice")]
 
 
 def test_headings_and_order_are_as_in_tarmacpilot(rig: Rig) -> None:
@@ -231,10 +231,10 @@ def test_headings_and_order_are_as_in_tarmacpilot(rig: Rig) -> None:
     hits, texts = rig.win.ui.hits, rig.win.ui.canvas.texts
     top = {name: hits[name].rect[1] for name in hits}
     assert top["head:simbrief"] < top["##simbrief_id"] < top["head:vatsim"] < top["##vatsim_id"] < top["head:ivao"]
-    assert top["head:ivao"] < top["##ivao_id"] < top["head:navigraph"] < top["head:flight"] < top["Fetch##fetch"]
+    assert top["head:ivao"] < top["##ivao_id"] < top["head:navigraph"] < top["head:tarmacpilot"] < top["head:obs"] < top["head:flight"] < top["Fetch##fetch"]
     assert top["head:flightplan"] < top["head:traffic"] < top["##real_traffic"] < top["head:screen"]
     assert top["head:flight_bar"] < top["head:wheel"] < top["##ground_line"] < top["head:units"]
-    assert top["head:sound"] < top["head:voice"] < top["##callouts"] < top["head:connections"]
+    assert top["head:sound"] < top["head:voice"] < top["##callouts"]
     assert "not available yet" in texts
 
 
